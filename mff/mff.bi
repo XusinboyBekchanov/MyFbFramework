@@ -125,6 +125,11 @@
 #include once "Printer.bi"
 #include once "Progress.bi"
 #include once "ProgressBar.bi"
+#include once "QRCodegen.bi"
+#include once "Barcode.bi"
+#include once "QRCode.bi"
+#include once "MarkdownRTF.bi"
+#include once "Markdown.bi"
 #include once "RadioButton.bi"
 #include once "ReBar.bi"
 #include once "Report.bi"
@@ -188,12 +193,13 @@ Using My.Sys.Forms
 		Case "comboboxedit": Ctrl = _New( ComboBoxEdit)
 		Case "comboboxex": Ctrl = _New( ComboBoxEx)
 		Case "commandbutton": Ctrl = _New( CommandButton)
+		Case "qrcode": Ctrl = _New( QRCode)
+		Case "markdown": Ctrl = _New( Markdown)
 		Case "datetimepicker": Ctrl = _New( DateTimePicker)
 		Case "form": Ctrl = _New( Form)
 		Case "grid": Ctrl = _New( Grid)
 		Case "griddata": Ctrl = _New( GridData)
 		Case "griddataex": Ctrl = _New( GridDataEx)
-		Case "flexedittextbox": Ctrl = _New( FlexEditTextBox)
 		Case "groupbox": Ctrl = _New( GroupBox)
 		Case "header": Ctrl = _New( Header)
 		Case "horizontalbox": Ctrl = _New(HorizontalBox)
@@ -358,6 +364,8 @@ Using My.Sys.Forms
 		Case "comboboxedit": _Delete( Cast(ComboBoxEdit Ptr, Ctrl))
 		Case "comboboxex": _Delete( Cast(ComboBoxEx Ptr, Ctrl))
 		Case "commandbutton": _Delete( Cast(CommandButton Ptr, Ctrl))
+		Case "qrcode": _Delete( Cast(QRCode Ptr, Ctrl))
+		Case "markdown": _Delete( Cast(Markdown Ptr, Ctrl))
 		Case "datetimepicker": _Delete( Cast(DateTimePicker Ptr, Ctrl))
 		Case "folderbrowserdialog": _Delete( Cast(FolderBrowserDialog Ptr, Ctrl))
 		Case "fontdialog": _Delete( Cast(FontDialog Ptr, Ctrl))
@@ -365,7 +373,6 @@ Using My.Sys.Forms
 		Case "grid": _Delete( Cast(Grid Ptr, Ctrl))
 		Case "griddata": _Delete( Cast(GridData Ptr, Ctrl))
 		Case "griddataex": _Delete( Cast(GridDataEx Ptr, Ctrl))
-		Case "flexedittextbox": _Delete( Cast(FlexEditTextBox Ptr, Ctrl))
 		Case "groupbox": _Delete( Cast(GroupBox Ptr, Ctrl))
 		Case "header": _Delete( Cast(Header Ptr, Ctrl))
 		Case "horizontalbox": _Delete(Cast(HorizontalBox Ptr, Ctrl))
