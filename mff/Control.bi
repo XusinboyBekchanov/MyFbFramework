@@ -164,20 +164,63 @@
 
 Using My.Sys.ComponentModel
 
+'The four corner radii of a control, clockwise from the top-left corner.
+'Every value is a LOGICAL-pixel RADIUS; -1 on a corner means "leave that
+'corner alone", i.e. keep the single radius the control would normally
+'use. With nothing set all four corners therefore stay IDENTICAL.
+'GLOBAL scope on purpose: Control.bi is included before Application.bi, and
+'every unit (Control, Application, TooltipEx, the examples) must see the
+'same type and the same shared default values.
+Type CornerRadiusSet
+	TopLeft     As Long = -1
+	TopRight    As Long = -1
+	BottomRight As Long = -1
+	BottomLeft  As Long = -1
+End Type
+
+'The framework-wide default corner radius (a LOGICAL-pixel RADIUS) that
+'every owner-drawn chrome follows when the control's own value is the
+'-1 sentinel; -1 itself means "every control keeps its built-in default".
+Dim Shared As Long g_DefaultCornerRadius = -1
+'Per-corner counterpart of g_DefaultCornerRadius. All four -1 = follow
+'the single-radius default above, so by default every corner is equal.
+Dim Shared As CornerRadiusSet g_DefaultCornerRadii
+
 Namespace My.Sys.Forms
 	#ifndef Control_Off
 		#define QControl(__Ptr__) (*Cast(Control Ptr,__Ptr__))
-
-		'The framework-wide default corner radius (a LOGICAL-pixel RADIUS) that
-		'every owner-drawn chrome follows when the control's own value is the
-		'-1 sentinel; -1 itself means "every control keeps its built-in
-		'default". Set it once for the whole app through SetDefaultCornerRadius
-		'(or the Application.DefaultCornerRadius property) and every rounded
-		'control matches; each control's own property still overrides it.
-		Dim Shared As Long g_DefaultCornerRadius = -1
-
-		Declare Sub SetDefaultCornerRadius(ByVal nRadius As Long)
-		Declare Function GetDefaultCornerRadius() As Long
+		
+		'Resolves the four radii a control must paint: explicit per-corner
+		'values win, then the control's own single radius, then the global
+		'per-corner defaults, then the global single radius / built-in default.
+		Declare Function ResolveCornerRadii(ByVal nCtrl As CornerRadiusSet, ByVal nOwn As Long, ByVal nBuiltIn As Long) As CornerRadiusSet
+		'One call for a control's rounded chrome: LOGICAL-pixel radii scaled by
+		'nScale (DPI), with nExtra device pixels added to every corner (used by
+		'focus rings). -1 corners have already been resolved by GetCornerRadii.
+		Declare Sub DrawCornerRadiiPath Overload(ByRef TargetCanvas As My.Sys.Drawing.Canvas, ByVal nX As Double, ByVal nY As Double, ByVal nWidth As Double, ByVal nHeight As Double, ByRef Radii As CornerRadiusSet, ByVal nScale As Double = 1, ByVal nExtra As Double = 0)
+		'Pointer variant for painters that hold their Canvas in a paint-info struct.
+		Declare Sub DrawCornerRadiiPath(ByVal pCanvas As My.Sys.Drawing.Canvas Ptr, ByVal nX As Double, ByVal nY As Double, ByVal nWidth As Double, ByVal nHeight As Double, ByRef Radii As CornerRadiusSet, ByVal nScale As Double = 1, ByVal nExtra As Double = 0)
+		'The raw modifier mask the base's OnMouse* hooks hand over is the
+		'platform's own: Windows the WM_*BUTTONDOWN wParam (the MK_* flags:
+		'MK_SHIFT = 4, MK_CONTROL = 8, MK_LBUTTON = 1 - so the GDK layout's
+		'bits 4/1 read the SHIFT key and the held LEFT button there, never
+		'the Ctrl/Shift pair), GTK the GDK state (GDK_SHIFT_MASK = 1,
+		'GDK_CONTROL_MASK = 4), Web/Android/Apple the host's 1 = Shift,
+		'2 = Ctrl/Command, 4 = Alt (mff.shift of mff_lib.js, mffApple.h).
+		'Every control that applies Ctrl/Shift mouse gestures (the extended
+		'selection of ListTreeEx, ...) decodes through this one shared helper.
+		Declare Sub DecodeMods(ByVal ShiftValue As Integer, ByRef isCtrl As Boolean, ByRef isShiftKey As Boolean)
+		'The OnKeyDown hook's mask: Windows (the Keys enum masks the base
+		'builds with ShiftMask/CtrlMask/AltMask: 1/4/8) and GTK (the GDK
+		'state: 1/4) agree on 1 = Shift, 4 = Ctrl; the Web/Android/Apple
+		'hosts send their CM_KEY* state (1 = Shift, 2 = Ctrl, 4 = Alt).
+		Declare Sub DecodeKeyMods(ByVal ShiftValue As Integer, ByRef isCtrl As Boolean, ByRef isShiftKey As Boolean)
+		#ifdef __USE_WINAPI__
+			'Windows-only: SetWindowRgn needs a real HRGN, and CreateRoundRectRgn
+			'can only take ONE ellipse size. This builds a region whose four
+			'corners may each have a different radius (device pixels).
+			Declare Function CreateCornerRadiiRegion(ByVal nLeft As Long, ByVal nTop As Long, ByVal nRight As Long, ByVal nBottom As Long, ByRef Radii As CornerRadiusSet) As HRGN
+		#endif
 		
 		Private Enum BorderStyles
 			bsNone, bsClient
@@ -538,7 +581,17 @@ Namespace My.Sys.Forms
 				FToolInfo          As TOOLINFO
 				FDropTarget        As CDropTarget
 				FDropSource        As CDropSource
+				'Cached four-corner window region: rebuilt only when the radii
+				'or the window size actually change (SetWindowRgn repaints).
+				FRegionApplied As Boolean
+				FRegionW       As Long
+				FRegionH       As Long
+				FRegionRadii   As CornerRadiusSet
 			#endif
+			'Per-corner overrides, inherited by EVERY control. -1 on a corner
+			'leaves it on the control's single radius (all four equal by default).
+			FCornerRadii       As CornerRadiusSet
+			
 			FDarkMode          As Boolean
 			FBorderStyle       As Integer
 			FExStyle           As Integer
@@ -740,7 +793,30 @@ Namespace My.Sys.Forms
 			'(g_DefaultCornerRadius), then the control's built-in default.
 			'nOwn = -1 means "follow the framework default" (Windows, Linux, Android, Web, macOS, iOS).
 			Declare Function ResolveCornerRadius(ByVal nOwn As Long, ByVal nBuiltIn As Long) As Long
-			'Returns/sets which control borders are docked to its parent control and determines how a control is resized with its parent (Windows, Linux, Android, Web, macOS, iOS).
+			'The FOUR corner radii of this control, clockwise from top-left. Each
+			'value is a LOGICAL-pixel RADIUS; -1 on a corner keeps the single
+			'radius that control uses by default, so with nothing set all four
+			'corners are identical (Windows, Linux, Android, Web).
+			Declare Property CornerRadii As CornerRadiusSet
+			Declare Property CornerRadii(Value As CornerRadiusSet)
+			
+			#ifdef __USE_WINAPI__
+				'Clip the real HWND to the same four corners. Old controls (Panel,
+				'GroupBox, ...) only paint a square GDI FillRect, so the window
+				'region is what makes their corners round. A no-op while all four
+				'radii are 0 (the default), so their original look is unchanged.
+				Declare Sub ApplyCornerRadiiRegion(ByVal bForce As Boolean = False)
+			#endif
+			
+			'Sets all four corners at once (each independently), or one radius for
+			'all four; -1 clears the override and restores the default look.
+			Declare Sub SetCornerRadii(ByVal nTopLeft As Long, ByVal nTopRight As Long, ByVal nBottomRight As Long, ByVal nBottomLeft As Long)
+			Declare Sub SetCornerRadius(ByVal nRadius As Long)
+			'The radii this control must actually paint: per-corner overrides
+			'applied on top of its single radius (nOwn) / built-in default.
+			Declare Function GetCornerRadii(ByVal nOwn As Long = -1, ByVal nBuiltIn As Long = 0) As CornerRadiusSet
+			'Returns/sets which control borders are docked to its parent control and determines how a control is resized with its parent (Windows, Linux, Android, Web).
+
 			Declare Property Align As DockStyle
 			Declare Property Align(Value As DockStyle)
 			'Returns/sets the width of the client area of the control (Windows, Linux, Android, Web, macOS, iOS).

@@ -2391,11 +2391,29 @@ Namespace My.Sys.Drawing
 	End Sub
 
 	Private Sub Canvas.PathRoundRect(x As Double, y As Double, W As Double, H As Double, Radius As Double)
+		'One knob for all four corners: the historical behaviour, kept exactly
+		'as it was (including the Windows half-pixel outset for a square rect).
+		PathRoundRect(x, y, W, H, Radius, Radius, Radius, Radius)
+	End Sub
+
+	Private Sub Canvas.PathRoundRect(x As Double, y As Double, W As Double, H As Double, RadiusTopLeft As Double, RadiusTopRight As Double, RadiusBottomRight As Double, RadiusBottomLeft As Double)
 		'Composed from four quarter arcs: consecutive PathArcs connect with a
 		'line on every backend (GDI+ connects consecutive figures, cairo draws
-		'a line from the current point to the arc start)
+		'a line from the current point to the arc start). Each corner may have
+		'its own radius; when they are all equal the single-radius code path is
+		'used so the default look does not change by a single pixel.
 		If W <= 0 OrElse H <= 0 Then Exit Sub
-		Dim r As Double = Radius
+		Dim radTL As Double = RadiusTopLeft
+		Dim radTR As Double = RadiusTopRight
+		Dim radBR As Double = RadiusBottomRight
+		Dim radBL As Double = RadiusBottomLeft
+		If radTL < 0 Then radTL = 0
+		If radTR < 0 Then radTR = 0
+		If radBR < 0 Then radBR = 0
+		If radBL < 0 Then radBL = 0
+
+		If radTL = radTR AndAlso radTR = radBR AndAlso radBR = radBL Then
+			Dim r As Double = radTL
 		Dim rMax As Double = IIf(W < H, W, H) / 2
 		If r > rMax Then r = rMax
 		If r < 0 Then r = 0
@@ -2427,7 +2445,30 @@ Namespace My.Sys.Drawing
 			PathArc(x + W - r * 2, y + H - r * 2, r * 2, r * 2, 0, 90)
 			PathArc(x, y + H - r * 2, r * 2, r * 2, 90, 90)
 			PathClose
+			End If
+			Exit Sub
 		End If
+
+		'Neighbouring radii may not overlap along an edge: shrink all four by
+		'the same factor (the CSS border-radius rule). A radius of zero on one
+		'corner simply becomes a straight line to that corner point.
+		Dim fScale As Double = 1
+		If radTL + radTR > W Then fScale = IIf(W / (radTL + radTR) < fScale, W / (radTL + radTR), fScale)
+		If radBL + radBR > W Then fScale = IIf(W / (radBL + radBR) < fScale, W / (radBL + radBR), fScale)
+		If radTL + radBL > H Then fScale = IIf(H / (radTL + radBL) < fScale, H / (radTL + radBL), fScale)
+		If radTR + radBR > H Then fScale = IIf(H / (radTR + radBR) < fScale, H / (radTR + radBR), fScale)
+		If fScale < 1 Then
+			radTL *= fScale : radTR *= fScale : radBR *= fScale : radBL *= fScale
+		End If
+		PathMoveTo(x, y + radTL)
+		If radTL > 0 Then PathArc(x, y, radTL * 2, radTL * 2, 180, 90)
+		PathLineTo(x + W - radTR, y)
+		If radTR > 0 Then PathArc(x + W - radTR * 2, y, radTR * 2, radTR * 2, 270, 90)
+		PathLineTo(x + W, y + H - radBR)
+		If radBR > 0 Then PathArc(x + W - radBR * 2, y + H - radBR * 2, radBR * 2, radBR * 2, 0, 90)
+		PathLineTo(x + radBL, y + H)
+		If radBL > 0 Then PathArc(x, y + H - radBL * 2, radBL * 2, radBL * 2, 90, 90)
+		PathClose
 	End Sub
 
 	Private Sub Canvas.PathCurveTo(x1 As Double, y1 As Double, x2 As Double, y2 As Double, x3 As Double, y3 As Double)
