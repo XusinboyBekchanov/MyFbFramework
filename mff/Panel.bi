@@ -34,6 +34,14 @@ Namespace My.Sys.Forms
 		FTransparent As Boolean
 		FDownButton  As Integer
 		#ifdef __USE_WINAPI__
+			'Persistent back buffer of the double-buffered painting (see Picture)
+			FBackDC    As HDC
+			FBackBmp   As HBITMAP
+			FBackOldBmp As HBITMAP
+			FBackW     As Integer
+			FBackH     As Integer
+			Declare Sub EnsureBackBuffer(Dc As HDC, W As Integer, H As Integer)
+			Declare Sub DestroyBackBuffer()
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 			Declare Static Sub WNDPROC(ByRef Message As Message)
 			Declare Sub AdjustColors(FBevel As Integer)

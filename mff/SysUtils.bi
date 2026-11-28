@@ -737,6 +737,61 @@ Declare Function ErrDescription(Code As Integer) ByRef As WString
 
 Declare Function GetErrorString(ByVal Code As UInteger, ByVal MaxLen  As UShort = 1024, WithCode As Boolean = False) As UString
 
+#ifndef __USE_WINAPI__
+	'The indexes of the system colors of Windows (on the WinAPI builds
+	'windows.bi declares them): the owner-drawn controls read them on every
+	'platform, so the non-Windows builds answer with the light scheme values.
+	#ifndef COLOR_SCROLLBAR
+		#define COLOR_SCROLLBAR 0
+	#endif
+	#ifndef COLOR_WINDOW
+		#define COLOR_WINDOW 5
+	#endif
+	#ifndef COLOR_WINDOWTEXT
+		#define COLOR_WINDOWTEXT 8
+	#endif
+	#ifndef COLOR_HIGHLIGHT
+		#define COLOR_HIGHLIGHT 13
+	#endif
+	#ifndef COLOR_HIGHLIGHTTEXT
+		#define COLOR_HIGHLIGHTTEXT 14
+	#endif
+	#ifndef COLOR_BTNFACE
+		#define COLOR_BTNFACE 15
+	#endif
+	#ifndef COLOR_BTNSHADOW
+		#define COLOR_BTNSHADOW 16
+	#endif
+	#ifndef COLOR_GRAYTEXT
+		#define COLOR_GRAYTEXT 17
+	#endif
+	#ifndef COLOR_BTNTEXT
+		#define COLOR_BTNTEXT 18
+	#endif
+	#ifndef COLOR_BTNHIGHLIGHT
+		#define COLOR_BTNHIGHLIGHT 20
+	#endif
+	#ifndef COLOR_3DDKSHADOW
+		#define COLOR_3DDKSHADOW 21
+	#endif
+	#ifndef COLOR_3DLIGHT
+		#define COLOR_3DLIGHT 22
+	#endif
+	#ifndef COLOR_INFOTEXT
+		#define COLOR_INFOTEXT 23
+	#endif
+	#ifndef COLOR_INFOBK
+		#define COLOR_INFOBK 24
+	#endif
+	#ifndef COLOR_HOTLIGHT
+		#define COLOR_HOTLIGHT 26
+	#endif
+	'The portable GetSysColor: same name and indexes as the WinAPI function,
+	'same values as My.Sys.Forms.FlexSysColor (the WinAPI build calls the
+	'system function directly and never sees this declaration).
+	Declare Function GetSysColor(ByVal Index As Long) As Long
+#endif
+
 #ifndef __USE_MAKE__
 	#include once "SysUtils.bas"
 #endif

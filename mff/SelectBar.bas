@@ -18,6 +18,10 @@
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			Return IIf(ydpi > 0, ydpi, 1#)
 		#elseif defined(__USE_WINAPI__)
+			'Per-monitor: prefer the scale the framework adopted for THIS control
+			'(WM_DPICHANGED keeps it current); the screen DC answers for the
+			'PRIMARY monitor and lies on every other one.
+			If xdpi > 0 Then Return xdpi
 			Dim hDC As HDC, LPX As Double
 			hDC = GetDC(0)
 			LPX = CDbl(GetDeviceCaps(hDC, LOGPIXELSX))
@@ -174,7 +178,7 @@
 
 		'---- the background -------------------------------------------------------
 		Dim backClr As ULong = m_BackColor
-		If backClr = Cast(ULong, -1) Then backClr = clBtnFace
+		If backClr = Cast(ULong, -1) Then backClr = EffectiveParentBack()
 		FillRectPath(0, 0, ScaleX(This.ClientWidth), ScaleY(This.ClientHeight), backClr)
 
 		Canvas.Font = This.Font
@@ -198,7 +202,9 @@
 				ElseIf i = m_HotIdx Then
 					clrText = m_ForeColorHot
 				End If
-				Canvas.TextOut(.rcText.Left, .rcText.Top, .Text, clrText, -1)
+				'The label - TextOut is LOGICAL space (it scales by the DPI),
+				'rcText is device pixels: convert or the caption drifts
+				Canvas.TextOut(UnScaleX(.rcText.Left), UnScaleY(.rcText.Top), .Text, clrText, -1)
 
 				'The line under the current panel
 				If CBool(i = m_CurSel) AndAlso CBool(.isEnabled) AndAlso CBool(This.Enabled) Then
@@ -273,6 +279,17 @@
 	Private Sub SelectBar.ProcessMessage(ByRef Message As Message)
 		#ifdef __USE_WINAPI__
 			Select Case Message.Msg
+			Case WM_DPICHANGED
+				'Cross-monitor moves keep the HWND: the per-monitor scale cached at
+				'creation must follow the monitor, or every metric stays on the old
+				'factor and the chrome clips (the missing bottom ring).
+				If Message.wParamLo > 0 Then
+					Dim nNewScale As Double = Message.wParamLo / 96
+					If nNewScale <> nScale Then
+						 nScale = nNewScale
+						 bLayoutDirty = True
+					End If
+				End If
 			Case WM_ERASEBKGND
 				Message.Result = 0
 				Exit Sub

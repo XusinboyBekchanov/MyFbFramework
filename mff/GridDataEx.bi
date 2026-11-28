@@ -660,6 +660,15 @@ Namespace My.Sys.Forms
 		Dim ColPrefix(Any) As Long       'ColPrefix(j) = left pixel X of column j; ColPrefix(FCols) = total width
 		Dim FRowGeomDirty As Boolean = True
 		Dim FColGeomDirty As Boolean = True
+		'The scale (xdpi/ydpi) the caches were built with (-1 = never). The grid
+		'is usually filled before its window exists, while xdpi/ydpi are still
+		'0 (96-DPI conversion), and the framework adopts the real monitor scale
+		'at creation without sending WM_DPICHANGED to children - so the caches
+		'must notice the scale change themselves and rebuild (all platforms).
+		Dim FRowGeomXdpi As Single = -1
+		Dim FRowGeomYdpi As Single = -1
+		Dim FColGeomXdpi As Single = -1
+		Dim FColGeomYdpi As Single = -1
 		Dim FRowUniformPx As Long = 0    '>0 = every row uses this pixel height (pure math fast path)
 		Dim FColUniformPx As Long = 0
 		'Deferred scroll bar update: bulk loads mark dirty instead of calling

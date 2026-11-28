@@ -34,6 +34,18 @@ Namespace My.Sys.Forms
 		ARealSizeImage(2)   As Integer
 		ARealSizeControl(2) As Integer
 		ACenterImage(2)     As Integer
+		#ifdef __USE_WINAPI__
+			'Persistent back buffer of the double-buffered painting: created once
+			'and resized only when the client size changes, instead of a full-size
+			'compatible bitmap allocated and freed on every WM_PAINT
+			FBackDC    As HDC
+			FBackBmp   As HBITMAP
+			FBackOldBmp As HBITMAP
+			FBackW     As Integer
+			FBackH     As Integer
+			Declare Sub EnsureBackBuffer(Dc As HDC, W As Integer, H As Integer)
+			Declare Sub DestroyBackBuffer()
+		#endif
 		#ifdef __USE_GTK__
 			ImageWidget        As GtkWidget Ptr
 		#else

@@ -2626,3 +2626,24 @@ Private Function ErrDescription(Code As Integer) ByRef As WString
 	Case Else: Return ""
 	End Select
 End Function
+
+#ifndef __USE_WINAPI__
+	'The portable GetSysColor (see SysUtils.bi): the light scheme values the
+	'WinAPI build would read from the system; the dark schemes of the owner
+	'drawn controls come from their own theme handling on every platform.
+	Function GetSysColor(ByVal Index As Long) As Long
+		Select Case Index
+		Case COLOR_SCROLLBAR: Return &HC8C8C8
+		Case COLOR_WINDOW, COLOR_HIGHLIGHTTEXT, COLOR_BTNHIGHLIGHT: Return &HFFFFFF
+		Case COLOR_HIGHLIGHT: Return &HD77800
+		Case COLOR_BTNFACE: Return &HF0F0F0
+		Case COLOR_BTNSHADOW: Return &HA0A0A0
+		Case COLOR_GRAYTEXT: Return &H6D6D6D
+		Case COLOR_3DDKSHADOW: Return &H696969
+		Case COLOR_3DLIGHT: Return &HE3E3E3
+		Case COLOR_INFOBK: Return &HE1FFFF
+		Case COLOR_HOTLIGHT: Return &HCC6600
+		Case Else: Return 0 'the texts and the frames
+		End Select
+	End Function
+#endif
