@@ -1272,6 +1272,15 @@ Namespace My.Sys.Forms
 				If FHandle Then EnableWindow FHandle, FEnabled
 			#elseif defined(__USE_APPLE__)
 				If FHandle Then mffViewSetEnabled(FHandle, FEnabled)
+			#elseif defined(__USE_WASM__)
+				If FHandle Then ElementSetEnabled(FHandle, FEnabled)
+			#elseif defined(__USE_JNI__)
+				'The view and its layout (a Form, a Panel): View.setEnabled, the view takes no touches and no keys
+				If env <> 0 AndAlso FHandle <> 0 Then
+					Dim As jmethodID setEnabled = GetMethodID("android/view/View", "setEnabled", "(Z)V")
+					(*env)->CallVoidMethod(env, FHandle, setEnabled, CUByte(IIf(FEnabled, 1, 0)))
+					If layoutview <> 0 AndAlso layoutview <> FHandle Then (*env)->CallVoidMethod(env, layoutview, setEnabled, CUByte(IIf(FEnabled, 1, 0)))
+				End If
 			#endif
 		End Property
 		
