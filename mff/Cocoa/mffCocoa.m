@@ -28,6 +28,8 @@ static BOOL mffSettingFrame, mffInWindowEvent;
 /* The program changes the selection (the events are for the changes of the user); a double click on a row of a table */
 static BOOL mffSilent;
 static int mffDblClick, mffPopupResult = -1;
+/* The button of a ToolBar while its press is handled: a menu of mffPopupMenu then opens under it (a drop-down button) */
+static NSView *mffPopupAnchor;
 static char kMffTableKey, kMffChecksKey, kMffFileViewKey, kMffGridTableKey, kMffGapKey, kMffLeastKey;
 /* The editing of the text of a row of a table with mffTableSetEditable (TreeView.EditLabels): mffOnChange with
    mffTableEditState 1 before it (the program gives the text to edit or cancels), 2 after it (the new text) */
@@ -146,12 +148,16 @@ static void mffEnsureApp(void) {
 	/* A program without a bundle, with forms before [NSApp run] (a splash, a modal form): without this the program does not
 	   become the active one and the bar of its menu is not on the screen */
 	[NSApp finishLaunching];
-	/* Started from a terminal or another program macOS does not let it become active with the methods of NSApp alone */
+	/* Started from a terminal or another program macOS does not let it become active with the methods of NSApp alone
+	   before the loop of the events: it is activated again when the loop runs */
 	ProcessSerialNumber psn = {0, kCurrentProcess};
 	TransformProcessType(&psn, kProcessTransformToForegroundApplication);
-	SetFrontProcess(&psn);
 	[[NSRunningApplication currentApplication] activateWithOptions:NSApplicationActivateAllWindows];
 	[NSApp activateIgnoringOtherApps:YES];
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[[NSRunningApplication currentApplication] activateWithOptions:NSApplicationActivateAllWindows];
+		[NSApp activateIgnoringOtherApps:YES];
+	});
 }
 
 /* The view of a control without a view of its own kind (Panel, Picture, ...) and the content view of a window:
@@ -159,6 +165,12 @@ static void mffEnsureApp(void) {
    mouse and the keys to it */
 @interface MffView : NSView {
 	NSTrackingArea *trackingArea;
+@public
+	/* The drawing of the Canvas out of drawRect (lockFocus of a view is deprecated): a bitmap shown by drawRect */
+	CGContextRef canvasCG;
+	NSSize canvasSize;
+	/* Between mffCanvasBegin and mffCanvasEnd: the bitmap is drawn now */
+	BOOL canvasBusy;
 }
 @property (nonatomic, strong) NSColor *mffBackColor;
 @property (nonatomic, strong) NSImage *mffImage;
@@ -172,6 +184,9 @@ static void mffEnsureApp(void) {
 	/* Since macOS 14 a view can draw out of its bounds: it would paint over the views next to it */
 	if (self && [self respondsToSelector:@selector(setClipsToBounds:)]) [self setValue:@YES forKey:@"clipsToBounds"];
 	return self;
+}
+- (void)dealloc {
+	if (canvasCG) CGContextRelease(canvasCG);
 }
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return mffGetCtrl(self) != NULL; }
@@ -190,6 +205,22 @@ static void mffEnsureApp(void) {
 	}
 	void *ctrl = mffGetCtrl(self);
 	if (ctrl) mffOnPaint(ctrl);
+	if (canvasCG) {
+		/* The drawing out of drawRect (mffCanvasBegin) is shown once over the one of the program, like the drawing on
+		   the screen of Windows it goes away with the next drawing of the view (otherwise it covers what the program
+		   draws later, like the frame of the selection of the designer of VisualFBEditor) */
+		CGImageRef img = CGBitmapContextCreateImage(canvasCG);
+		if (img) {
+			NSImage *i = [[NSImage alloc] initWithCGImage:img size:canvasSize];
+			[i drawInRect:NSMakeRect(0, 0, canvasSize.width, canvasSize.height) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
+			CGImageRelease(img);
+		}
+		if (!canvasBusy) {
+			CGContextRelease(canvasCG);
+			canvasCG = NULL;
+			canvasSize = NSZeroSize;
+		}
+	}
 }
 - (void)updateTrackingAreas {
 	if (trackingArea) [self removeTrackingArea:trackingArea];
@@ -278,7 +309,7 @@ static void mffEnsureApp(void) {
 @end
 
 /* The actions of the controls and the notifications of the windows, the text fields and the tables */
-@interface MffTarget : NSObject <NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate, NSComboBoxDelegate>
+@interface MffTarget : NSObject <NSWindowDelegate, NSTextFieldDelegate, NSSearchFieldDelegate, NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate, NSComboBoxDelegate>
 - (void)tableDoubleClick:(NSTableView *)t;
 @property (nonatomic, strong) NSMutableDictionary<NSValue *, NSTimer *> *timers;
 @end
@@ -371,11 +402,18 @@ static NSScrollView *mffTableScroll(NSTableView *t) {
 	return [t enclosingScrollView] ?: objc_getAssociatedObject(t, &kMffTableScrollKey);
 }
 
-@interface MffIconGrid : NSView
+@class MffIconSource;
+
+@interface MffIconGrid : NSCollectionView
 @property (nonatomic, weak) NSTableView *table;
+/* The data source and the delegate (NSCollectionView sends the delegate methods of itself on to its delegate: not itself) */
+@property (nonatomic, strong) MffIconSource *source;
 @property (nonatomic) BOOL small;
 @property (nonatomic) NSInteger clickedRow;
 - (void)refresh;
+- (void)syncSelection;
+- (BOOL)mffSyncing;
+- (NSRect)rectOfItem:(NSInteger)i;
 @end
 
 @interface MffTableView : NSTableView
@@ -384,8 +422,8 @@ static NSScrollView *mffTableScroll(NSTableView *t) {
 
 @implementation MffTableView
 - (void)reloadData { [super reloadData]; [self.grid refresh]; }
-- (void)selectRowIndexes:(NSIndexSet *)i byExtendingSelection:(BOOL)e { [super selectRowIndexes:i byExtendingSelection:e]; [self.grid setNeedsDisplay:YES]; }
-- (void)deselectAll:(id)sender { [super deselectAll:sender]; [self.grid setNeedsDisplay:YES]; }
+- (void)selectRowIndexes:(NSIndexSet *)i byExtendingSelection:(BOOL)e { [super selectRowIndexes:i byExtendingSelection:e]; [self.grid syncSelection]; }
+- (void)deselectAll:(id)sender { [super deselectAll:sender]; [self.grid syncSelection]; }
 /* The right button: NSTableView keeps it for its own menu (none), the control gets it like the other views (mffOnMouse:
    OnMouseDown, OnMouseUp, its ContextMenu). The row under the mouse is selected first, as the commands of the menu use it */
 - (void)rightMouseDown:(NSEvent *)e {
@@ -402,71 +440,343 @@ static NSScrollView *mffTableScroll(NSTableView *t) {
 }
 @end
 
+/* ---- TreeView: NSOutlineView. The nodes of mffTreeSet (their index is the one of the FreeBASIC side), the rows are
+   views of the table (NSTableCellView: the picture and the text in the middle of the row) ---- */
+@interface MffTreeItem : NSObject
+@property (nonatomic) int index;
+@property (nonatomic) BOOL expanded;
+@property (nonatomic, copy) NSString *text;
+/* TreeListView: the texts of the other columns */
+@property (nonatomic, strong) NSArray<NSString *> *cells;
+@property (nonatomic, strong) NSImage *image;
+@property (nonatomic, strong) NSMutableArray<MffTreeItem *> *children;
+@end
+
+@implementation MffTreeItem
+@end
+
+@interface MffOutlineView : NSOutlineView <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate>
+@property (nonatomic, strong) NSMutableArray<MffTreeItem *> *roots;
+/* The program gives the nodes, opens or selects them: no events */
+@property (nonatomic) BOOL program;
+@property (nonatomic) BOOL editable;
+@end
+
+@implementation MffOutlineView
+- (void *)ctrl {
+	NSScrollView *s = [self enclosingScrollView];
+	return s ? mffGetCtrl(s) : NULL;
+}
+- (MffTreeItem *)itemOfView:(NSView *)v {
+	NSInteger row = [self rowForView:v];
+	return row >= 0 ? [self itemAtRow:row] : nil;
+}
+/* The right button like MffTableView: the row under the mouse is selected, then the mouse events of the control */
+- (void)rightMouseDown:(NSEvent *)e {
+	NSScrollView *s = [self enclosingScrollView];
+	void *ctrl = [self ctrl];
+	if (!ctrl) { [super rightMouseDown:e]; return; }
+	NSInteger row = [self rowAtPoint:[self convertPoint:[e locationInWindow] fromView:nil]];
+	if (row >= 0 && ![self isRowSelected:row]) [self selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+	NSPoint p = [s convertPoint:[e locationInWindow] fromView:nil];
+	int y = [s isFlipped] ? (int)p.y : (int)(NSHeight([s bounds]) - p.y);
+	mffOnMouse(ctrl, 0, 1, (int)p.x, y, mffShift([e modifierFlags]));
+	mffOnMouse(ctrl, 1, 1, (int)p.x, y, mffShift([e modifierFlags]));
+}
+- (NSArray *)nodesOf:(id)item { return item ? ((MffTreeItem *)item).children : self.roots; }
+- (NSInteger)outlineView:(NSOutlineView *)o numberOfChildrenOfItem:(id)item { return [[self nodesOf:item] count]; }
+- (id)outlineView:(NSOutlineView *)o child:(NSInteger)i ofItem:(id)item { return [self nodesOf:item][i]; }
+- (BOOL)outlineView:(NSOutlineView *)o isItemExpandable:(id)item { return [((MffTreeItem *)item).children count] > 0; }
+- (NSView *)outlineView:(NSOutlineView *)o viewForTableColumn:(NSTableColumn *)c item:(id)item {
+	MffTreeItem *it = item;
+	NSUInteger column = c ? [[o tableColumns] indexOfObject:c] : 0;
+	if (column > 0 && column != NSNotFound) {
+		/* TreeListView: the text of another column */
+		NSTableCellView *tv = [o makeViewWithIdentifier:@"mffCell" owner:self];
+		if (!tv) {
+			tv = [[NSTableCellView alloc] initWithFrame:NSMakeRect(0, 0, 100, 20)];
+			[tv setIdentifier:@"mffCell"];
+			NSTextField *tf = [NSTextField labelWithString:@""];
+			[tf setLineBreakMode:NSLineBreakByTruncatingTail];
+			[tf setTranslatesAutoresizingMaskIntoConstraints:NO];
+			[tv addSubview:tf];
+			[tv setTextField:tf];
+			[NSLayoutConstraint activateConstraints:@[
+				[tf.leadingAnchor constraintEqualToAnchor:tv.leadingAnchor constant:2],
+				[tf.trailingAnchor constraintEqualToAnchor:tv.trailingAnchor constant:-2],
+				[tf.centerYAnchor constraintEqualToAnchor:tv.centerYAnchor]]];
+		}
+		[tv.textField setStringValue:column - 1 < [it.cells count] ? it.cells[column - 1] : @""];
+		return tv;
+	}
+	NSTableCellView *cv = [o makeViewWithIdentifier:@"mffNode" owner:self];
+	if (!cv) {
+		cv = [[NSTableCellView alloc] initWithFrame:NSMakeRect(0, 0, 100, 20)];
+		[cv setIdentifier:@"mffNode"];
+		NSImageView *iv = [[NSImageView alloc] initWithFrame:NSMakeRect(0, 0, 16, 16)];
+		[iv setImageScaling:NSImageScaleProportionallyUpOrDown];
+		NSTextField *tf = [NSTextField labelWithString:@""];
+		[tf setLineBreakMode:NSLineBreakByTruncatingTail];
+		[tf setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+		[tf setDelegate:self];
+		/* the picture and the text side by side (a hidden picture takes no place) in the middle of the row */
+		NSStackView *sv = [NSStackView stackViewWithViews:@[iv, tf]];
+		[sv setOrientation:NSUserInterfaceLayoutOrientationHorizontal];
+		[sv setAlignment:NSLayoutAttributeCenterY];
+		[sv setSpacing:4];
+		[sv setTranslatesAutoresizingMaskIntoConstraints:NO];
+		[cv addSubview:sv];
+		[cv setImageView:iv];
+		[cv setTextField:tf];
+		[NSLayoutConstraint activateConstraints:@[
+			[iv.widthAnchor constraintEqualToConstant:16], [iv.heightAnchor constraintEqualToConstant:16],
+			[sv.leadingAnchor constraintEqualToAnchor:cv.leadingAnchor constant:2],
+			[sv.trailingAnchor constraintLessThanOrEqualToAnchor:cv.trailingAnchor constant:-2],
+			[sv.centerYAnchor constraintEqualToAnchor:cv.centerYAnchor]]];
+	}
+	[cv.imageView setImage:it.image];
+	[cv.imageView setHidden:it.image == nil];
+	[cv.textField setStringValue:it.text ?: @""];
+	[cv.textField setEditable:self.editable];
+	return cv;
+}
+- (BOOL)outlineView:(NSOutlineView *)o shouldExpandItem:(id)item {
+	void *ctrl = [self ctrl];
+	if (self.program || !ctrl) return YES;
+	int r = mffOnExpand(ctrl, ((MffTreeItem *)item).index, 1);
+	if (r == 2) dispatch_async(dispatch_get_main_queue(), ^{ mffOnExpand(ctrl, -1, 2); });
+	return r == 1;
+}
+- (BOOL)outlineView:(NSOutlineView *)o shouldCollapseItem:(id)item {
+	void *ctrl = [self ctrl];
+	if (self.program || !ctrl) return YES;
+	int r = mffOnExpand(ctrl, ((MffTreeItem *)item).index, 0);
+	if (r == 2) dispatch_async(dispatch_get_main_queue(), ^{ mffOnExpand(ctrl, -1, 2); });
+	return r == 1;
+}
+/* The open nodes in an opened node are opened too (NSOutlineView keeps them closed after mffTreeSet) */
+- (void)outlineViewItemDidExpand:(NSNotification *)n {
+	MffTreeItem *it = [n userInfo][@"NSObject"];
+	it.expanded = YES;
+	BOOL p = self.program;
+	self.program = YES;
+	for (MffTreeItem *c in it.children) if (c.expanded && ![self isItemExpanded:c]) [self expandItem:c];
+	self.program = p;
+}
+- (void)outlineViewItemDidCollapse:(NSNotification *)n {
+	((MffTreeItem *)[n userInfo][@"NSObject"]).expanded = NO;
+}
+- (void)outlineViewSelectionDidChange:(NSNotification *)n {
+	void *ctrl = [self ctrl];
+	if (self.program || mffSilent || !ctrl) return;
+	MffTreeItem *it = [self selectedRow] >= 0 ? [self itemAtRow:[self selectedRow]] : nil;
+	mffOnChange(ctrl, it ? it.index : -1);
+}
+- (void)nodeClick:(id)sender {
+	void *ctrl = [self ctrl];
+	MffTreeItem *it = [self clickedRow] >= 0 ? [self itemAtRow:[self clickedRow]] : nil;
+	if (!ctrl || !it) return;
+	mffDblClick = 2;
+	mffOnChange(ctrl, it.index);
+	mffDblClick = 0;
+}
+- (void)nodeDblClick:(id)sender {
+	void *ctrl = [self ctrl];
+	MffTreeItem *it = [self clickedRow] >= 0 ? [self itemAtRow:[self clickedRow]] : nil;
+	if (!ctrl) return;
+	if (it) {
+		mffDblClick = 1;
+		mffOnChange(ctrl, it.index);
+		mffDblClick = 0;
+	}
+	mffOnDblClick(ctrl);
+}
+/* EditLabels: the program is asked before the text is changed (mffTableEditState 1), it gets the new text at the end (2) */
+- (BOOL)control:(NSControl *)c textShouldBeginEditing:(NSText *)t {
+	MffTreeItem *it = [self itemOfView:c];
+	void *ctrl = [self ctrl];
+	if (!it || !ctrl) return NO;
+	mffEditText = nil;
+	mffEditCancel = 0;
+	mffEditState = 1;
+	mffOnChange(ctrl, it.index);
+	mffEditState = 0;
+	mffEditText = nil;
+	return !mffEditCancel;
+}
+/* Esc: the text of the node again, no change */
+- (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel {
+	if (sel != @selector(cancelOperation:)) return NO;
+	MffTreeItem *it = [self itemOfView:c];
+	[c abortEditing];
+	[(NSTextField *)c setStringValue:it.text ?: @""];
+	[[self window] makeFirstResponder:self];
+	return YES;
+}
+- (void)controlTextDidEndEditing:(NSNotification *)n {
+	NSTextField *f = [n object];
+	MffTreeItem *it = [self itemOfView:f];
+	void *ctrl = [self ctrl];
+	if (!it || !ctrl) return;
+	NSString *s = [f stringValue];
+	if ([s isEqualToString:it.text ?: @""]) return;
+	int index = it.index;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		mffEditText = s;
+		mffEditState = 2;
+		mffOnChange(ctrl, index);
+		mffEditState = 0;
+		mffEditText = nil;
+	});
+}
+@end
+
 static NSInteger mffClickedRow(NSTableView *t) {
 	MffIconGrid *g = [t isKindOfClass:[MffTableView class]] ? ((MffTableView *)t).grid : nil;
 	return g ? g.clickedRow : [t clickedRow];
 }
 
-@implementation MffIconGrid
+/* An item of the icon view: the picture and the text (under the picture, or beside it in the small icons and the list) */
+@interface MffFlipView : NSView
+@end
+
+@implementation MffFlipView
 - (BOOL)isFlipped { return YES; }
-- (BOOL)acceptsFirstResponder { return YES; }
-- (NSSize)cell { return self.small ? NSMakeSize(190, 24) : NSMakeSize(112, 92); }
-- (NSInteger)columns { return MAX(1, (NSInteger)(NSWidth([self bounds]) / [self cell].width)); }
-- (NSRect)rectOfItem:(NSInteger)i {
-	NSSize c = [self cell];
-	NSInteger n = [self columns];
-	return NSMakeRect((i % n) * c.width, (i / n) * c.height, c.width, c.height);
+@end
+
+@interface MffIconItem : NSCollectionViewItem
+@property (nonatomic) BOOL small;
+@end
+
+@implementation MffIconItem
+- (void)loadView {
+	MffFlipView *v = [[MffFlipView alloc] initWithFrame:NSMakeRect(0, 0, 112, 92)];
+	[v setWantsLayer:YES];
+	NSImageView *iv = [[NSImageView alloc] initWithFrame:NSZeroRect];
+	[iv setImageScaling:NSImageScaleProportionallyUpOrDown];
+	NSTextField *tf = [NSTextField wrappingLabelWithString:@""];
+	[tf setFont:[NSFont systemFontOfSize:12]];
+	[v addSubview:iv];
+	[v addSubview:tf];
+	[self setView:v];
+	[self setImageView:iv];
+	[self setTextField:tf];
 }
-- (void)refresh {
-	NSScrollView *s = [self enclosingScrollView];
-	if (!s) return;
-	CGFloat w = [s contentSize].width;
-	NSSize c = [self cell];
-	NSInteger n = MAX(1, (NSInteger)(w / c.width)), count = [mffItems(self.table) count];
-	CGFloat h = MAX([s contentSize].height, ((count + n - 1) / n) * c.height);
-	[self setFrameSize:NSMakeSize(w, h)];
-	[self setNeedsDisplay:YES];
-}
-- (void)resizeWithOldSuperviewSize:(NSSize)old { [self refresh]; }
-- (void)drawRect:(NSRect)dirty {
-	NSArray *items = mffItems(self.table);
-	NSInteger selected = [self.table selectedRow];
-	[[NSColor controlBackgroundColor] setFill];
-	NSRectFill(dirty);
-	NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-	[ps setAlignment:self.small ? NSTextAlignmentLeft : NSTextAlignmentCenter];
-	[ps setLineBreakMode:self.small ? NSLineBreakByTruncatingTail : NSLineBreakByWordWrapping];
-	for (NSInteger i = 0; i < (NSInteger)[items count]; i++) {
-		NSRect r = [self rectOfItem:i];
-		if (!NSIntersectsRect(r, dirty)) continue;
-		id item = items[i];
-		NSString *cell = [item isKindOfClass:[NSArray class]] ? ([item count] ? item[0] : @"") : item;
-		NSImage *img = nil;
-		if ([cell hasPrefix:@"\x01"]) {
-			NSRange end = [cell rangeOfString:@"\x01" options:0 range:NSMakeRange(1, [cell length] - 1)];
-			if (end.location != NSNotFound) img = [[NSImage alloc] initWithContentsOfFile:[cell substringWithRange:NSMakeRange(1, end.location - 1)]];
-		}
-		if (!img) img = [NSImage imageNamed:NSImageNameMultipleDocuments];
-		BOOL sel = i == selected;
-		NSRect pic = self.small ? NSMakeRect(NSMinX(r) + 4, NSMinY(r) + 4, 16, 16) : NSMakeRect(NSMidX(r) - 24, NSMinY(r) + 6, 48, 48);
-		NSRect txt = self.small ? NSMakeRect(NSMinX(r) + 24, NSMinY(r) + 4, NSWidth(r) - 28, 18) : NSMakeRect(NSMinX(r) + 4, NSMinY(r) + 56, NSWidth(r) - 8, 34);
-		if (sel) {
-			[[NSColor selectedContentBackgroundColor] setFill];
-			[[NSBezierPath bezierPathWithRoundedRect:self.small ? NSInsetRect(r, 1, 1) : txt xRadius:4 yRadius:4] fill];
-		}
-		[img drawInRect:pic fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
-		[mffCellText(cell) drawWithRect:txt options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:12], NSForegroundColorAttributeName: sel ? [NSColor alternateSelectedControlTextColor] : [NSColor controlTextColor], NSParagraphStyleAttributeName: ps} context:nil];
+- (void)viewDidLayout {
+	[super viewDidLayout];
+	NSRect r = [[self view] bounds];
+	if (self.small) {
+		[[self imageView] setFrame:NSMakeRect(4, (NSHeight(r) - 16) / 2, 16, 16)];
+		[[self textField] setFrame:NSMakeRect(24, (NSHeight(r) - 17) / 2, NSWidth(r) - 28, 17)];
+		[[self textField] setAlignment:NSTextAlignmentLeft];
+		[[[self textField] cell] setLineBreakMode:NSLineBreakByTruncatingTail];
+		[[self textField] setMaximumNumberOfLines:1];
+	} else {
+		[[self imageView] setFrame:NSMakeRect(NSMidX(r) - 24, 6, 48, 48)];
+		[[self textField] setFrame:NSMakeRect(4, 56, NSWidth(r) - 8, 34)];
+		[[self textField] setAlignment:NSTextAlignmentCenter];
+		[[[self textField] cell] setLineBreakMode:NSLineBreakByWordWrapping];
+		[[self textField] setMaximumNumberOfLines:2];
 	}
 }
+- (void)mffShowSelected {
+	BOOL s = [self isSelected];
+	[[self view] layer].backgroundColor = s ? [[NSColor selectedContentBackgroundColor] CGColor] : [[NSColor clearColor] CGColor];
+	[[self view] layer].cornerRadius = 4;
+	[[self textField] setTextColor:s ? [NSColor alternateSelectedControlTextColor] : [NSColor controlTextColor]];
+}
+- (void)setSelected:(BOOL)s {
+	[super setSelected:s];
+	[self mffShowSelected];
+}
+@end
+
+@interface MffIconSource : NSObject <NSCollectionViewDataSource, NSCollectionViewDelegate>
+@property (nonatomic, weak) MffIconGrid *grid;
+@end
+
+/* The icons, the small icons and the list of a ListView: NSCollectionView with the items of its table, the table keeps the
+   selection and gives the events */
+@implementation MffIconGrid {
+	BOOL syncing;
+}
+- (instancetype)initWithFrame:(NSRect)f {
+	self = [super initWithFrame:f];
+	if (!self) return nil;
+	NSCollectionViewFlowLayout *l = [[NSCollectionViewFlowLayout alloc] init];
+	[l setMinimumInteritemSpacing:0];
+	[l setMinimumLineSpacing:0];
+	[l setItemSize:NSMakeSize(112, 92)];
+	[self setCollectionViewLayout:l];
+	self.source = [[MffIconSource alloc] init];
+	self.source.grid = self;
+	[self setDataSource:self.source];
+	[self setDelegate:self.source];
+	[self setSelectable:YES];
+	[self setBackgroundColors:@[[NSColor controlBackgroundColor]]];
+	[self registerClass:[MffIconItem class] forItemWithIdentifier:@"mffIcon"];
+	return self;
+}
+- (BOOL)mffSyncing { return syncing; }
+/* The selection of the table on the grid */
+- (void)syncSelection {
+	NSInteger sel = [self.table selectedRow];
+	syncing = YES;
+	[self setSelectionIndexPaths:sel >= 0 && sel < [self numberOfItemsInSection:0] ? [NSSet setWithObject:[NSIndexPath indexPathForItem:sel inSection:0]] : [NSSet set]];
+	syncing = NO;
+}
+- (void)refresh {
+	[(NSCollectionViewFlowLayout *)[self collectionViewLayout] setItemSize:self.small ? NSMakeSize(190, 24) : NSMakeSize(112, 92)];
+	syncing = YES;
+	[self reloadData];
+	syncing = NO;
+	[self syncSelection];
+}
+- (NSRect)rectOfItem:(NSInteger)i {
+	return [[self layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]] frame];
+}
 - (void)mouseDown:(NSEvent *)e {
-	[[self window] makeFirstResponder:self];
-	NSPoint p = [self convertPoint:[e locationInWindow] fromView:nil];
-	NSInteger hit = -1, count = [mffItems(self.table) count];
-	for (NSInteger i = 0; i < count; i++) if (NSPointInRect(p, [self rectOfItem:i])) { hit = i; break; }
-	self.clickedRow = hit;
-	if (hit < 0) [self.table deselectAll:nil];
-	else if (hit != [self.table selectedRow]) [self.table selectRowIndexes:[NSIndexSet indexSetWithIndex:hit] byExtendingSelection:NO];
-	if ([e clickCount] == 2 && hit >= 0) [mffTarget() tableDoubleClick:self.table];
+	NSIndexPath *ip = [self indexPathForItemAtPoint:[self convertPoint:[e locationInWindow] fromView:nil]];
+	self.clickedRow = ip ? [ip item] : -1;
+	[super mouseDown:e];
+	if ([e clickCount] == 2 && self.clickedRow >= 0) [mffTarget() tableDoubleClick:self.table];
+}
+@end
+
+@implementation MffIconSource
+- (NSInteger)collectionView:(NSCollectionView *)c numberOfItemsInSection:(NSInteger)section {
+	return [mffItems(self.grid.table) count];
+}
+- (NSCollectionViewItem *)collectionView:(NSCollectionView *)c itemForRepresentedObjectAtIndexPath:(NSIndexPath *)ip {
+	MffIconGrid *g = self.grid;
+	MffIconItem *it = [c makeItemWithIdentifier:@"mffIcon" forIndexPath:ip];
+	NSArray *items = mffItems(g.table);
+	NSInteger i = [ip item];
+	id item = i < (NSInteger)[items count] ? items[i] : @"";
+	NSString *cell = [item isKindOfClass:[NSArray class]] ? ([item count] ? item[0] : @"") : item;
+	NSImage *img = nil;
+	if ([cell hasPrefix:@"\x01"]) {
+		NSRange end = [cell rangeOfString:@"\x01" options:0 range:NSMakeRange(1, [cell length] - 1)];
+		if (end.location != NSNotFound) img = [[NSImage alloc] initWithContentsOfFile:[cell substringWithRange:NSMakeRange(1, end.location - 1)]];
+	}
+	it.small = g.small;
+	[[it imageView] setImage:img ?: [NSImage imageNamed:NSImageNameMultipleDocuments]];
+	[[it textField] setStringValue:mffCellText(cell)];
+	[it mffShowSelected];
+	[[it view] setNeedsLayout:YES];
+	return it;
+}
+/* The user selects: the table selects the row (its events) */
+- (void)collectionView:(NSCollectionView *)c didSelectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)ips {
+	MffIconGrid *g = self.grid;
+	if ([g mffSyncing]) return;
+	NSInteger i = [[ips anyObject] item];
+	if (i != [g.table selectedRow]) [g.table selectRowIndexes:[NSIndexSet indexSetWithIndex:i] byExtendingSelection:NO];
+}
+- (void)collectionView:(NSCollectionView *)c didDeselectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)ips {
+	MffIconGrid *g = self.grid;
+	if ([g mffSyncing] || [[g selectionIndexPaths] count]) return;
+	[g.table deselectAll:nil];
 }
 @end
 
@@ -474,6 +784,10 @@ static NSInteger mffClickedRow(NSTableView *t) {
 - (void)action:(id)sender {
 	void *ctrl = mffGetCtrl(sender);
 	if (!ctrl) return;
+	if ([sender isKindOfClass:[NSDatePicker class]]) {
+		mffOnChange(ctrl, mffPositionGet((__bridge void *)sender));
+		return;
+	}
 	if ([sender isKindOfClass:[NSPopUpButton class]] || [sender isKindOfClass:[NSSlider class]] || [sender isKindOfClass:[NSStepper class]]) {
 		mffOnChange(ctrl, [sender isKindOfClass:[NSPopUpButton class]] ? (int)[sender indexOfSelectedItem] : [sender intValue]);
 		return;
@@ -592,19 +906,12 @@ static NSInteger mffClickedRow(NSTableView *t) {
 	void *ctrl = mffGetCtrl([t enclosingScrollView]);
 	if (ctrl) mffOnChange(ctrl, (int)row);
 }
-/* The close button of a tab: a change with -1 - Index (TabControl.ProcessMessage) */
-- (void)tabsClose:(NSButton *)b {
-	void *ctrl = mffGetCtrl([b superview]);
-	int index = (int)[b tag];
-	if (ctrl) dispatch_async(dispatch_get_main_queue(), ^{ mffOnChange(ctrl, -1 - index); });
-}
-- (void)tabsClick:(NSSegmentedControl *)s {
-	void *ctrl = mffGetCtrl([s superview]);
-	if (ctrl) mffOnChange(ctrl, (int)[s selectedSegment]);
-}
 - (void)buttonsClick:(NSButton *)b {
 	void *ctrl = mffGetCtrl([b superview]);
-	if (ctrl) mffOnChange(ctrl, (int)[b tag]);
+	if (!ctrl) return;
+	mffPopupAnchor = b;
+	mffOnChange(ctrl, (int)[b tag]);
+	mffPopupAnchor = nil;
 }
 - (void)popupChosen:(NSMenuItem *)m {
 	mffPopupResult = (int)[m tag];
@@ -716,60 +1023,65 @@ static NSTextView *mffTextView(void *view) {
 /* A GroupBox: the coordinates of its controls are from the top left corner of its frame like on Windows (the content
    view of NSBox is smaller than the box by the title and the margins) */
 /* A scroll bar with the thumb of the size of the page (NSSlider has no page, NSScroller of the system hides itself) */
+/* HScrollBar, VScrollBar, ScrollBarControl: NSScroller with the range, the page and the position of the control. NSScroller
+   takes its direction from its first frame: the view has a new one when it becomes higher than wide or the other way */
 @interface MffScrollBar : NSView
 @property (nonatomic) int mffMin, mffMax, mffPage, mffPos;
-@property (nonatomic) CGFloat mffGrab;
-@property (nonatomic) BOOL mffDragging;
+@property (nonatomic, strong) NSScroller *scroller;
+/* The direction of the scroller (its frame follows the one of the view before it is made again) */
+@property (nonatomic) BOOL vertical;
+- (void)mffMake;
+- (void)mffSync;
 @end
 
 @implementation MffScrollBar
-- (BOOL)isFlipped { return YES; }
-- (BOOL)mffVertical { return self.bounds.size.height >= self.bounds.size.width; }
-- (CGFloat)mffLength { return [self mffVertical] ? self.bounds.size.height : self.bounds.size.width; }
-- (CGFloat)mffThumbLength {
-	CGFloat l = [self mffLength];
-	int range = self.mffMax - self.mffMin;
-	if (range <= 0) return l;
-	return MIN(l, MAX(24, self.mffPage > 0 ? l * self.mffPage / (range + self.mffPage) : 24));
+- (void)mffMake {
+	NSRect b = [self bounds];
+	BOOL vertical = b.size.height > b.size.width;
+	if (self.scroller && self.vertical == vertical) {
+		[self.scroller setFrame:b];
+		return;
+	}
+	[self.scroller removeFromSuperview];
+	/* The first frame gives the direction */
+	NSScroller *s = [[NSScroller alloc] initWithFrame:vertical ? NSMakeRect(0, 0, 16, MAX(NSHeight(b), 32)) : NSMakeRect(0, 0, MAX(NSWidth(b), 32), 16)];
+	[s setFrame:b];
+	/* Always on the screen with its track (an overlay scroller is hidden until it scrolls) */
+	[s setScrollerStyle:NSScrollerStyleLegacy];
+	[s setTarget:self];
+	[s setAction:@selector(mffScroll:)];
+	[s setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+	[self addSubview:s];
+	self.scroller = s;
+	self.vertical = vertical;
+	[self mffSync];
 }
-- (CGFloat)mffThumbOffset {
-	int range = self.mffMax - self.mffMin;
-	return range > 0 ? ([self mffLength] - [self mffThumbLength]) * (self.mffPos - self.mffMin) / range : 0;
+- (void)setFrameSize:(NSSize)s {
+	[super setFrameSize:s];
+	[self mffMake];
 }
-- (void)mffUserPosition:(int)value {
-	value = MAX(self.mffMin, MIN(value, self.mffMax));
-	if (value == self.mffPos) return;
-	self.mffPos = value;
-	[self setNeedsDisplay:YES];
+- (void)mffSync {
+	NSScroller *s = self.scroller;
+	int range = self.mffMax - self.mffMin;
+	[s setEnabled:range > 0];
+	[s setDoubleValue:range > 0 ? (double)(self.mffPos - self.mffMin) / range : 0];
+	[s setKnobProportion:range <= 0 ? 1 : self.mffPage > 0 ? MIN(1.0, (double)self.mffPage / (range + self.mffPage)) : 0.1];
+}
+- (void)mffScroll:(NSScroller *)s {
+	int range = self.mffMax - self.mffMin, step = self.mffPage > 0 ? self.mffPage : 1, v = self.mffPos;
+	switch ([s hitPart]) {
+	case NSScrollerDecrementPage: v -= step; break;
+	case NSScrollerIncrementPage: v += step; break;
+	case NSScrollerKnob:
+	case NSScrollerKnobSlot: v = self.mffMin + (int)lround([s doubleValue] * range); break;
+	default: return;
+	}
+	v = MAX(self.mffMin, MIN(v, self.mffMax));
+	if (v == self.mffPos) { [self mffSync]; return; }
+	self.mffPos = v;
+	[self mffSync];
 	void *ctrl = mffGetCtrl(self);
-	if (ctrl) mffOnChange(ctrl, value);
-}
-- (void)mffPress:(CGFloat)a {
-	CGFloat off = [self mffThumbOffset];
-	if (a >= off && a <= off + [self mffThumbLength]) { self.mffGrab = a - off; self.mffDragging = YES; return; }
-	self.mffDragging = NO;
-	int step = self.mffPage > 0 ? self.mffPage : 1;
-	[self mffUserPosition:self.mffPos + (a < off ? -step : step)];
-}
-- (void)mffDrag:(CGFloat)a {
-	CGFloat free = [self mffLength] - [self mffThumbLength];
-	if (self.mffDragging && free > 0) [self mffUserPosition:self.mffMin + (int)lround((a - self.mffGrab) / free * (self.mffMax - self.mffMin))];
-}
-- (CGFloat)mffAxis:(NSEvent *)e {
-	NSPoint p = [self convertPoint:[e locationInWindow] fromView:nil];
-	return [self mffVertical] ? p.y : p.x;
-}
-- (void)mouseDown:(NSEvent *)e { [self mffPress:[self mffAxis:e]]; }
-- (void)mouseDragged:(NSEvent *)e { [self mffDrag:[self mffAxis:e]]; }
-- (void)drawRect:(NSRect)r {
-	[[NSColor controlBackgroundColor] setFill];
-	NSRectFill(self.bounds);
-	if (self.mffMax <= self.mffMin) return;
-	NSRect t = [self mffVertical] ? NSMakeRect(0, [self mffThumbOffset], self.bounds.size.width, [self mffThumbLength]) : NSMakeRect([self mffThumbOffset], 0, [self mffThumbLength], self.bounds.size.height);
-	t = NSInsetRect(t, 3, 3);
-	CGFloat radius = MIN(t.size.width, t.size.height) / 2;
-	[[[NSColor labelColor] colorWithAlphaComponent:0.35] setFill];
-	[[NSBezierPath bezierPathWithRoundedRect:t xRadius:radius yRadius:radius] fill];
+	if (ctrl) mffOnChange(ctrl, v);
 }
 @end
 
@@ -878,60 +1190,308 @@ static NSString *mffLastLink = @"";
 - (void)setHidden:(BOOL)h { [super setHidden:h]; [self placeBar]; }
 @end
 
-@interface MffGroupView : MffView
-@property (nonatomic, copy) NSString *mffTitle;
+/* A GroupBox: NSBox with its title; the child controls are in the client view over the whole box (flipped), Top 0 is
+   the top of the group box like on Windows */
+@interface MffBox : NSBox
+@property (nonatomic, strong) MffView *client;
 @end
 
-@implementation MffGroupView
-- (void)drawRect:(NSRect)r {
-	/* First: the color of the view is under the frame */
-	[super drawRect:r];
-	NSDictionary *a = @{NSFontAttributeName: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]], NSForegroundColorAttributeName: [NSColor labelColor]};
-	NSSize s = self.mffTitle ? [self.mffTitle sizeWithAttributes:a] : NSZeroSize;
-	NSRect box = NSInsetRect(NSMakeRect(0, s.height / 2, [self bounds].size.width, [self bounds].size.height - s.height / 2), 0.5, 0.5);
-	[[NSColor separatorColor] setStroke];
-	[[NSBezierPath bezierPathWithRoundedRect:box xRadius:5 yRadius:5] stroke];
-	if ([self.mffTitle length]) {
-		[(self.mffBackColor ?: [NSColor windowBackgroundColor]) setFill];
-		NSRectFill(NSMakeRect(8, 0, s.width + 6, s.height));
-		[self.mffTitle drawAtPoint:NSMakePoint(11, 0) withAttributes:a];
-	}
+@implementation MffBox
+- (void)setFrameSize:(NSSize)s {
+	[super setFrameSize:s];
+	[self.client setFrame:[self bounds]];
 }
 @end
 
-/* A TabControl: the strip of its tabs, the pages are its child controls */
-@interface MffTabsView : MffView
-@property (nonatomic, strong) NSMutableArray<NSButton *> *closeButtons;
-@property (nonatomic, strong) NSSegmentedControl *segments;
-@property (nonatomic) int tabPosition;
-- (void)layoutStrip;
+/* An ImageBox: the picture is NSImageView; the mouse and the Canvas are the ones of the view under it */
+@interface MffImageView : NSImageView
 @end
 
-@implementation MffTabsView
-- (void)layoutStrip {
-	/* 3 - at the bottom; 0 - on the left, 1 - on the right: NSSegmentedControl has no vertical form, the strip is turned
-	   clockwise (the first tab is at the top) */
-	NSRect b = [self bounds];
-	CGFloat h = mffTabsStripHeight(), y = self.tabPosition == 3 ? b.size.height - h : 0;
-	BOOL vertical = self.tabPosition == 0 || self.tabPosition == 1;
-	[self.segments setFrameCenterRotation:0];
-	if (vertical) {
-		CGFloat cx = self.tabPosition == 0 ? h / 2 : b.size.width - h / 2, cy = b.size.height / 2;
-		[self.segments setFrame:NSMakeRect(cx - b.size.height / 2, cy - h / 2, b.size.height, h)];
-		/* The view is flipped: a positive angle turns it clockwise on the screen */
-		[self.segments setFrameCenterRotation:90];
-	} else {
-		[self.segments setFrame:NSMakeRect(0, y, b.size.width, h)];
+@implementation MffImageView
+- (NSView *)hitTest:(NSPoint)p { return nil; }
+@end
+
+/* A tab of a TabControl: its picture before its text, its close button after it (the tabs at the top or at the bottom).
+   Its size is the whole one also as the least one: the tabs that do not fit are scrolled, NSTabView does not shorten them */
+@interface MffTabItem : NSTabViewItem
+@property (nonatomic, strong) NSImage *mffImage;
+@property (nonatomic) BOOL mffClosable;
+/* The close button in the tab view, where the label was drawn */
+@property (nonatomic) NSRect mffCloseRect;
+@end
+
+/* The NSTabView of a TabControl: the mouse is also the one of the control (OnClick, OnDblClick, its menu); the close
+   buttons of the tabs are lit under the mouse, a click on one is a change with -1 - Index (TabControl.ProcessMessage) */
+@interface MffTabStrip : NSTabView
+@property (nonatomic, weak) MffTabItem *mffHot, *mffPressed;
+/* The index of the first tab of the strip in the tabs of the control (the tabs that do not fit are scrolled) */
+@property (nonatomic) NSInteger mffFirst;
+@end
+
+@implementation MffTabItem
+- (BOOL)mffHorizontal {
+	NSTabViewType t = [[self tabView] tabViewType];
+	return t == NSTopTabsBezelBorder || t == NSBottomTabsBezelBorder;
+}
+- (NSSize)sizeOfLabel:(BOOL)computeMin {
+	NSSize s = [super sizeOfLabel:NO];
+	if (![self mffHorizontal]) return s;
+	if (self.mffImage) s.width += 20;
+	if (self.mffClosable) s.width += 20;
+	return s;
+}
+- (void)drawLabel:(BOOL)shouldTruncate inRect:(NSRect)r {
+	if ([self mffHorizontal]) {
+		if (self.mffImage) {
+			[self.mffImage drawInRect:NSMakeRect(NSMinX(r), NSMidY(r) - 8, 16, 16) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
+			r.origin.x += 20;
+			r.size.width -= 20;
+		}
+		if (self.mffClosable) {
+			r.size.width -= 20;
+			NSRect c = NSMakeRect(NSMaxX(r) + 4, NSMidY(r) - 8, 16, 16);
+			self.mffCloseRect = c;
+			MffTabStrip *strip = (MffTabStrip *)[self tabView];
+			BOOL hot = strip.mffHot == self;
+			if (hot) {
+				[(strip.mffPressed == self ? [NSColor tertiaryLabelColor] : [NSColor quaternaryLabelColor]) setFill];
+				[[NSBezierPath bezierPathWithRoundedRect:c xRadius:4 yRadius:4] fill];
+			}
+			NSBezierPath *x = [NSBezierPath bezierPath];
+			NSRect g = NSInsetRect(c, 4.5, 4.5);
+			[x moveToPoint:g.origin];
+			[x lineToPoint:NSMakePoint(NSMaxX(g), NSMaxY(g))];
+			[x moveToPoint:NSMakePoint(NSMinX(g), NSMaxY(g))];
+			[x lineToPoint:NSMakePoint(NSMaxX(g), NSMinY(g))];
+			[x setLineWidth:1.5];
+			[x setLineCapStyle:NSLineCapStyleRound];
+			[(hot ? [NSColor labelColor] : [NSColor secondaryLabelColor]) setStroke];
+			[x stroke];
+		}
 	}
-	NSInteger count = [self.segments segmentCount];
-	for (NSButton *c in self.closeButtons) {
-		[c setHidden:vertical];
-		[c setFrame:NSMakeRect(([c tag] + 1) * b.size.width / MAX(count, 1) - 20, y + (h - 16) / 2, 16, 16)];
+	[super drawLabel:shouldTruncate inRect:r];
+}
+@end
+
+/* The fields "Caption Tab x Tab Picture" of a tab */
+static void mffTabsItemSet(MffTabItem *item, NSArray<NSString *> *f) {
+	[item setLabel:mffNoMnemonic(f[0])];
+	item.mffClosable = [f count] > 1 && [f[1] length];
+	item.mffImage = ([f count] > 2 && [f[2] length]) ? [[NSImage alloc] initWithContentsOfFile:f[2]] : nil;
+	item.mffCloseRect = NSZeroRect;
+}
+
+@implementation MffTabStrip {
+	NSTrackingArea *trackingArea;
+}
+- (void)updateTrackingAreas {
+	if (trackingArea) [self removeTrackingArea:trackingArea];
+	trackingArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect owner:self userInfo:nil];
+	[self addTrackingArea:trackingArea];
+	[super updateTrackingAreas];
+}
+/* The tab whose close button is under the point of the event */
+- (MffTabItem *)mffCloseAt:(NSEvent *)e {
+	NSPoint p = [self convertPoint:[e locationInWindow] fromView:nil];
+	for (MffTabItem *item in [self tabViewItems])
+		if ([item isKindOfClass:[MffTabItem class]] && item.mffClosable && NSPointInRect(p, item.mffCloseRect)) return item;
+	return nil;
+}
+- (void)mffSetHot:(MffTabItem *)item {
+	if (item == self.mffHot) return;
+	self.mffHot = item;
+	[self setNeedsDisplay:YES];
+}
+- (void)mouseMoved:(NSEvent *)e {
+	[self mffSetHot:[self mffCloseAt:e]];
+	[(NSView *)[self superview] mouseMoved:e];
+}
+- (void)mouseExited:(NSEvent *)e {
+	[self mffSetHot:nil];
+	[(NSView *)[self superview] mouseExited:e];
+}
+- (void)mouseDown:(NSEvent *)e {
+	MffTabItem *c = [self mffCloseAt:e];
+	if (c) {
+		/* The close button: the tab is not selected */
+		self.mffPressed = c;
+		self.mffHot = c;
+		[self setNeedsDisplay:YES];
+		return;
+	}
+	[super mouseDown:e];
+	[(NSView *)[self superview] mouseDown:e];
+}
+- (void)mouseDragged:(NSEvent *)e {
+	if (self.mffPressed) {
+		[self mffSetHot:[self mffCloseAt:e] == self.mffPressed ? self.mffPressed : nil];
+		return;
+	}
+	[super mouseDragged:e];
+}
+- (void)mouseUp:(NSEvent *)e {
+	MffTabItem *pressed = self.mffPressed;
+	if (pressed) {
+		self.mffPressed = nil;
+		[self setNeedsDisplay:YES];
+		void *ctrl = mffGetCtrl([self superview]);
+		int index = (int)(self.mffFirst + [self indexOfTabViewItem:pressed]);
+		if (ctrl && [self mffCloseAt:e] == pressed) dispatch_async(dispatch_get_main_queue(), ^{ mffOnChange(ctrl, -1 - index); });
+		return;
+	}
+	[super mouseUp:e];
+	[(NSView *)[self superview] mouseUp:e];
+}
+- (void)rightMouseDown:(NSEvent *)e { [(NSView *)[self superview] rightMouseDown:e]; }
+- (void)rightMouseUp:(NSEvent *)e { [(NSView *)[self superview] rightMouseUp:e]; }
+@end
+
+/* A TabControl: NSTabView under its pages, the pages are its child controls over the content of the NSTabView (the
+   margins of mffTabsMargins), only the one of the selected tab is visible. The tabs that do not fit: NSTabView has the
+   ones around the selected tab, the arrows at its ends select the tab before or after it (like GtkNotebook) */
+@interface MffTabsView : MffView <NSTabViewDelegate>
+@property (nonatomic, strong) MffTabStrip *tabs;
+@property (nonatomic, strong) NSArray<NSArray<NSString *> *> *titles;
+@property (nonatomic, strong) NSButton *prev, *next;
+@property (nonatomic) NSInteger first, selected;
+@property (nonatomic) BOOL syncing;
+- (void)mffLayout;
+@end
+
+/* A strip of the direction of the one of t for the measures: its least length (minimumSize) is the one of its ends and
+   the sum of the lengths of its tabs */
+static NSTabView *mffTabsMeasure(NSTabView *t) {
+	static NSTabView *measure;
+	if (!measure) {
+		measure = [[NSTabView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
+		[measure addTabViewItem:[[MffTabItem alloc] initWithIdentifier:nil]];
+	}
+	[measure setTabViewType:[t tabViewType]];
+	[measure setFont:[t font]];
+	return measure;
+}
+
+static CGFloat mffTabsMin(NSTabView *m) {
+	BOOL vertical = [m tabViewType] == NSLeftTabsBezelBorder || [m tabViewType] == NSRightTabsBezelBorder;
+	return vertical ? [m minimumSize].height : [m minimumSize].width;
+}
+
+/* The length of the strip with the tab of the fields only */
+static CGFloat mffTabsLength(NSTabView *m, NSArray<NSString *> *f) {
+	mffTabsItemSet((MffTabItem *)[m tabViewItemAtIndex:0], f);
+	return mffTabsMin(m);
+}
+
+/* The ends of the strip: the strip with a tab once and the one with it twice */
+static CGFloat mffTabsEnds(NSTabView *m) {
+	CGFloat one = mffTabsLength(m, @[@"x"]), two;
+	MffTabItem *item = [[MffTabItem alloc] initWithIdentifier:nil];
+	mffTabsItemSet(item, @[@"x"]);
+	[m addTabViewItem:item];
+	two = mffTabsMin(m);
+	[m removeTabViewItem:item];
+	return 2 * one - two;
+}
+
+@implementation MffTabsView
+- (BOOL)mffVertical {
+	return [self.tabs tabViewType] == NSLeftTabsBezelBorder || [self.tabs tabViewType] == NSRightTabsBezelBorder;
+}
+- (NSButton *)mffArrow:(BOOL)forward {
+	BOOL vertical = [self mffVertical];
+	NSImage *img = nil;
+	if (@available(macOS 11.0, *)) img = [NSImage imageWithSystemSymbolName:vertical ? (forward ? @"chevron.down" : @"chevron.up") : (forward ? @"chevron.right" : @"chevron.left") accessibilityDescription:nil];
+	if (!img) img = [NSImage imageNamed:forward ? NSImageNameGoRightTemplate : NSImageNameGoLeftTemplate];
+	NSButton *a = [NSButton buttonWithImage:img target:self action:@selector(mffArrowClick:)];
+	[a setBordered:NO];
+	[a setTag:forward ? 1 : -1];
+	[a setHidden:YES];
+	[self addSubview:a positioned:NSWindowAbove relativeTo:self.tabs];
+	return a;
+}
+/* An arrow: the tab before or after the selected one, like a click on it */
+- (void)mffArrowClick:(NSButton *)a {
+	NSInteger i = self.selected + [a tag];
+	if (i < 0 || i >= (NSInteger)[self.titles count]) return;
+	self.selected = i;
+	[self mffLayout];
+	void *ctrl = mffGetCtrl(self);
+	if (ctrl) mffOnChange(ctrl, (int)i);
+}
+- (void)mffLayout {
+	MffTabStrip *t = self.tabs;
+	[t setFrame:[self bounds]];
+	if (!self.prev) { self.prev = [self mffArrow:NO]; self.next = [self mffArrow:YES]; }
+	NSInteger n = [self.titles count], sel = MAX(0, MIN(self.selected, n - 1)), first = 0, last = n - 1;
+	BOOL vertical = [self mffVertical];
+	CGFloat room = vertical ? NSHeight([self bounds]) : NSWidth([self bounds]), arrow = 22;
+	/* The lengths of the tabs and the one of the ends of the strip */
+	NSTabView *m = mffTabsMeasure(t);
+	CGFloat ends = mffTabsEnds(m), total = ends;
+	CGFloat lengths[MAX(n, 1)];
+	for (NSInteger i = 0; i < n; i++) {
+		lengths[i] = mffTabsLength(m, self.titles[i]) - ends;
+		total += lengths[i];
+	}
+	BOOL scroll = n > 1 && total > room;
+	if (scroll) {
+		/* The arrows are at the ends of the strip, the tabs are in its middle */
+		CGFloat avail = room - 2 * arrow, used;
+		first = MIN(MAX(0, self.first), sel);
+		used = ends + lengths[first];
+		for (last = first; last + 1 < n && used + lengths[last + 1] <= avail; last++) used += lengths[last + 1];
+		if (sel > last) {
+			first = last = sel;
+			used = ends + lengths[sel];
+		}
+		while (first > 0 && used + lengths[first - 1] <= avail) used += lengths[--first];
+	}
+	self.first = first;
+	self.selected = n ? sel : -1;
+	/* The tabs of NSTabView: the ones from first to last */
+	self.syncing = YES;
+	NSInteger count = n ? last - first + 1 : 0;
+	while ([t numberOfTabViewItems] > count) [t removeTabViewItem:[t tabViewItemAtIndex:[t numberOfTabViewItems] - 1]];
+	while ([t numberOfTabViewItems] < count) [t addTabViewItem:[[MffTabItem alloc] initWithIdentifier:nil]];
+	for (NSInteger i = 0; i < count; i++) mffTabsItemSet((MffTabItem *)[t tabViewItemAtIndex:i], self.titles[first + i]);
+	t.mffFirst = first;
+	t.mffHot = nil;
+	if (count) [t selectTabViewItemAtIndex:sel - first];
+	self.syncing = NO;
+	[t setNeedsDisplay:YES];
+	/* The arrows in the strip of the tabs */
+	[self.prev setHidden:!scroll];
+	[self.next setHidden:!scroll];
+	if (scroll) {
+		NSRect b = [self bounds], c = [t contentRect], band;
+		CGFloat s = 20;
+		switch ([t tabViewType]) {
+		case NSLeftTabsBezelBorder: band = NSMakeRect(0, 0, NSMinX(c), NSHeight(b)); break;
+		case NSRightTabsBezelBorder: band = NSMakeRect(NSMaxX(c), 0, NSWidth(b) - NSMaxX(c), NSHeight(b)); break;
+		case NSBottomTabsBezelBorder: band = NSMakeRect(0, NSMaxY(c), NSWidth(b), NSHeight(b) - NSMaxY(c)); break;
+		default: band = NSMakeRect(0, 0, NSWidth(b), NSMinY(c)); break;
+		}
+		if (vertical) {
+			[self.prev setFrame:NSMakeRect(NSMidX(band) - s / 2, NSMinY(band) + 1, s, s)];
+			[self.next setFrame:NSMakeRect(NSMidX(band) - s / 2, NSMaxY(band) - s - 1, s, s)];
+		} else {
+			[self.prev setFrame:NSMakeRect(NSMinX(band) + 1, NSMidY(band) - s / 2, s, s)];
+			[self.next setFrame:NSMakeRect(NSMaxX(band) - s - 1, NSMidY(band) - s / 2, s, s)];
+		}
+		[self.prev setEnabled:sel > 0];
+		[self.next setEnabled:sel < n - 1];
 	}
 }
 - (void)setFrameSize:(NSSize)s {
 	[super setFrameSize:s];
-	[self layoutStrip];
+	[self mffLayout];
+}
+- (void)tabView:(NSTabView *)t didSelectTabViewItem:(NSTabViewItem *)item {
+	if (self.syncing) return;
+	self.selected = self.first + [t indexOfTabViewItem:item];
+	[self mffLayout];
+	void *ctrl = mffGetCtrl(self);
+	if (ctrl) mffOnChange(ctrl, (int)self.selected);
 }
 @end
 
@@ -1022,7 +1582,24 @@ void *mffViewCreate(const char *kind, void *ctrl) {
 		[f setDelegate:t];
 		[[f cell] setScrollable:YES];
 		obj = f;
-	} else if ([k isEqualToString:@"TextBox"] || [k isEqualToString:@"DateTimePicker"] || [k isEqualToString:@"IPAddress"] || [k isEqualToString:@"HotKey"]) {
+	} else if ([k isEqualToString:@"DateTimePicker"] || [k isEqualToString:@"MonthCalendar"]) {
+		/* NSDatePicker: the date (and the time) in the text field with the calendar under it when it is edited, the
+		   calendar of the month of MonthCalendar */
+		NSDatePicker *d = [[NSDatePicker alloc] initWithFrame:r];
+		if ([k isEqualToString:@"MonthCalendar"]) {
+			[d setDatePickerStyle:NSDatePickerStyleClockAndCalendar];
+			[d setBezeled:NO];
+			[d setDrawsBackground:NO];
+		} else {
+			[d setDatePickerStyle:NSDatePickerStyleTextField];
+			if (@available(macOS 10.15.4, *)) [d setPresentsCalendarOverlay:YES];
+		}
+		[d setDatePickerElements:NSDatePickerElementFlagYearMonthDay];
+		[d setDateValue:[NSDate date]];
+		[d setTarget:t];
+		[d setAction:@selector(action:)];
+		obj = d;
+	} else if ([k isEqualToString:@"TextBox"] || [k isEqualToString:@"IPAddress"] || [k isEqualToString:@"HotKey"]) {
 		NSTextField *f = [[NSTextField alloc] initWithFrame:r];
 		[f setDelegate:t];
 		[[f cell] setScrollable:YES];
@@ -1038,16 +1615,28 @@ void *mffViewCreate(const char *kind, void *ctrl) {
 		[s setDocumentView:tv];
 		obj = s;
 	} else if ([k isEqualToString:@"GroupBox"]) {
-		obj = [[MffGroupView alloc] initWithFrame:r];
+		MffBox *b = [[MffBox alloc] initWithFrame:r];
+		[b setTitlePosition:NSNoTitle];
+		[b setTitleFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
+		b.client = [[MffView alloc] initWithFrame:[b bounds]];
+		mffSetCtrl(b.client, ctrl);
+		[b addSubview:b.client];
+		obj = b;
+	} else if ([k isEqualToString:@"ImageBox"]) {
+		MffView *v = [[MffView alloc] initWithFrame:r];
+		MffImageView *i = [[MffImageView alloc] initWithFrame:[v bounds]];
+		[i setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+		[i setImageScaling:NSImageScaleAxesIndependently];
+		[i setEditable:NO];
+		[v addSubview:i];
+		obj = v;
 	} else if ([k isEqualToString:@"TabControl"]) {
 		MffTabsView *v = [[MffTabsView alloc] initWithFrame:r];
-		v.segments = [[NSSegmentedControl alloc] initWithFrame:NSZeroRect];
-		[v.segments setTrackingMode:NSSegmentSwitchTrackingSelectOne];
-		[v.segments setSegmentStyle:NSSegmentStyleTexturedSquare];
-		[v.segments setTarget:t];
-		[v.segments setAction:@selector(tabsClick:)];
-		[v addSubview:v.segments];
-		[v layoutStrip];
+		v.tabs = [[MffTabStrip alloc] initWithFrame:[v bounds]];
+		[v.tabs setDelegate:v];
+		[v addSubview:v.tabs];
+		v.titles = @[];
+		v.selected = -1;
 		obj = v;
 	} else if ([k isEqualToString:@"ToolBar"] || [k isEqualToString:@"ToolPalette"]) {
 		MffButtonsView *v = [[MffButtonsView alloc] initWithFrame:r];
@@ -1055,7 +1644,29 @@ void *mffViewCreate(const char *kind, void *ctrl) {
 		obj = v;
 	} else if ([k isEqualToString:@"WebBrowser"]) {
 		obj = [[WKWebView alloc] initWithFrame:r configuration:[[WKWebViewConfiguration alloc] init]];
-	} else if ([k isEqualToString:@"ListControl"] || [k isEqualToString:@"CheckedListBox"] || [k isEqualToString:@"ListView"] || [k isEqualToString:@"TreeView"] || [k isEqualToString:@"TreeListView"] || [k isEqualToString:@"GridData"] || [k isEqualToString:@"Grid"] || [k isEqualToString:@"OpenFileControl"]) {
+	} else if ([k isEqualToString:@"TreeView"] || [k isEqualToString:@"TreeListView"]) {
+		NSScrollView *s = [[NSScrollView alloc] initWithFrame:r];
+		[s setHasVerticalScroller:YES];
+		[s setAutohidesScrollers:YES];
+		[s setBorderType:NSBezelBorder];
+		MffOutlineView *o = [[MffOutlineView alloc] initWithFrame:[[s contentView] bounds]];
+		NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier:@"mff"];
+		[col setResizingMask:NSTableColumnAutoresizingMask];
+		[col setEditable:NO];
+		[o addTableColumn:col];
+		[o setOutlineTableColumn:col];
+		[o setHeaderView:nil];
+		if (@available(macOS 11.0, *)) [o setStyle:NSTableViewStyleFullWidth];
+		[o setColumnAutoresizingStyle:NSTableViewUniformColumnAutoresizingStyle];
+		o.roots = [NSMutableArray array];
+		[o setDataSource:o];
+		[o setDelegate:o];
+		[o setTarget:o];
+		[o setAction:@selector(nodeClick:)];
+		[o setDoubleAction:@selector(nodeDblClick:)];
+		[s setDocumentView:o];
+		obj = s;
+	} else if ([k isEqualToString:@"ListControl"] || [k isEqualToString:@"CheckedListBox"] || [k isEqualToString:@"ListView"] || [k isEqualToString:@"GridData"] || [k isEqualToString:@"Grid"] || [k isEqualToString:@"OpenFileControl"]) {
 		NSScrollView *s = [[NSScrollView alloc] initWithFrame:r];
 		[s setHasVerticalScroller:YES];
 		[s setBorderType:NSBezelBorder];
@@ -1095,6 +1706,7 @@ void *mffViewCreate(const char *kind, void *ctrl) {
 	} else if ([k isEqualToString:@"HScrollBar"] || [k isEqualToString:@"VScrollBar"] || [k isEqualToString:@"ScrollBarControl"]) {
 		MffScrollBar *s = [[MffScrollBar alloc] initWithFrame:r];
 		s.mffMax = 10;
+		[s mffMake];
 		obj = s;
 	} else if ([k isEqualToString:@"ScrollControl"]) {
 		MffScrollControl *s = [[MffScrollControl alloc] initWithFrame:r];
@@ -1144,6 +1756,7 @@ void *mffViewControl(void *view) {
 void *mffViewLayout(void *view) {
 	id o = mffObj(view);
 	if ([o isKindOfClass:[NSWindow class]]) return (__bridge void *)[(NSWindow *)o contentView];
+	if ([o isKindOfClass:[MffBox class]]) return (__bridge void *)((MffBox *)o).client;
 	if ([o isKindOfClass:[NSBox class]]) return (__bridge void *)[(NSBox *)o contentView];
 	if ([o isKindOfClass:[MffScrollControl class]]) return (__bridge void *)[(MffScrollControl *)o documentView];
 	return view;
@@ -1199,7 +1812,10 @@ void mffViewSetText(void *view, const char *text) {
 	}
 	if ([o isKindOfClass:[NSWindow class]]) [(NSWindow *)o setTitle:s];
 	else if ([o isKindOfClass:[NSButton class]] && ![o isKindOfClass:[NSPopUpButton class]]) [(NSButton *)o setTitle:mffNoMnemonic(s)];
-	else if ([o isKindOfClass:[MffGroupView class]]) { ((MffGroupView *)o).mffTitle = mffNoMnemonic(s); [(NSView *)o setNeedsDisplay:YES]; }
+	else if ([o isKindOfClass:[NSBox class]]) {
+		[(NSBox *)o setTitle:mffNoMnemonic(s)];
+		[(NSBox *)o setTitlePosition:[s length] ? NSAtTop : NSNoTitle];
+	}
 	else if ([o isKindOfClass:[NSTextField class]]) [(NSTextField *)o setStringValue:[(NSTextField *)o isEditable] ? s : mffNoMnemonic(s)];
 	else if (mffTextView(view)) [mffTextView(view) setString:s];
 }
@@ -1209,7 +1825,7 @@ char *mffViewGetText(void *view) {
 	if ([o isKindOfClass:[NSWindow class]]) return mffDup([(NSWindow *)o title]);
 	if ([o isKindOfClass:[NSPopUpButton class]]) return mffDup([(NSPopUpButton *)o titleOfSelectedItem]);
 	if ([o isKindOfClass:[NSButton class]]) return mffDup([(NSButton *)o title]);
-	if ([o isKindOfClass:[MffGroupView class]]) return mffDup(((MffGroupView *)o).mffTitle);
+	if ([o isKindOfClass:[NSBox class]]) return mffDup([(NSBox *)o title]);
 	if ([o isKindOfClass:[NSTextField class]]) return mffDup([(NSTextField *)o stringValue]);
 	if (mffTextView(view)) return mffDup([mffTextView(view) string]);
 	return mffDup(@"");
@@ -1339,8 +1955,16 @@ void mffViewSetBackColor(void *view, int color) {
 			[f setBackgroundColor:mffColor(color)];
 		}
 	} else if ([o isKindOfClass:[NSBox class]]) {
+		/* A color: the custom box (NSBoxPrimary has no color of its own); -1: the box of the system again */
 		NSBox *b = o;
-		if (color >= 0) { [b setBoxType:NSBoxCustom]; [b setFillColor:mffColor(color)]; }
+		if (color >= 0) {
+			[b setBoxType:NSBoxCustom];
+			[b setFillColor:mffColor(color)];
+			[b setBorderColor:[NSColor separatorColor]];
+			[b setCornerRadius:5];
+		} else {
+			[b setBoxType:NSBoxPrimary];
+		}
 	} else if (mffTextView(view)) {
 		[mffTextView(view) setBackgroundColor:color < 0 ? [NSColor textBackgroundColor] : mffColor(color)];
 	} else if ([o isKindOfClass:[NSButton class]] && color >= 0) {
@@ -1578,26 +2202,75 @@ void mffRangeSet(void *view, int minValue, int maxValue) {
 	if ([o isKindOfClass:[NSProgressIndicator class]]) { [(NSProgressIndicator *)o setMinValue:minValue]; [(NSProgressIndicator *)o setMaxValue:maxValue]; }
 	else if ([o isKindOfClass:[NSSlider class]]) { [(NSSlider *)o setMinValue:minValue]; [(NSSlider *)o setMaxValue:maxValue]; }
 	else if ([o isKindOfClass:[NSStepper class]]) { [(NSStepper *)o setMinValue:minValue]; [(NSStepper *)o setMaxValue:maxValue]; }
-	else if ([o isKindOfClass:[MffScrollBar class]]) { MffScrollBar *b = o; b.mffMin = minValue; b.mffMax = maxValue; b.mffPos = MAX(minValue, MIN(b.mffPos, maxValue)); [b setNeedsDisplay:YES]; }
+	else if ([o isKindOfClass:[MffScrollBar class]]) { MffScrollBar *b = o; b.mffMin = minValue; b.mffMax = maxValue; b.mffPos = MAX(minValue, MIN(b.mffPos, maxValue)); [b mffSync]; }
 }
 
 void mffScrollPageSet(void *view, int page) {
 	id o = mffObj(view);
-	if ([o isKindOfClass:[MffScrollBar class]]) { ((MffScrollBar *)o).mffPage = page; [(NSView *)o setNeedsDisplay:YES]; }
+	if ([o isKindOfClass:[MffScrollBar class]]) { ((MffScrollBar *)o).mffPage = page; [(MffScrollBar *)o mffSync]; }
 }
 
 void mffPositionSet(void *view, int value) {
 	id o = mffObj(view);
 	if ([o isKindOfClass:[MffTabsView class]]) {
-		/* -1: no tab is selected (a closed panel of the IDE) */
-		NSSegmentedControl *seg = ((MffTabsView *)o).segments;
-		if (value >= 0 && value < [seg segmentCount]) [seg setSelectedSegment:value];
-		else if (value < 0 && [seg selectedSegment] >= 0) [seg setSelected:NO forSegment:[seg selectedSegment]];
+		/* -1 (a closed panel of the IDE): NSTabView keeps its selected tab */
+		MffTabsView *v = o;
+		if (value >= 0 && value < (int)[v.titles count] && value != v.selected) {
+			v.selected = value;
+			[v mffLayout];
+		}
 	}
 	else if ([o isKindOfClass:[NSProgressIndicator class]]) [(NSProgressIndicator *)o setDoubleValue:value];
 	else if ([o isKindOfClass:[NSSlider class]]) [(NSSlider *)o setIntValue:value];
 	else if ([o isKindOfClass:[NSStepper class]]) [(NSStepper *)o setIntValue:value];
-	else if ([o isKindOfClass:[MffScrollBar class]]) { ((MffScrollBar *)o).mffPos = value; [(NSView *)o setNeedsDisplay:YES]; }
+	else if ([o isKindOfClass:[MffScrollBar class]]) { ((MffScrollBar *)o).mffPos = value; [(MffScrollBar *)o mffSync]; }
+	else if ([o isKindOfClass:[NSDatePicker class]] && value > 0) {
+		/* NSDatePicker: the date YYYYMMDD, its time stays */
+		NSDatePicker *d = o;
+		NSCalendar *c = [NSCalendar currentCalendar];
+		NSDateComponents *p = [c components:NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond fromDate:[d dateValue]];
+		[p setYear:value / 10000];
+		[p setMonth:value / 100 % 100];
+		[p setDay:value % 100];
+		NSDate *n = [c dateFromComponents:p];
+		if (n) [d setDateValue:n];
+	}
+}
+
+/* NSDatePicker: the time HHMMSS, its date stays */
+void mffTimeSet(void *view, int hms) {
+	id o = mffObj(view);
+	if (![o isKindOfClass:[NSDatePicker class]]) return;
+	NSDatePicker *d = o;
+	NSCalendar *c = [NSCalendar currentCalendar];
+	NSDateComponents *p = [c components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay fromDate:[d dateValue]];
+	[p setHour:hms / 10000];
+	[p setMinute:hms / 100 % 100];
+	[p setSecond:hms % 100];
+	NSDate *n = [c dateFromComponents:p];
+	if (n) [d setDateValue:n];
+}
+
+int mffTimeGet(void *view) {
+	id o = mffObj(view);
+	if (![o isKindOfClass:[NSDatePicker class]]) return 0;
+	NSDateComponents *p = [[NSCalendar currentCalendar] components:NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond fromDate:[(NSDatePicker *)o dateValue]];
+	return (int)([p hour] * 10000 + [p minute] * 100 + [p second]);
+}
+
+/* NSDatePicker of DateTimePicker: elements 1 - the date, 2 - the time, 3 - both; stepper - the arrows (ShowUpDown)
+   instead of the calendar */
+void mffDateSetStyle(void *view, int elements, int stepper) {
+	id o = mffObj(view);
+	if (![o isKindOfClass:[NSDatePicker class]]) return;
+	NSDatePicker *d = o;
+	NSDatePickerElementFlags f = 0;
+	if (elements & 1) f |= NSDatePickerElementFlagYearMonthDay;
+	if (elements & 2) f |= NSDatePickerElementFlagHourMinuteSecond;
+	[d setDatePickerElements:f ?: NSDatePickerElementFlagYearMonthDay];
+	if ([d datePickerStyle] == NSDatePickerStyleClockAndCalendar) return;
+	[d setDatePickerStyle:stepper ? NSDatePickerStyleTextFieldAndStepper : NSDatePickerStyleTextField];
+	if (@available(macOS 10.15.4, *)) [d setPresentsCalendarOverlay:!stepper && (elements & 1)];
 }
 
 void mffMarqueeSet(void *view, int marqueeOn) {
@@ -1610,11 +2283,15 @@ void mffMarqueeSet(void *view, int marqueeOn) {
 
 int mffPositionGet(void *view) {
 	id o = mffObj(view);
-	if ([o isKindOfClass:[MffTabsView class]]) return (int)[((MffTabsView *)o).segments selectedSegment];
+	if ([o isKindOfClass:[MffTabsView class]]) return (int)((MffTabsView *)o).selected;
 	if ([o isKindOfClass:[NSProgressIndicator class]]) return (int)[(NSProgressIndicator *)o doubleValue];
 	if ([o isKindOfClass:[NSSlider class]]) return [(NSSlider *)o intValue];
 	if ([o isKindOfClass:[NSStepper class]]) return [(NSStepper *)o intValue];
 	if ([o isKindOfClass:[MffScrollBar class]]) return ((MffScrollBar *)o).mffPos;
+	if ([o isKindOfClass:[NSDatePicker class]]) {
+		NSDateComponents *p = [[NSCalendar currentCalendar] components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay fromDate:[(NSDatePicker *)o dateValue]];
+		return (int)([p year] * 10000 + [p month] * 100 + [p day]);
+	}
 	return 0;
 }
 
@@ -2065,6 +2742,29 @@ void mffTableSetView(void *view, const char *viewName) {
 void mffTableSetColumns(void *view, const char *captions, const char *widths) {
 	NSTableView *t = mffTable(view);
 	if (!t) return;
+	if ([t isKindOfClass:[MffOutlineView class]]) {
+		/* TreeListView: the first column has the tree; no captions - no header, the widths stay */
+		NSString *cs = mffStr(captions), *ws = mffStr(widths);
+		NSArray *caps = [cs length] ? [cs componentsSeparatedByString:@"\n"] : @[];
+		NSArray *wids = [ws length] ? [ws componentsSeparatedByString:@"\n"] : @[];
+		NSUInteger count = MAX(1, MAX([caps count], [wids count]));
+		MffOutlineView *o = (MffOutlineView *)t;
+		NSTableColumn *first = [o outlineTableColumn];
+		while ([[o tableColumns] count] > 1) [o removeTableColumn:[[o tableColumns] lastObject]];
+		for (NSUInteger i = 0; i < count; i++) {
+			NSTableColumn *c = i == 0 ? first : [[NSTableColumn alloc] initWithIdentifier:[NSString stringWithFormat:@"%lu", (unsigned long)i]];
+			[[c headerCell] setStringValue:i < [caps count] ? caps[i] : @""];
+			if (i < [wids count] && [wids[i] intValue] > 0) [c setWidth:[wids[i] intValue]];
+			[c setResizingMask:count > 1 ? NSTableColumnUserResizingMask : NSTableColumnAutoresizingMask];
+			[c setEditable:NO];
+			if (i) [o addTableColumn:c];
+		}
+		[o setHeaderView:[caps count] ? [[NSTableHeaderView alloc] init] : nil];
+		[o setColumnAutoresizingStyle:count > 1 ? NSTableViewLastColumnOnlyAutoresizingStyle : NSTableViewUniformColumnAutoresizingStyle];
+		[[o enclosingScrollView] tile];
+		[o reloadData];
+		return;
+	}
 	NSArray *caps = [mffStr(captions) componentsSeparatedByString:@"\n"];
 	NSArray *wids = [mffStr(widths) componentsSeparatedByString:@"\n"];
 	while ([[t tableColumns] count]) [t removeTableColumn:[[t tableColumns] lastObject]];
@@ -2107,6 +2807,10 @@ void mffTableCellRect(void *view, int row, int col, void *pRect) {
 	if (!t || !r) return;
 	NSRect f = NSZeroRect;
 	if (row >= 0 && row < [t numberOfRows] && col >= 0 && col < [t numberOfColumns]) f = [t frameOfCellAtColumn:col row:row];
+	/* A column wider than the visible part of the table (the last one goes under the scroller): the visible part, an
+	   editor over the cell (the value of a property of the IDE) is not cut */
+	NSRect vis = [t visibleRect];
+	if (NSWidth(f) > 0 && NSMaxX(f) > NSMaxX(vis) && NSMinX(f) < NSMaxX(vis)) f.size.width = NSMaxX(vis) - NSMinX(f);
 	r[0] = (int)NSMinX(f); r[1] = (int)NSMinY(f); r[2] = (int)NSMaxX(f); r[3] = (int)NSMaxY(f);
 }
 
@@ -2118,6 +2822,11 @@ int mffTableDblClick(void) {
 void mffTableSetEditable(void *view, int value) {
 	NSTableView *t = mffTable(view);
 	if (!t) return;
+	if ([t isKindOfClass:[MffOutlineView class]]) {
+		((MffOutlineView *)t).editable = value != 0;
+		[t reloadData];
+		return;
+	}
 	objc_setAssociatedObject(t, &kMffEditableKey, value ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	for (NSTableColumn *c in [t tableColumns]) [c setEditable:value != 0];
 }
@@ -2142,50 +2851,110 @@ char *mffTableEditText(void) {
 	return mffDup(mffEditText);
 }
 
-/* ---- TabControl: the strip of the tabs in the view ---- */
+/* TreeView: all the nodes, lines "level Tab flags Tab picture Tab text" (flags: 1 - expanded, 2 - selected) */
+void mffTreeSet(void *view, const char *nodes) {
+	NSTableView *t = mffTable(view);
+	if (![t isKindOfClass:[MffOutlineView class]]) return;
+	MffOutlineView *o = (MffOutlineView *)t;
+	static NSCache *images;
+	if (!images) images = [[NSCache alloc] init];
+	NSMutableArray<MffTreeItem *> *roots = [NSMutableArray array], *all = [NSMutableArray array], *path = [NSMutableArray array];
+	MffTreeItem *sel = nil;
+	NSString *s = mffStr(nodes);
+	for (NSString *line in [s componentsSeparatedByString:@"\n"]) {
+		NSArray<NSString *> *f = [line componentsSeparatedByString:@"\t"];
+		if ([f count] < 4) continue;
+		NSInteger level = [f[0] integerValue];
+		int flags = [f[1] intValue];
+		MffTreeItem *it = [[MffTreeItem alloc] init];
+		it.index = (int)[all count];
+		it.expanded = (flags & 1) != 0;
+		NSArray<NSString *> *cells = [[[f subarrayWithRange:NSMakeRange(3, [f count] - 3)] componentsJoinedByString:@"\t"] componentsSeparatedByString:@"\x1f"];
+		it.text = cells[0];
+		it.cells = [cells count] > 1 ? [cells subarrayWithRange:NSMakeRange(1, [cells count] - 1)] : @[];
+		it.children = [NSMutableArray array];
+		if ([f[2] length]) {
+			NSImage *img = [images objectForKey:f[2]];
+			if (!img) {
+				img = [[NSImage alloc] initWithContentsOfFile:f[2]];
+				if (img) [images setObject:img forKey:f[2]];
+			}
+			it.image = img;
+		}
+		/* path: the parents of the node */
+		while ((NSInteger)[path count] > MAX(level, 0)) [path removeLastObject];
+		if ([path count]) [[path lastObject].children addObject:it]; else [roots addObject:it];
+		[path addObject:it];
+		[all addObject:it];
+		if (flags & 2) sel = it;
+	}
+	BOOL p = o.program;
+	o.program = YES;
+	o.roots = roots;
+	[o reloadData];
+	/* a parent before its nodes: the open nodes of a closed node are opened when it is opened (outlineViewItemDidExpand) */
+	for (MffTreeItem *it in all) if (it.expanded && [o rowForItem:it] >= 0 && ![o isItemExpanded:it]) [o expandItem:it];
+	NSInteger row = sel ? [o rowForItem:sel] : -1;
+	if (row >= 0) [o selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO]; else [o deselectAll:nil];
+	o.program = p;
+}
+
+/* ---- TabControl: NSTabView, its tabs "Caption Tab x Tab Picture" (x - the close button) ---- */
 
 void mffTabsSet(void *view, const char *titles) {
 	id o = mffObj(view);
 	if (![o isKindOfClass:[MffTabsView class]]) return;
-	NSSegmentedControl *seg = ((MffTabsView *)o).segments;
-	NSInteger selected = [seg selectedSegment];
+	MffTabsView *v = o;
 	NSArray *lines = [mffStr(titles) length] ? [mffStr(titles) componentsSeparatedByString:@"\n"] : @[];
-	[seg setSegmentCount:[lines count]];
-	for (NSUInteger i = 0; i < [lines count]; i++) {
-		NSArray *f = [lines[i] componentsSeparatedByString:@"\t"];
-		[seg setLabel:mffNoMnemonic(f[0]) forSegment:i];
-		NSImage *img = ([f count] > 2 && [f[2] length]) ? [[NSImage alloc] initWithContentsOfFile:f[2]] : nil;
-		[seg setImage:img forSegment:i];
-		[seg setWidth:0 forSegment:i];
+	NSMutableArray *f = [NSMutableArray array];
+	for (NSString *line in lines) [f addObject:[line componentsSeparatedByString:@"\t"]];
+	v.titles = f;
+	[v mffLayout];
+}
+
+/* 0 - on the left, 1 - on the right, 2 - at the top, 3 - at the bottom */
+static NSTabViewType mffTabsType(int position) {
+	switch (position) {
+	case 0: return NSLeftTabsBezelBorder;
+	case 1: return NSRightTabsBezelBorder;
+	case 3: return NSBottomTabsBezelBorder;
+	default: return NSTopTabsBezelBorder;
 	}
-	if (selected >= 0 && selected < (NSInteger)[lines count]) [seg setSelectedSegment:selected];
-	[seg sizeToFit];
-	MffTabsView *tabs = o;
-	for (NSButton *c in tabs.closeButtons) [c removeFromSuperview];
-	tabs.closeButtons = [NSMutableArray array];
-	[seg setSegmentDistribution:NSSegmentDistributionFillEqually];
-	for (NSUInteger i = 0; i < [lines count]; i++) {
-		NSArray *f = [lines[i] componentsSeparatedByString:@"\t"];
-		if ([f count] < 2 || ![f[1] length]) continue;
-		NSButton *c = [NSButton buttonWithTitle:@"\u00D7" target:mffTarget() action:@selector(tabsClose:)];
-		[c setBordered:NO];
-		[c setTag:i];
-		[tabs addSubview:c];
-		[tabs.closeButtons addObject:c];
-	}
-	[(MffTabsView *)o layoutStrip];
 }
 
 void mffTabsSetPosition(void *view, int position) {
 	id o = mffObj(view);
 	if ([o isKindOfClass:[MffTabsView class]]) {
-		((MffTabsView *)o).tabPosition = position;
-		[(MffTabsView *)o layoutStrip];
+		MffTabsView *v = o;
+		[v.tabs setTabViewType:mffTabsType(position)];
+		/* The arrows of the other direction */
+		[v.prev removeFromSuperview];
+		[v.next removeFromSuperview];
+		v.prev = v.next = nil;
+		[v mffLayout];
 	}
 }
 
+/* The place of the pages: the content of NSTabView in its bounds (left, top, right, bottom) */
+void mffTabsMargins(int position, void *pRect) {
+	static NSTabView *measure;
+	int *r = pRect;
+	if (!r) return;
+	mffEnsureApp();
+	if (!measure) measure = [[NSTabView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
+	[measure setTabViewType:mffTabsType(position)];
+	NSRect b = [measure bounds], c = [measure contentRect];
+	r[0] = (int)NSMinX(c);
+	r[2] = (int)(NSMaxX(b) - NSMaxX(c));
+	r[1] = (int)([measure isFlipped] ? NSMinY(c) : NSMaxY(b) - NSMaxY(c));
+	r[3] = (int)([measure isFlipped] ? NSMaxY(b) - NSMaxY(c) : NSMinY(c));
+}
+
+/* The tabs at the top: the height of the strip above the pages (a closed panel of the IDE) */
 int mffTabsStripHeight(void) {
-	return 28;
+	int r[4] = {0};
+	mffTabsMargins(2, r);
+	return r[1];
 }
 
 /* ---- ToolBar, ToolPalette: a row of buttons, which goes on in the next row ---- */
@@ -2328,6 +3097,15 @@ void mffWebAction(void *view, int action) {
 void mffViewLoadImage(void *view, const char *path, int center) {
 	id o = mffObj(view);
 	if (![o isKindOfClass:[MffView class]]) return;
+	for (NSView *sub in [(NSView *)o subviews]) {
+		if (![sub isKindOfClass:[MffImageView class]]) continue;
+		/* ImageBox: CenterImage - the size of the picture in the middle, else stretched over the box */
+		MffImageView *i = (MffImageView *)sub;
+		[i setImage:[[NSImage alloc] initWithContentsOfFile:mffStr(path)]];
+		[i setImageScaling:center ? NSImageScaleNone : NSImageScaleAxesIndependently];
+		[i setImageAlignment:NSImageAlignCenter];
+		return;
+	}
 	((MffView *)o).mffImage = [[NSImage alloc] initWithContentsOfFile:mffStr(path)];
 	((MffView *)o).mffImageCenter = center != 0;
 	[(NSView *)o setNeedsDisplay:YES];
@@ -2419,7 +3197,14 @@ int mffPopupMenu(const char *items, int x, int y) {
 	mffEnsureApp();
 	NSMenu *m = mffBuildMenu(items, @selector(popupChosen:));
 	mffPopupResult = -1;
-	[m popUpMenuPositioningItem:nil atLocation:[NSEvent mouseLocation] inView:nil];
+	NSView *a = mffPopupAnchor;
+	if (a && [a window]) {
+		/* The menu of a drop-down button: under the button, at its left edge */
+		NSRect b = [a bounds];
+		[m popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(b), [a isFlipped] ? NSMaxY(b) + 2 : NSMinY(b) - 2) inView:a];
+	} else {
+		[m popUpMenuPositioningItem:nil atLocation:[NSEvent mouseLocation] inView:nil];
+	}
 	return mffPopupResult;
 }
 
@@ -2598,7 +3383,7 @@ int mffRegexExec(int id_, const char *subject, int startByte, int *offsets, int 
 /* ---- Canvas: draws on the current graphics context, the path works like the one of cairo ---- */
 
 static NSBezierPath *mffPath;
-static NSView *mffLockedView;
+static MffView *mffLockedView;
 static NSImage *mffLockedPage;
 
 static NSBezierPath *mffCurrentPath(void) {
@@ -2619,9 +3404,30 @@ void mffCanvasBegin(void *id_) {
 		return;
 	}
 	if ([NSGraphicsContext currentContext] || !id_) return;
-	/* Out of the drawing of the view */
-	NSView *v = (__bridge NSView *)mffViewLayout(id_);
-	if ([v isKindOfClass:[NSView class]] && [v lockFocusIfCanDraw]) mffLockedView = v;
+	/* Out of the drawing of the view: on the bitmap of the view, drawRect shows it */
+	MffView *v = (__bridge MffView *)mffViewLayout(id_);
+	if (![v isKindOfClass:[MffView class]]) return;
+	NSSize s = [v bounds].size;
+	if (s.width < 1 || s.height < 1) return;
+	CGFloat sc = [[v window] backingScaleFactor];
+	if (sc < 1) sc = 1;
+	if (!v->canvasCG || !NSEqualSizes(v->canvasSize, s)) {
+		if (v->canvasCG) CGContextRelease(v->canvasCG);
+		CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+		size_t pw = (size_t)ceil(s.width * sc), ph = (size_t)ceil(s.height * sc);
+		v->canvasCG = CGBitmapContextCreate(NULL, pw, ph, 8, 0, cs, kCGImageAlphaPremultipliedLast);
+		CGColorSpaceRelease(cs);
+		if (!v->canvasCG) return;
+		/* From the top left corner in points like the view */
+		CGContextTranslateCTM(v->canvasCG, 0, ph);
+		CGContextScaleCTM(v->canvasCG, sc, -sc);
+		v->canvasSize = s;
+	}
+	CGContextSaveGState(v->canvasCG);
+	v->canvasBusy = YES;
+	[NSGraphicsContext saveGraphicsState];
+	[NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithCGContext:v->canvasCG flipped:YES]];
+	mffLockedView = v;
 }
 
 void mffCanvasEnd(void *id_) {
@@ -2632,8 +3438,10 @@ void mffCanvasEnd(void *id_) {
 		return;
 	}
 	if (mffLockedView) {
-		[[NSGraphicsContext currentContext] flushGraphics];
-		[mffLockedView unlockFocus];
+		[NSGraphicsContext restoreGraphicsState];
+		CGContextRestoreGState(mffLockedView->canvasCG);
+		mffLockedView->canvasBusy = NO;
+		[mffLockedView setNeedsDisplay:YES];
 		mffLockedView = nil;
 	}
 }

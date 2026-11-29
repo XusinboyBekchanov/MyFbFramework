@@ -893,8 +893,44 @@ Namespace My.Sys.Forms
 			Next
 		End Sub
 		
+		#ifdef __USE_COCOA__
+			'macOS: every node (also in a closed node, NSOutlineView opens it itself), after its parent
+			Private Sub TreeView.AddTreeNodes(PNodes As TreeNodeCollection Ptr, Level As Integer, ByRef sNodes As String)
+				For i As Integer = 0 To PNodes->Count - 1
+					Dim As TreeNode Ptr PNode = PNodes->Item(i)
+					If PNode = 0 OrElse Not PNode->Visible Then Continue For
+					Dim As String sPicture, sText = ToUtf8(PNode->Text)
+					If Images <> 0 AndAlso PNode->ImageKey <> "" Then sPicture = FindResourceFile(PNode->ImageKey)
+					'(Tab and the line ends separate the nodes)
+					For k As Integer = 0 To Len(sText) - 1
+						If sText[k] = 9 OrElse sText[k] = 10 OrElse sText[k] = 13 Then sText[k] = 32
+					Next
+					sNodes &= Level & Chr(9) & (IIf(PNode->IsExpanded, 1, 0) Or IIf(PNode = FSelectedNode, 2, 0)) & Chr(9) & sPicture & Chr(9) & sText & Chr(10)
+					ReDim Preserve FRowNodes(UBound(FRowNodes) + 1)
+					FRowNodes(UBound(FRowNodes)) = PNode
+					AddTreeNodes(@PNode->Nodes, Level + 1, sNodes)
+				Next
+			End Sub
+			
+			'The node is in the tree (an event can remove it)
+			Private Function TreeView.HasNode(PNodes As TreeNodeCollection Ptr, PNode As TreeNode Ptr) As Boolean
+				For i As Integer = 0 To PNodes->Count - 1
+					If PNodes->Item(i) = PNode OrElse HasNode(@PNodes->Item(i)->Nodes, PNode) Then Return True
+				Next
+				Return False
+			End Function
+		#endif
+		
 		Private Sub TreeView.UpdateRows()
 			If FHandle = 0 Then Exit Sub
+			#ifdef __USE_COCOA__
+				If FTreeDefer Then FTreeDirty = True: Exit Sub
+				Erase FRowNodes
+				Dim As String sNodes
+				AddTreeNodes(@Nodes, 0, sNodes)
+				mffTreeSet(FHandle, sNodes)
+				Exit Sub
+			#endif
 			TableClear(FHandle)
 			Erase FRowNodes
 			AddRows(@Nodes, 0)
@@ -952,6 +988,41 @@ Namespace My.Sys.Forms
 						RowIndex = -1 'not a click
 					End If
 				#endif
+				#ifdef __USE_COCOA__
+					'macOS (NSOutlineView): the selection changed (also with the keyboard), a click, a double click
+					Dim As Long ClickKind = mffTableDblClick()
+					If EditState <> 0 Then
+					ElseIf RowIndex >= 0 AndAlso RowIndex <= UBound(FRowNodes) Then
+						Dim As TreeNode Ptr PNode = FRowNodes(RowIndex)
+						Select Case ClickKind
+						Case 0
+							Dim As Boolean bChanged = (PNode <> FSelectedNode)
+							FSelectedNode = PNode
+							If bChanged AndAlso OnSelChanged <> 0 Then OnSelChanged(*Designer, This, *PNode)
+						Case 2
+							FSelectedNode = PNode
+							If OnNodeClick Then OnNodeClick(*Designer, This, *PNode)
+						Case 1
+							'like Windows: a node with nodes is opened or closed, the other ones are activated
+							If OnNodeDblClick Then OnNodeDblClick(*Designer, This, *PNode)
+							If PNode->Nodes.Count > 0 Then
+								If PNode->IsExpanded Then
+									Dim As Boolean bCancel
+									If OnNodeCollapsing Then OnNodeCollapsing(*Designer, This, *PNode, bCancel)
+									If Not bCancel Then PNode->Collapse
+								Else
+									Dim As Boolean bCancel
+									If OnNodeExpanding Then OnNodeExpanding(*Designer, This, *PNode, bCancel)
+									If Not bCancel Then PNode->Expand
+								End If
+							ElseIf OnNodeActivate Then
+								OnNodeActivate(*Designer, This, *PNode)
+							End If
+						End Select
+					ElseIf ClickKind = 0 Then
+						FSelectedNode = 0
+					End If
+				#else
 				If RowIndex >= 0 AndAlso RowIndex <= UBound(FRowNodes) Then
 					Dim As TreeNode Ptr PNode = FRowNodes(RowIndex)
 					Dim As Boolean bChanged = (PNode <> FSelectedNode)
@@ -985,8 +1056,47 @@ Namespace My.Sys.Forms
 						End If
 					#endif
 				End If
+				#endif
 				Message.Handled = True
 			End If
+			#ifdef __USE_COCOA__
+				If Message.Msg = CM_EXPAND Then
+					Message.Handled = True
+					Message.Result = 1
+					If Message.lParam = 2 Then
+						UpdateRows
+					ElseIf Message.wParam >= 0 AndAlso Message.wParam <= UBound(FRowNodes) AndAlso FRowNodes(Message.wParam) <> 0 Then
+						Dim As TreeNode Ptr PNode = FRowNodes(Message.wParam)
+						Dim As Boolean bExpand = CBool(Message.lParam = 1), bCancel, bDirty
+						'OnNodeExpanding can fill the node (the nodes are given again after it, the node is opened then)
+						FTreeDefer = True: FTreeDirty = False
+						If bExpand Then
+							If OnNodeExpanding Then OnNodeExpanding(*Designer, This, *PNode, bCancel)
+						Else
+							If OnNodeCollapsing Then OnNodeCollapsing(*Designer, This, *PNode, bCancel)
+						End If
+						bDirty = FTreeDirty
+						If bDirty AndAlso Not HasNode(@Nodes, PNode) Then
+							bCancel = True
+						ElseIf Not bCancel Then
+							If bExpand Then PNode->Expand Else PNode->Collapse
+						End If
+						FTreeDefer = False: FTreeDirty = False
+						If bDirty Then
+							Message.Result = 2
+						ElseIf bCancel Then
+							Message.Result = 0
+						End If
+						If Not bCancel Then
+							If bExpand Then
+								If OnNodeExpanded Then OnNodeExpanded(*Designer, This, *PNode)
+							Else
+								If OnNodeCollapsed Then OnNodeCollapsed(*Designer, This, *PNode)
+							End If
+						End If
+					End If
+				End If
+			#endif
 		#endif
 		#ifdef __USE_GTK__
 			Dim As GdkEvent Ptr e = Message.Event

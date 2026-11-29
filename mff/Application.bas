@@ -156,7 +156,8 @@ Namespace My
 			mlKeys.SortKeys
 			Close(Fn)
 			WLet(FCurLanguage, Value)
-		Else
+		ElseIf FileExists(LanguageFile) Then
+			'A program without the file of this language is not an error: it stays in its language
 			Print ML("Open file failure!") &  " " & ML("in function") & " Application.CurLanguage. File Name: " &  LanguageFile
 		End If
 	End Property
@@ -713,7 +714,7 @@ Namespace My
 				#ifdef __FB_WIN32__
 					g_thread_init(NULL)
 				#else
-					gdk_threads_init()
+					ThreadsInit 'gdk_threads_init with the owner of the lock (ThreadsHeld)
 				#endif
 			#endif
 			generic_gtk_init()

@@ -75,7 +75,7 @@ Namespace My.Sys.Forms
 				Dim As SYSTEMTIME pst
 				MonthCal_GetCurSel(This.FHandle, @pst)
 				FSelectedDate = DateSerial(pst.wYear, pst.wMonth, pst.wDay)
-			#elseif defined(__USE_JNI__)
+			#elseif defined(__USE_JNI__) OrElse defined(__USE_COCOA__)
 				Dim As Integer YMD = GetPosition(FHandle)
 				If YMD > 0 Then FSelectedDate = DateSerial(YMD \ 10000, (YMD \ 100) Mod 100, YMD Mod 100)
 			#elseif defined(__USE_WASM__)
@@ -110,7 +110,7 @@ Namespace My.Sys.Forms
 				pst.wMonth = Month(Value)
 				pst.wDay   = Day(Value)
 				MonthCal_SetCurSel(This.FHandle, @pst)
-			#elseif defined(__USE_JNI__)
+			#elseif defined(__USE_JNI__) OrElse defined(__USE_COCOA__)
 				SetPosition(FHandle, Year(Value) * 10000 + Month(Value) * 100 + Day(Value))
 			#elseif defined(__USE_WASM__)
 				SetStringValue(FHandle, Format(Value, "yyyy-mm-dd"))

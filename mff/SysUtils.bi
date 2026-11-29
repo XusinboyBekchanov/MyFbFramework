@@ -440,6 +440,10 @@ Const HELP_SETPOPUP_POS = &Hd
 	'A press anywhere in the view of the control, also on its child views (Android: SetActivateEvent, Apple:
 	'mffViewSetActivateEvent): the press still goes to the child, an MDI child of mff is activated (Form.ProcessMessage)
 	#define CM_MOUSEACTIVATE 40046
+	'TreeView of macOS (NSOutlineView): the user expands (lParam 1) or collapses (lParam 0) the node wParam (the index of
+	'mffTreeSet); lParam 2: the nodes changed while it was asked, they are given again. Message.Result: 0 - not, 1 - yes,
+	'2 - not now (the nodes are given again with lParam 2 later)
+	#define CM_EXPAND      40047
 	#define MffPoint(x, y) ((CLng(y) Shl 16) Or (CLng(x) And &hFFFF))
 	#define MffPointX(lParam) CShort((lParam) And &hFFFF)
 	#define MffPointY(lParam) CShort(((lParam) Shr 16) And &hFFFF)

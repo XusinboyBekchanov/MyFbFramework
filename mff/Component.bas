@@ -849,6 +849,51 @@ Function ThreadCreate_(ByVal ProcPtr_ As Sub ( ByVal userdata As Any Ptr ), ByVa
 	#endif
 End Function
 
+#if defined(__USE_GTK__) AndAlso Not defined(__USE_GTK4__) AndAlso Not defined(__FB_WIN32__)
+	'GTK3: the lock of GDK like the one of GDK (gdk_threads_impl_lock/unlock) with its owner, for ThreadsHeld
+	Dim Shared As GMutex ThreadsGdkMutex
+	Dim Shared As GThread Ptr ThreadsGdkOwner
+
+	Private Sub ThreadsGdkLock Cdecl()
+		g_mutex_lock(@ThreadsGdkMutex)
+		ThreadsGdkOwner = g_thread_self()
+	End Sub
+
+	Private Sub ThreadsGdkUnlock Cdecl()
+		'like GDK: also a lock that is not taken (gtk_events_pending and gtk_main_iteration release it first)
+		g_mutex_trylock(@ThreadsGdkMutex)
+		ThreadsGdkOwner = 0
+		g_mutex_unlock(@ThreadsGdkMutex)
+	End Sub
+#endif
+
+'Linux GTK3: gdk_threads_init with the lock functions above (before gdk_threads_init). Once in the process: the program
+'and a library of MyFbFramework that it loads (the designer of VisualFBEditor loads libmff) have each an Application,
+'the second one gave "gdk_threads_set_lock_functions: assertion 'gdk_threads_lock == NULL ...' failed". The quark is
+'of GLib, the same for all modules
+Private Sub ThreadsInit
+	#ifdef __USE_GTK__
+		If g_quark_try_string("mff-gdk-threads-init") <> 0 Then Exit Sub
+		g_quark_from_static_string("mff-gdk-threads-init")
+	#endif
+	#if defined(__USE_GTK__) AndAlso Not defined(__USE_GTK4__) AndAlso Not defined(__FB_WIN32__)
+		gdk_threads_set_lock_functions(Cast(GCallback, @ThreadsGdkLock), Cast(GCallback, @ThreadsGdkUnlock))
+	#endif
+	#ifdef __USE_GTK__
+		gdk_threads_init()
+	#endif
+End Sub
+
+'True when this thread holds the lock of GDK (Linux GTK3: gtk_events_pending and gtk_main_iteration release it and
+'take it at their end, also when it was not held before: a timer of the main thread keeps it). Elsewhere: True
+Private Function ThreadsHeld() As Boolean
+	#if defined(__USE_GTK__) AndAlso Not defined(__USE_GTK4__) AndAlso Not defined(__FB_WIN32__)
+		Return ThreadsGdkOwner = g_thread_self()
+	#else
+		Return True
+	#endif
+End Function
+
 Private Sub ThreadsEnter
 	#if defined(__USE_GTK__) AndAlso Not defined(__FB_WIN32__)
 		gdk_threads_enter()

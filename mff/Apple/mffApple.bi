@@ -181,6 +181,21 @@ Extern "C"
 	'(mffTableEditSetText gives the text to edit, mffTableEditCancel cancels it), 2 after it (mffTableEditText: the new
 	'text, to free)
 	Declare Sub mffTableSetEditable(ByVal Id As Any Ptr, ByVal Value As Long)
+	#ifdef __USE_COCOA__
+		'TreeView of macOS (NSOutlineView): all the nodes, a line for each one (Chr(10)): level Tab flags (1 - expanded,
+		'2 - selected) Tab picture Tab text, a node after its parent. The index of a node in them is the one of mffOnChange
+		'(a change of the selection; mffTableDblClick 2 - a click, 1 - a double click), of the editing and of mffOnExpand
+		Declare Sub mffTreeSet(ByVal Id As Any Ptr, ByVal Nodes As Const ZString Ptr)
+		'DateTimePicker, MonthCalendar of macOS (NSDatePicker): the date is mffPositionSet/Get (YYYYMMDD, mffOnChange
+		'gives it too), the time HHMMSS; Elements 1 - the date, 2 - the time, 3 - both; Stepper - the arrows (ShowUpDown)
+		'instead of the calendar
+		'TabControl of macOS (NSTabView): the margins of the pages in it (Left, Top, Right, Bottom) with the tabs at the
+		'position of mffTabsSetPosition
+		Declare Sub mffTabsMargins(ByVal Position As Long, ByVal pRect As Any Ptr)
+		Declare Sub mffTimeSet(ByVal Id As Any Ptr, ByVal HMS As Long)
+		Declare Function mffTimeGet(ByVal Id As Any Ptr) As Long
+		Declare Sub mffDateSetStyle(ByVal Id As Any Ptr, ByVal Elements As Long, ByVal Stepper As Long)
+	#endif
 	Declare Function mffTableEditState() As Long
 	Declare Sub mffTableEditSetText(ByVal Text As Const ZString Ptr)
 	Declare Sub mffTableEditCancel()

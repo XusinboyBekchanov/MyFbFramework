@@ -1438,7 +1438,11 @@ Namespace My.Sys.Forms
 			End If
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			If Value >= 0 AndAlso Value <= UBound(FRowItems) Then FSelItem = FRowItems(Value) Else FSelItem = 0
-			If Handle Then TableSetIndex(Handle, IIf(FSelItem, Value, -1))
+			#ifdef __USE_COCOA__
+				UpdateRows
+			#else
+				If Handle Then TableSetIndex(Handle, IIf(FSelItem, Value, -1))
+			#endif
 		#endif
 	End Property
 	
@@ -1591,6 +1595,50 @@ Namespace My.Sys.Forms
 	
 	Private Sub TreeListView.ProcessMessage(ByRef Message As Message)
 		#if defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+			#ifdef __USE_COCOA__
+				'macOS (NSOutlineView): the selection changed (also with the keyboard), a click, a double click
+				If Message.Msg = CM_CHANGE Then
+					Dim As Integer RowIndex = Message.wParam
+					Dim As Long ClickKind = mffTableDblClick()
+					If RowIndex >= 0 AndAlso RowIndex <= UBound(FRowItems) Then
+						Dim As TreeListViewItem Ptr PItem = FRowItems(RowIndex)
+						Select Case ClickKind
+						Case 0
+							Dim As Boolean bChanged = (PItem <> FSelItem)
+							FSelItem = PItem
+							If bChanged AndAlso OnSelectedItemChanged <> 0 Then OnSelectedItemChanged(*Designer, This, PItem)
+						Case 2
+							FSelItem = PItem
+							If OnItemClick Then OnItemClick(*Designer, This, PItem)
+						Case 1
+							'an item with items is opened or closed, the other ones are activated
+							If OnItemDblClick Then OnItemDblClick(*Designer, This, PItem)
+							If PItem->Nodes.Count > 0 Then
+								If PItem->IsExpanded Then PItem->Collapse Else PItem->Expand
+							ElseIf OnItemActivate Then
+								OnItemActivate(*Designer, This, PItem)
+							End If
+						End Select
+					ElseIf ClickKind = 0 Then
+						FSelItem = 0
+					End If
+					Message.Handled = True
+				ElseIf Message.Msg = CM_EXPAND Then
+					Message.Handled = True
+					Message.Result = 1
+					If Message.lParam = 2 Then
+						UpdateRows
+					ElseIf Message.wParam >= 0 AndAlso Message.wParam <= UBound(FRowItems) AndAlso FRowItems(Message.wParam) <> 0 Then
+						'Expand raises OnItemExpanding, which can fill the item: the items are given again after it
+						Dim As TreeListViewItem Ptr PItem = FRowItems(Message.wParam)
+						FTreeDefer = True: FTreeDirty = False
+						If Message.lParam = 1 Then PItem->Expand Else PItem->Collapse
+						Dim As Boolean bDirty = FTreeDirty
+						FTreeDefer = False: FTreeDirty = False
+						If bDirty Then Message.Result = 2
+					End If
+				End If
+			#else
 			If Message.Msg = CM_CHANGE Then
 				Dim As Integer RowIndex
 				#if defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
@@ -1626,6 +1674,7 @@ Namespace My.Sys.Forms
 				End If
 				Message.Handled = True
 			End If
+			#endif
 		#endif
 		'?message.msg, GetMessageName(message.msg)
 		#ifdef __USE_GTK__
@@ -2094,8 +2143,45 @@ Namespace My.Sys.Forms
 			Next
 		End Sub
 
+		#ifdef __USE_COCOA__
+			'macOS: every item (also in a closed item, NSOutlineView opens it itself) after its parent, the cells of the
+			'columns separated by Chr(31)
+			Private Sub TreeListView.AddTreeItems(PNodes As TreeListViewItems Ptr, Level As Integer, ByRef sNodes As String)
+				For i As Integer = 0 To PNodes->Count - 1
+					Dim As TreeListViewItem Ptr PItem = PNodes->Item(i)
+					If PItem = 0 Then Continue For
+					Dim As String sPicture, ResName, sCells
+					If Images <> 0 Then
+						ResName = PItem->ImageKey
+						If ResName = "" AndAlso PItem->ImageIndex >= 0 AndAlso PItem->ImageIndex < Images->Items.Count Then ResName = Images->Items.Item(PItem->ImageIndex)->Text
+					End If
+					If ResName <> "" Then sPicture = FindResourceFile(ResName)
+					For c As Integer = 0 To IIf(Columns.Count > 1, Columns.Count - 1, 0)
+						If c > 0 Then sCells &= Chr(31)
+						sCells &= ToUtf8(PItem->Text(c))
+					Next
+					'(Tab and the line ends separate the items)
+					For k As Integer = 0 To Len(sCells) - 1
+						If sCells[k] = 9 OrElse sCells[k] = 10 OrElse sCells[k] = 13 Then sCells[k] = 32
+					Next
+					sNodes &= Level & Chr(9) & (IIf(PItem->IsExpanded, 1, 0) Or IIf(PItem = FSelItem, 2, 0)) & Chr(9) & sPicture & Chr(9) & sCells & Chr(10)
+					ReDim Preserve FRowItems(UBound(FRowItems) + 1)
+					FRowItems(UBound(FRowItems)) = PItem
+					AddTreeItems(@PItem->Nodes, Level + 1, sNodes)
+				Next
+			End Sub
+		#endif
+
 		Private Sub TreeListView.UpdateRows()
 			If FHandle = 0 Then Exit Sub
+			#ifdef __USE_COCOA__
+				If FTreeDefer Then FTreeDirty = True: Exit Sub
+				Erase FRowItems
+				Dim As String sNodes
+				AddTreeItems(@Nodes, 0, sNodes)
+				mffTreeSet(FHandle, sNodes)
+				Exit Sub
+			#endif
 			TableClear(FHandle)
 			Erase FRowItems
 			AddRows(@Nodes)
@@ -2114,7 +2200,7 @@ Namespace My.Sys.Forms
 			Next
 			If FColumnHeaderHidden Then
 				'Android: the cells keep the widths of the columns without the header row
-				#ifdef __USE_JNI__
+				#if defined(__USE_JNI__) OrElse defined(__USE_COCOA__)
 					TableSetColumns(FHandle, "", Widths)
 				#else
 					TableSetColumns(FHandle, "", "")
