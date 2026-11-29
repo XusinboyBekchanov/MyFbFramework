@@ -150,9 +150,17 @@ Namespace My.Sys.Forms
 				Declare Virtual Function GetContent() As UString
 				Declare Function CreateNodes(PNodes As TreeNode Ptr) As UString
 			#endif
-			'The tree is shown as a table view with a row per visible node
+			'The tree is shown as a table view with a row per visible node (macOS: NSOutlineView, FRowNodes are all the
+			'nodes in the order of mffTreeSet)
 			FSelectedNode As TreeNode Ptr
 			FRowNodes(Any) As TreeNode Ptr
+			#ifdef __USE_COCOA__
+				'In CM_EXPAND: UpdateRows only marks the change (the nodes are given again after it)
+				FTreeDefer As Boolean
+				FTreeDirty As Boolean
+				Declare Sub AddTreeNodes(PNodes As TreeNodeCollection Ptr, Level As Integer, ByRef sNodes As String)
+				Declare Function HasNode(PNodes As TreeNodeCollection Ptr, PNode As TreeNode Ptr) As Boolean
+			#endif
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 			'Lines: the lines of the tree before the nodes (Web: "1" - the line of the level goes on, "0" - not)
 			Declare Sub AddRows(PNodes As TreeNodeCollection Ptr, Level As Integer, ByRef Lines As String = "")

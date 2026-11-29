@@ -291,6 +291,13 @@ Namespace My.Sys.Forms
 			FSelItem As TreeListViewItem Ptr
 			FRowItems(Any) As TreeListViewItem Ptr
 			Declare Sub AddRows(PNodes As TreeListViewItems Ptr)
+			#ifdef __USE_COCOA__
+				'macOS (NSOutlineView): FRowItems are all the items in the order of mffTreeSet; in CM_EXPAND UpdateRows
+				'only marks the change (the items are given again after it)
+				FTreeDefer As Boolean
+				FTreeDirty As Boolean
+				Declare Sub AddTreeItems(PNodes As TreeListViewItems Ptr, Level As Integer, ByRef sNodes As String)
+			#endif
 		#endif
 	Public:
 		#ifndef ReadProperty_Off

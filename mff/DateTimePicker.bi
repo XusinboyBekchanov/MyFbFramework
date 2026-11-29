@@ -55,6 +55,9 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)
 		#endif
+		#ifdef __USE_COCOA__
+			Declare Sub ApplyDateStyle
+		#endif
 	Protected:
 		FDateTimePart       As String
 		FFocusChanged       As Boolean

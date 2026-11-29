@@ -4814,6 +4814,20 @@ End Namespace
 		DispatchControlMessage(Ctrl, msg)
 	End Sub
 	
+	'TreeView of macOS (NSOutlineView): the user expands (Action 1) or collapses (Action 0) the node Index, Action 2: the
+	'nodes are given again (CM_EXPAND). Returns 0 - not, 1 - yes, 2 - not now
+	Function mffOnExpand Cdecl Alias "mffOnExpand"(ByVal Ctrl As My.Sys.Forms.Control Ptr, ByVal Index As Long, ByVal Action As Long) As Long Export
+		If Ctrl = 0 Then Return 1
+		Dim As Message msg
+		msg.Sender = Ctrl
+		msg.Msg = CM_EXPAND
+		msg.wParam = Index
+		msg.lParam = Action
+		msg.Result = 1
+		DispatchControlMessage(Ctrl, msg)
+		Return msg.Result
+	End Function
+	
 	Sub mffOnDblClick Cdecl Alias "mffOnDblClick"(ByVal Ctrl As My.Sys.Forms.Control Ptr) Export
 		If Ctrl AndAlso Ctrl->OnDblClick Then Ctrl->OnDblClick(*Ctrl->Designer, *Ctrl)
 	End Sub

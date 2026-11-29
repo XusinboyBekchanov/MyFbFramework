@@ -441,6 +441,12 @@ Namespace My.Sys.Forms
 			'The pages are in the client element under the tab strip (SETTABS, mff_lib.js)
 			Base.SetMargins 0, 0, 0, 0
 			Exit Sub
+		#elseif defined(__USE_COCOA__)
+			'The pages are in the content of NSTabView (mffTabsSetPosition)
+			Dim As Long M(3)
+			mffTabsMargins(FTabPosition, @M(0))
+			Base.SetMargins M(0), M(1), M(2), M(3)
+			Exit Sub
 		#elseif defined(__USE_APPLE__)
 			'The strip of the tabs of the host is at the top, at the bottom or turned at a side (mffTabsSetPosition)
 			Select Case FTabPosition

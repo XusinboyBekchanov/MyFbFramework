@@ -146,6 +146,17 @@ int mffTableEditState(void);
 void mffTableEditSetText(const char *Text);
 void mffTableEditCancel(void);
 char *mffTableEditText(void);
+/* TreeView of macOS (NSOutlineView, mffCocoa.m only): the nodes as lines "level Tab flags Tab picture Tab text" (flags:
+   1 - expanded, 2 - selected), a node after its parent */
+void mffTreeSet(void *Id, const char *Nodes);
+/* DateTimePicker, MonthCalendar of macOS (NSDatePicker, mffCocoa.m only): the date is mffPositionSet/Get (YYYYMMDD),
+   the time HHMMSS; elements 1 - the date, 2 - the time, 3 - both; stepper - the arrows instead of the calendar */
+void mffTimeSet(void *Id, int hms);
+int mffTimeGet(void *Id);
+void mffDateSetStyle(void *Id, int elements, int stepper);
+/* TabControl of macOS (NSTabView, mffCocoa.m only): the margins of the pages in it (left, top, right, bottom) with the
+   tabs at the position of mffTabsSetPosition */
+void mffTabsMargins(int Position, void *pRect);
 void mffCanvasBegin(void *Id);
 void mffCanvasEnd(void *Id);
 void mffCanvasNewPath(void);
@@ -173,6 +184,9 @@ void mffCanvasImage(const char *Path, double x, double y, double w, double h, in
 void mffOnClick(void *ctrl);
 void mffOnChange(void *ctrl, int wParam);
 void mffOnDblClick(void *ctrl);
+/* TreeView of macOS: the user expands (action 1) or collapses (action 0) the node index of mffTreeSet, action 2: the nodes
+   are given again. Returns 0 - not, 1 - yes, 2 - not now (the nodes changed: action 2 later) */
+int mffOnExpand(void *ctrl, int index, int action);
 /* action: 0 - down, 1 - up, 2 - move (button -1: none), 3 - leave, 4 - wheel (button 1 up, -1 down),
    5 - horizontal wheel; button: 0 - left, 1 - right, 2 - middle; shift: 1 - Shift, 2 - Ctrl/Command, 4 - Alt */
 void mffOnMouse(void *ctrl, int action, int button, int x, int y, int shift);

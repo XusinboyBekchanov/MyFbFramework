@@ -60,6 +60,9 @@ Namespace My.Sys.Forms
 					SelectedDateTime = FSelectedDateTime
 				#elseif defined(__USE_WINAPI__)
 					DateTime_SetFormat(FHandle, FCustomFormat)
+				#elseif defined(__USE_COCOA__)
+					WLet(FFormat, Replace(Value, "'", """"))
+					ApplyDateStyle
 				#endif
 			End If
 		End If
@@ -158,7 +161,7 @@ Namespace My.Sys.Forms
 				End If
 			#elseif defined(__USE_WASM__)
 				If FType <> "time" Then FSelectedDate = Int(DateTimePickerFromHtml(Text))
-			#elseif defined(__USE_JNI__)
+			#elseif defined(__USE_JNI__) OrElse defined(__USE_COCOA__)
 				Dim As Integer YMD = GetPosition(FHandle)
 				If YMD > 0 Then FSelectedDate = DateSerial(YMD \ 10000, (YMD \ 100) Mod 100, YMD Mod 100)
 			#endif
@@ -168,6 +171,10 @@ Namespace My.Sys.Forms
 	
 	Private Property DateTimePicker.SelectedDate(Value As Long)
 		FSelectedDate = Value
+		#ifdef __USE_COCOA__
+			'Before the view: the date and time of the view when it is made (HandleIsAllocated)
+			FSelectedDateTime = Value + Frac(FSelectedDateTime)
+		#endif
 		If FHandle Then
 			#ifdef __USE_GTK__
 				SelectedDateTime = Value + SelectedTime
@@ -184,7 +191,7 @@ Namespace My.Sys.Forms
 				DateTime_SetSystemtime(FHandle, GDT_VALID, @pst)
 			#elseif defined(__USE_WASM__)
 				SetStringValue(FHandle, DateTimePickerToHtml(FType, Value + SelectedTime))
-			#elseif defined(__USE_JNI__)
+			#elseif defined(__USE_JNI__) OrElse defined(__USE_COCOA__)
 				SetPosition(FHandle, Year(Value) * 10000 + Month(Value) * 100 + Day(Value))
 			#endif
 		End If
@@ -201,6 +208,8 @@ Namespace My.Sys.Forms
 				If FType = "date" Then FSelectedDateTime += FSelectedTime
 			#elseif defined(__USE_JNI__)
 				FSelectedDateTime = SelectedDate + FSelectedTime
+			#elseif defined(__USE_COCOA__)
+				FSelectedDateTime = SelectedDate + SelectedTime
 			#endif
 		End If
 		Return FSelectedDateTime
@@ -215,6 +224,11 @@ Namespace My.Sys.Forms
 				#else
 					gtk_entry_buffer_set_text(gtk_entry_get_buffer(GTK_ENTRY(widget)), ToUtf8(Format(Value, *FFormat)), -1)
 				#endif
+				If OnDateTimeChanged Then OnDateTimeChanged(*Designer, This)
+			#elseif defined(__USE_COCOA__)
+				'NSDatePicker: the date and the time
+				SetPosition(FHandle, Year(Value) * 10000 + Month(Value) * 100 + Day(Value))
+				mffTimeSet(FHandle, Hour(Value) * 10000 + Minute(Value) * 100 + Second(Value))
 				If OnDateTimeChanged Then OnDateTimeChanged(*Designer, This)
 			#elseif defined(__USE_APPLE__)
 				'A text field with the date
@@ -246,6 +260,9 @@ Namespace My.Sys.Forms
 				WLet(FText, WStr(*gtk_entry_get_text(GTK_ENTRY(widget))))
 			#endif
 			If FText = 0 Then Return "" Else Return *FText
+		#elseif defined(__USE_COCOA__)
+			WLet(FText, Format(SelectedDateTime, *FFormat))
+			Return *FText
 		#elseif defined(__USE_APPLE__)
 			If FHandle Then ReadElementValue(FHandle, FText)
 			If FText = 0 Then Return "" Else Return *FText
@@ -280,6 +297,9 @@ Namespace My.Sys.Forms
 				FSelectedTime = TimeSerial(pst.wHour, pst.wMinute, pst.wSecond)
 			#elseif defined(__USE_WASM__)
 				If FType <> "date" Then FSelectedTime = Frac(DateTimePickerFromHtml(Text))
+			#elseif defined(__USE_COCOA__)
+				Dim As Integer HMS = mffTimeGet(FHandle)
+				FSelectedTime = TimeSerial(HMS \ 10000, (HMS \ 100) Mod 100, HMS Mod 100)
 			#endif
 		End If
 		Return FSelectedTime
@@ -287,6 +307,9 @@ Namespace My.Sys.Forms
 	
 	Private Property DateTimePicker.SelectedTime(Value As Double)
 		FSelectedTime = Value
+		#ifdef __USE_COCOA__
+			FSelectedDateTime = Int(FSelectedDateTime) + Frac(Value)
+		#endif
 		If FHandle Then
 			#ifdef __USE_GTK__
 				SelectedDateTime = SelectedDate + Value
@@ -302,6 +325,8 @@ Namespace My.Sys.Forms
 				DateTime_SetSystemTime(FHandle, GDT_VALID, @pst)
 			#elseif defined(__USE_WASM__)
 				SetStringValue(FHandle, DateTimePickerToHtml(FType, SelectedDate + Value))
+			#elseif defined(__USE_COCOA__)
+				mffTimeSet(FHandle, Hour(Value) * 10000 + Minute(Value) * 100 + Second(Value))
 			#endif
 		End If
 	End Property
@@ -352,6 +377,9 @@ Namespace My.Sys.Forms
 			End If
 		#elseif defined(__USE_WINAPI__)
 			ChangeStyle DTS_UPDOWN, Value
+		#elseif defined(__USE_COCOA__)
+			ApplyDateStyle
+			Exit Property
 		#endif
 		If FHandle Then RecreateWnd
 	End Property
@@ -443,8 +471,33 @@ Namespace My.Sys.Forms
 					FType = "date"
 				End If
 			End Select
+		#elseif defined(__USE_COCOA__)
+			Select Case Value
+			Case DateTimePickerFormat.LongDate: WLet(FFormat, "dd MMMM yyyy")
+			Case DateTimePickerFormat.ShortDate, DateTimePickerFormat.ShortDateCentury: WLet(FFormat, "dd.MM.yyyy")
+			Case DateTimePickerFormat.TimeFormat: WLet(FFormat, "HH:mm:ss")
+			Case DateTimePickerFormat.CustomFormat: WLet(FFormat, Replace(*FCustomFormat, "'", """"))
+			End Select
+			ApplyDateStyle
 		#endif
 	End Property
+
+	#ifdef __USE_COCOA__
+		'NSDatePicker: the date, the time or both of DateFormat, the arrows of ShowUpDown instead of the calendar
+		Private Sub DateTimePicker.ApplyDateStyle
+			If FHandle = 0 Then Exit Sub
+			Dim As Long Elements = 1
+			If FDateFormat = DateTimePickerFormat.TimeFormat Then
+				Elements = 2
+			ElseIf FDateFormat = DateTimePickerFormat.CustomFormat AndAlso FCustomFormat <> 0 Then
+				Dim As Boolean bDate = InStr(*FCustomFormat, "d") > 0 OrElse InStr(*FCustomFormat, "M") > 0 OrElse InStr(*FCustomFormat, "y") > 0
+				Dim As Boolean bTime = InStr(*FCustomFormat, "h") > 0 OrElse InStr(*FCustomFormat, "H") > 0 OrElse InStr(*FCustomFormat, "m") > 0 OrElse InStr(*FCustomFormat, "s") > 0
+				Elements = IIf(bDate, 1, 0) Or IIf(bTime, 2, 0)
+				If Elements = 0 Then Elements = 1
+			End If
+			mffDateSetStyle(FHandle, Elements, IIf(FShowUpDown, 1, 0))
+		End Sub
+	#endif
 	
 	Private Property DateTimePicker.TabIndex As Integer
 		Return FTabIndex
@@ -479,6 +532,9 @@ Namespace My.Sys.Forms
 		Private Sub DateTimePicker.HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)
 			If Sender.Child Then
 				With QDateTimePicker(Sender.Child)
+					#ifdef __USE_COCOA__
+						.ApplyDateStyle
+					#endif
 					.SelectedDateTime = .FSelectedDateTime
 				End With
 			End If
@@ -775,6 +831,9 @@ Namespace My.Sys.Forms
 				#if defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 					Dim As Integer YMD = Message.wParam
 					FSelectedDate = DateSerial(YMD \ 10000, (YMD \ 100) Mod 100, YMD Mod 100)
+					#ifdef __USE_COCOA__
+						FSelectedTime = SelectedTime
+					#endif
 					FSelectedDateTime = FSelectedDate + FSelectedTime
 				#else
 					FSelectedDateTime = SelectedDateTime
