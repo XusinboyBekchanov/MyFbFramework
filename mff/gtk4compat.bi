@@ -1580,6 +1580,9 @@ End Sub
 Private Function gtk_accel_group_new() As GtkEventController Ptr
 	Dim As GtkEventController Ptr controller = gtk_shortcut_controller_new()
 	gtk_shortcut_controller_set_scope(GTK_SHORTCUT_CONTROLLER(controller), GTK_SHORTCUT_SCOPE_GLOBAL)
+	' As in GTK3 the accelerators of the window go before the focus widget: in the bubble phase a key that the
+	' focus widget also handles (F9 - Toggle Breakpoint in the editor of VisualFBEditor) ran twice
+	gtk_event_controller_set_propagation_phase(controller, GTK_PHASE_CAPTURE)
 	' The controller can be added to a window later
 	g_object_ref_sink(controller)
 	Return controller

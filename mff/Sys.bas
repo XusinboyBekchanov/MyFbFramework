@@ -74,10 +74,14 @@ Namespace My
 				GetLocaleInfo(GetUserDefaultUILanguage, LOCALE_SENGLANGUAGE, @SysLanguage, LOCALE_NAME_MAX_LENGTH)
 				Return SysLanguage
 			#elseif defined(__USE_GTK__)
-				Dim As String SysLanguage = *setlocale(LC_CTYPE, "")
-				Var Pos1 = InStr(SysLanguage, "_")
+				'language[_territory][.codeset][@modifier]: only the language. C.UTF-8 (WSL, containers) and POSIX are not
+				'a language: the program looked for Languages/C.UTF-8.lng
+				Dim As ZString Ptr pLocale = setlocale(LC_CTYPE, "")
+				If pLocale = 0 Then Return ""
+				Dim As String SysLanguage = *pLocale
+				Var Pos1 = InStr(SysLanguage, Any "_.@")
 				If Pos1 > 0 Then SysLanguage = Left(SysLanguage, Pos1 - 1)
-				If SysLanguage = "C" Then
+				If SysLanguage = "C" OrElse SysLanguage = "POSIX" Then
 					SysLanguage = ""
 				End If
 				Return SysLanguage

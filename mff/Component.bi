@@ -560,6 +560,10 @@ End Enum
 	#endif
 #endif
 
+Declare Sub ThreadsInit
+
+Declare Function ThreadsHeld() As Boolean
+
 Declare Sub ThreadsEnter
 
 Declare Sub ThreadsLeave
