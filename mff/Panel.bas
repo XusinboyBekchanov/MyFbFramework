@@ -120,7 +120,47 @@ Namespace My.Sys.Forms
 			Return ""
 		End Function
 	#endif
-	
+
+	#ifdef __USE_WINAPI__
+		'Creates/resizes the persistent back buffer (only when the client size
+		'changes): instead of allocating and freeing a full-size compatible
+		'bitmap on every WM_PAINT (see Picture)
+		Private Sub Panel.EnsureBackBuffer(Dc As HDC, W As Integer, H As Integer)
+			If FBackDC = 0 Then
+				FBackDC = CreateCompatibleDC(Dc)
+				FBackW = 0
+				FBackH = 0
+			End If
+			If FBackDC = 0 Then Return
+			If FBackW <> W OrElse FBackH <> H Then
+				Dim As HBITMAP NewBmp = CreateCompatibleBitmap(Dc, W, H)
+				If NewBmp = 0 Then Return
+				If FBackBmp <> 0 Then
+					SelectObject FBackDC, FBackOldBmp
+					DeleteObject FBackBmp
+				End If
+				FBackBmp = NewBmp
+				FBackOldBmp = SelectObject(FBackDC, FBackBmp)
+				FBackW = W
+				FBackH = H
+			End If
+		End Sub
+
+		Private Sub Panel.DestroyBackBuffer()
+			If FBackDC Then
+				If FBackBmp Then
+					SelectObject FBackDC, FBackOldBmp
+					DeleteObject FBackBmp
+					FBackBmp = 0
+				End If
+				DeleteDC FBackDC
+				FBackDC = 0
+			End If
+			FBackW = 0
+			FBackH = 0
+		End Sub
+	#endif
+
 	Private Sub Panel.ProcessMessage(ByRef Message As Message)
 		#ifdef __USE_WINAPI__
 			Select Case Message.Msg
@@ -137,7 +177,6 @@ Namespace My.Sys.Forms
 				End If
 			Case WM_PAINT
 				Dim As HDC Dc, memDC
-				Dim As HBITMAP MemBmp, hOldBmp
 				Dim As PAINTSTRUCT Ps
 				Dim As ..Rect R
 				GetClientRect Handle, @R
@@ -152,55 +191,26 @@ Namespace My.Sys.Forms
 				Else
 					If FDarkMode Then SetDark False
 				End If
+				'The paint rectangle (in client coordinates): with the display
+				'cache of the Graphic the image part of the painting becomes a
+				'plain BitBlt of this rectangle only
+				Dim As Integer px = Ps.rcPaint.Left, py = Ps.rcPaint.Top
+				Dim As Integer pw = Ps.rcPaint.Right - Ps.rcPaint.Left, ph = Ps.rcPaint.Bottom - Ps.rcPaint.Top
 				If DoubleBuffered Then
-					memDC = CreateCompatibleDC(Dc)
-					MemBmp = CreateCompatibleBitmap(Dc, R.Right - R.Left, R.Bottom - R.Top)
-					hOldBmp = SelectObject(memDC, MemBmp)
+					EnsureBackBuffer Dc, R.Right - R.Left, R.Bottom - R.Top
+					memDC = FBackDC
 					FillRect memDC, @R, Brush.Handle
 					Canvas.SetHandle memDC
 				Else
 					FillRect Dc, @R, Brush.Handle
 					Canvas.SetHandle Dc
 				End If
-				With Graphic
-					If .Visible AndAlso .Bitmap.Handle > 0 Then
-						Select Case Graphic.StretchImage
-						Case StretchMode.smNone
-							'The natural size is the design size: scaled with the scale of
-							'the monitor (the raw pixels would show half as big on a 200% one)
-							Canvas.DrawAlpha .StartX, .StartY, ScaleX(.Bitmap.Width), ScaleY(.Bitmap.Height), .Bitmap
-						Case StretchMode.smStretch
-							Canvas.DrawAlpha .StartX, .StartY, ScaleX(This.Width) * .ScaleFactor, ScaleY(This.Height) * .ScaleFactor, .Bitmap
-						Case Else 'StretchMode.smStretchProportional
-							Dim As Double imgWidth = .Bitmap.Width
-							Dim As Double imgHeight = .Bitmap.Height
-							Dim As Double PicBoxWidth = ScaleX(This.Width) * .ScaleFactor
-							Dim As Double PicBoxHeight = ScaleY(This.Height) * .ScaleFactor
-							Dim As Double img_ratio = imgWidth / imgHeight
-							Dim As Double PicBox_ratio =  PicBoxWidth / PicBoxHeight
-							If (PicBox_ratio >= img_ratio) Then
-								imgHeight = PicBoxHeight
-								imgWidth = imgHeight *img_ratio
-							Else
-								imgWidth = PicBoxWidth
-								imgHeight = imgWidth / img_ratio
-							End If
-							If .CenterImage Then
-								Canvas.DrawAlpha Max((PicBoxWidth - imgWidth * .ScaleFactor) / 2, .StartX), Max((PicBoxHeight - imgHeight * .ScaleFactor) / 2, Graphic.StartY), imgWidth * Graphic.ScaleFactor, imgHeight * .ScaleFactor, .Bitmap
-							Else
-								Canvas.DrawAlpha .StartX, .StartY, imgWidth, imgHeight, .Bitmap
-							End If
-						End Select
-					End If
-				End With
+				Graphic.Draw(px, py, pw, ph)
 				If ShowCaption AndAlso FText <> 0 Then Canvas.TextOut(Current.X, Current.Y, *FText, Canvas.Font.Color, FBackColor)
 				If OnPaint Then OnPaint(*Designer, This, Canvas)
 				Canvas.UnSetHandle
 				If DoubleBuffered Then
-					BitBlt(Dc, 0, 0, R.Right - R.left, R.Bottom - R.top, memDC, 0, 0, SRCCOPY)
-					SelectObject memDC, hOldBmp
-					DeleteObject(MemBmp)
-					DeleteDC(memDC)
+					If memDC Then BitBlt(Dc, px, py, pw, ph, memDC, px, py, SRCCOPY)
 				End If
 				If FBevelInner <> bvNone Then
 					AdjustColors(FBevelInner)
@@ -212,7 +222,6 @@ Namespace My.Sys.Forms
 					Frame3D(*Cast(My.Sys.Drawing.Rect Ptr, @R), FBevelWidth)
 				End If
 				EndPaint Handle, @Ps
-				ReleaseDC Handle, Dc
 				Message.Result = 0
 				Return
 			Case CM_COMMAND
@@ -389,6 +398,7 @@ Namespace My.Sys.Forms
 	
 	Private Destructor Panel
 		#ifdef __USE_WINAPI__
+			DestroyBackBuffer
 			'UnregisterClass "Panel", GetModuleHandle(NULL)
 		#endif
 	End Destructor

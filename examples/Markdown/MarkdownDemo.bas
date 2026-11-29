@@ -1,6 +1,7 @@
 ﻿'###############################################################################
-'#  MarkdownDemo.bas - Markdown control demo: split editing + live preview      #
-'#  This file is a MyFBFramework example                                       #
+'#  MarkdownDemo.bas - Markdown 控件演示：分屏编辑 + 实时预览                   #
+'#  本文件是 MyFBFramework 示例                                                #
+'#  编译：同目录 Compile.bat（或 VisualFBEditor 打开直接运行）                  #
 '###############################################################################
 	#if defined(__FB_MAIN__) AndAlso Not defined(__MAIN_FILE__)
 		#define __MAIN_FILE__
@@ -16,28 +17,28 @@
 
 Using My.Sys.Forms
 
-Const MD_SAMPLE As String = "# MFF Markdown Control" & !"\n\n" & _
-"Edit on the left, **live preview** on the right (debounced 300ms)." & !"\n\n" & _
-"## Inline Styles" & !"\n\n" & _
-"**Bold**, *italic*, ~~strikethrough~~, `inline code`, ==highlight==, ||spoiler||, " & !"\n" & _
-"[Link](https://github.com/mity/md4c) and [[WikiPage]]." & !"\n\n" & _
-"## Lists" & !"\n\n" & _
-"- Unordered list item" & !"\n" & "- Nested item:" & !"\n" & "  - Child A" & !"\n" & "  - Child B" & !"\n" & _
-"1. Ordered list" & !"\n" & "2. Second item" & !"\n" & _
-"- [x] Completed task" & !"\n" & "- [ ] Todo task" & !"\n\n" & _
-"## Table" & !"\n\n" & _
-"| Control | Status | Count |" & !"\n" & "| --- | :---: | ---: |" & !"\n" & _
-"| Markdown | Available | 1 |" & !"\n" & "| QRCode | Available | 1 |" & !"\n\n" & _
-"## Code Block" & !"\n\n" & _
+Const MD_SAMPLE As String = "# MFF Markdown 控件" & !"\n\n" & _
+"左侧编辑，右侧**实时预览**（防抖 300ms）。" & !"\n\n" & _
+"## 行内样式" & !"\n\n" & _
+"**粗体**、*斜体*、~~删除线~~、`行内代码`、==高亮==、||剧透||、" & !"\n" & _
+"[链接](https://github.com/mity/md4c) 与 [[WikiPage]]。" & !"\n\n" & _
+"## 列表" & !"\n\n" & _
+"- 无序列表项" & !"\n" & "- 嵌套项：" & !"\n" & "  - 子项 A" & !"\n" & "  - 子项 B" & !"\n" & _
+"1. 有序列表" & !"\n" & "2. 第二项" & !"\n" & _
+"- [x] 已完成任务" & !"\n" & "- [ ] 待办任务" & !"\n\n" & _
+"## 表格" & !"\n\n" & _
+"| 控件 | 状态 | 数量 |" & !"\n" & "| --- | :---: | ---: |" & !"\n" & _
+"| Markdown | 可用 | 1 |" & !"\n" & "| QRCode | 可用 | 1 |" & !"\n\n" & _
+"## 代码块" & !"\n\n" & _
 "```" & !"\n" & "Function Add(a As Long, b As Long) As Long" & !"\n" & "    Return a + b" & !"\n" & "End Function" & !"\n" & "```" & !"\n\n" & _
-"> Blockquote: md4c (MIT) handles parsing; RTF visual style follows MD2RTF." & !"\n\n" & _
-"Horizontal rule" & !"\n\n" & _
+"> 引用块：md4c（MIT）负责解析，RTF 视觉风格沿用 MD2RTF。" & !"\n\n" & _
+"分隔线" & !"\n\n" & _
 "---" & !"\n\n" & _
-"## Images" & !"\n\n" & _
-"Embedded image (PNG/JPG embedded directly, BMP auto-converted to PNG): ![Sample](sample.png)" & !"\n\n" & _
-"Inline HTML: <b>displayed as-is</b>."
+"## 图片" & !"\n\n" & _
+"嵌入图片（PNG/JPG 直嵌，BMP 自动转 PNG）：![示例图](sample.png)" & !"\n\n" & _
+"HTML 内联：<b>原样显示</b>。"
 
-'--- Generate demo sample image (48x24 blue PNG; skip if already exists)
+'--- 生成演示用样例图（48x24 蓝底 PNG；已存在则跳过）
 Sub MakeDemoImage
 	If FileExists("sample.png") <> 0 Then Exit Sub
 	Dim token As ULONG_PTR = 0
@@ -53,7 +54,7 @@ Sub MakeDemoImage
 		End If
 		Dim clsidPng As GUID
 		CLSIDFromString("{557CF406-1A04-11D3-9A73-0000F81EF32E}", @clsidPng)
-		Dim wsFile As WString * 260 = "sample.png"
+		Dim wsFile As WString = "sample.png"
 		GdipSaveImageToFile(Cast(GpImage Ptr, pBmp), StrPtr(wsFile), @clsidPng, 0)
 	End If
 	GdipDisposeImage Cast(GpImage Ptr, pBmp)
@@ -79,12 +80,12 @@ End Type
 Constructor Form1
 	With This
 		.Name = "Form1"
-		.Text = "Markdown Control Demo - Edit + Preview"
+		.Text = "Markdown 控件演示 - 编辑 + 预览"
 		.SetBounds 0, 0, 900, 620
 	End With
 	With btnMdSource
 		.Name = "btnMdSource"
-		.Text = "Source Only"
+		.Text = "仅源码"
 		.SetBounds 10, 12, 80, 26
 		.Designer = @This
 		.OnClick = @BtnSource_
@@ -92,7 +93,7 @@ Constructor Form1
 	End With
 	With btnMdPreview
 		.Name = "btnMdPreview"
-		.Text = "Preview Only"
+		.Text = "仅预览"
 		.SetBounds 95, 12, 80, 26
 		.Designer = @This
 		.OnClick = @BtnPreview_
@@ -100,7 +101,7 @@ Constructor Form1
 	End With
 	With btnMdSplit
 		.Name = "btnMdSplit"
-		.Text = "Split"
+		.Text = "分屏"
 		.SetBounds 180, 12, 80, 26
 		.Designer = @This
 		.OnClick = @BtnSplit_
@@ -108,7 +109,7 @@ Constructor Form1
 	End With
 	With lblStatus
 		.Name = "lblStatus"
-		.Text = "Split mode: edit on left, preview on right, refresh on input"
+		.Text = "分屏模式：左编辑右预览，输入即时刷新"
 		.SetBounds 280, 17, 600, 20
 		.Parent = @This
 	End With
@@ -128,7 +129,7 @@ Private Sub Form1.MdChange_(ByRef Designer As My.Sys.Object, ByRef Sender As Mar
 End Sub
 
 Private Sub Form1.MdChange(ByRef Sender As Markdown)
-	lblStatus.Text = "Edited, character count " & Len(Sender.Text)
+	lblStatus.Text = "已编辑，字符数 " & Len(Sender.Text)
 End Sub
 
 Private Sub Form1.BtnSource_(ByRef Designer As My.Sys.Object, ByRef Sender As Control)
@@ -137,7 +138,7 @@ End Sub
 
 Private Sub Form1.BtnSource(ByRef Sender As Control)
 	md.ViewMode = MarkdownView_Source
-	lblStatus.Text = "Source only mode"
+	lblStatus.Text = "仅源码模式"
 End Sub
 
 Private Sub Form1.BtnPreview_(ByRef Designer As My.Sys.Object, ByRef Sender As Control)
@@ -146,7 +147,7 @@ End Sub
 
 Private Sub Form1.BtnPreview(ByRef Sender As Control)
 	md.ViewMode = MarkdownView_Preview
-	lblStatus.Text = "Preview only mode"
+	lblStatus.Text = "仅预览模式"
 End Sub
 
 Private Sub Form1.BtnSplit_(ByRef Designer As My.Sys.Object, ByRef Sender As Control)
@@ -155,7 +156,7 @@ End Sub
 
 Private Sub Form1.BtnSplit(ByRef Sender As Control)
 	md.ViewMode = MarkdownView_Split
-	lblStatus.Text = "Split mode: edit on left, preview on right"
+	lblStatus.Text = "分屏模式：左编辑右预览"
 End Sub
 
 Dim Shared frmMain As Form1
