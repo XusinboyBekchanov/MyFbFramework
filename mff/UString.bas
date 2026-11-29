@@ -19,18 +19,18 @@ Private Constructor UString()
 	End If
 End Constructor
 
-Private Constructor UString(ByRef Value As WString)
-	m_Length = Len(Value)
-	m_BytesCount = (m_Length + 1) * SizeOf(WString) * GrowLength
-	m_Data = _Allocate(m_BytesCount)
-	m_Capacity = 0
-	If m_Data <> 0 Then
-		Fb_MemCopy((*m_Data)[0], Value[0], m_Length * SizeOf(WString) * GrowLength)
-		(*m_Data)[m_Length] = 0
-	Else
-		Print  __FUNCTION__ & " (Line " & __LINE__ & ") " & "Memory was not allocated."
-	End If
-End Constructor
+'Private Constructor UString(ByRef Value As WString)
+'	m_Length = Len(Value)
+'	m_BytesCount = (m_Length + 1) * SizeOf(WString) * GrowLength
+'	m_Data = _Allocate(m_BytesCount)
+'	m_Capacity = 0
+'	If m_Data <> 0 Then
+'		Fb_MemCopy((*m_Data)[0], Value[0], m_Length * SizeOf(WString) * GrowLength)
+'		(*m_Data)[m_Length] = 0
+'	Else
+'		Print  __FUNCTION__ & " (Line " & __LINE__ & ") " & "Memory was not allocated."
+'	End If
+'End Constructor
 
 Private Constructor UString(ByRef Value As Const WString)
 	m_Length = Len(Value)
@@ -45,7 +45,6 @@ Private Constructor UString(ByRef Value As Const WString)
 	End If
 End Constructor
 
-'NO Any use?
 Private Constructor UString(ByRef Value As String)
 	m_Length = Len(Value)
 	m_BytesCount = (m_Length + 1) * SizeOf(WString) * GrowLength
@@ -208,12 +207,12 @@ End Function
 	'#define ZAdd(subject, txt) Scope : Dim As Long ls = Len(txt) : Dim As ZString Ptr ResultPtr : If subject <> 0 Then : ResultPtr = _Reallocate(subject, (ls + Len(*subject) + 1) * SizeOf(ZString) * GrowLength) : Else : ResultPtr = _CAllocate((ls + 1) * SizeOf(ZString) * GrowLength) : End If : If ResultPtr = 0 Then :  : Else : If subject <> 0 Then : *ResultPtr = *subject & txt : If subject <> ResultPtr Then : Deallocate(subject) : End If : Else : *ResultPtr = txt : End If : subject = ResultPtr : End If : End Scope
 	
 	#define WReAllocate(subject, lLen) If subject <> 0 Then: subject = _Reallocate(subject, (lLen + 1) * SizeOf(WString) * GrowLength): Else: subject = _Allocate((lLen + 1) * SizeOf(WString) * GrowLength): End If
-	#define WLet(subject, txt) Scope: Dim As UString txt1 = txt: WReAllocate(subject, Len(txt1)): *subject = txt1: End Scope
-	#define WDeAllocate(subject) If subject <> 0 Then: _Deallocate(subject): End If: subject = 0
-	#define ZLet(subject, txt) Scope: Dim As String txt1 = txt: subject = _Reallocate(subject, (Len(txt) + 1) * SizeOf(ZString)): If subject Then: *subject = txt1: End If: End Scope
-	#define ZDeAllocate(subject) If subject <> 0 Then: _Deallocate(subject): End If: subject = 0
-	'#define WAdd(subject, txt) Scope: Dim TempWStr As WString Ptr: WLet(TempWStr, WGet(subject) & txt): If TempWStr Then: If subject <> TempWStr Then: WDeAllocate(subject): End If: subject = TempWStr: End If: End Scope
-	#define ZAdd(subject, txt) Scope: Dim TempZStr As WString Ptr: WLet(TempZStr, WGet(subject) & txt): If TempZStr Then: If subject <> TempZStr Then: WDeAllocate(subject): End If: subject = TempZStr: End If: End Scope
+#define WLet(subject, txt) Scope: Dim As UString txt1 = txt: WReAllocate(subject, Len(txt1)): *subject = txt1: End Scope
+#define WDeAllocate(subject) If subject <> 0 Then: _Deallocate(subject): End If: subject = 0
+#define ZLet(subject, txt) Scope: Dim As String txt1 = txt: subject = _Reallocate(subject, (Len(txt) + 1) * SizeOf(ZString)): If subject Then: *subject = txt1: End If: End Scope
+#define ZDeAllocate(subject) If subject <> 0 Then: _Deallocate(subject): End If: subject = 0
+'#define WAdd(subject, txt) Scope: Dim TempWStr As WString Ptr: WLet(TempWStr, WGet(subject) & txt): If TempWStr Then: If subject <> TempWStr Then: WDeAllocate(subject): End If: subject = TempWStr: End If: End Scope
+#define ZAdd(subject, txt) Scope: Dim TempZStr As WString Ptr: WLet(TempZStr, WGet(subject) & txt): If TempZStr Then: If subject <> TempZStr Then: WDeAllocate(subject): End If: subject = TempZStr: End If: End Scope
 #else
 	Private Sub WReAllocate(ByRef subject As WString Ptr, lLen As Integer)
 		If subject <> 0 Then
@@ -489,19 +488,19 @@ Private Operator UString.Let(ByRef lhs As UString)
 	End If
 End Operator
 
-Private Operator UString.Let(ByRef lhs As WString)
-	m_Length = Len(lhs)
-	m_BytesCount = (m_Length + 1) * SizeOf(WString) * GrowLength
-	m_BufferLen = m_Length * 2
-	m_Capacity = 0
-	Dim As WString Ptr ResultPtr = _Allocate(m_BytesCount)
-	If ResultPtr = 0 Then Print  __FUNCTION__ & " (Line " & __LINE__ & ") " & "Memory was not allocated." : Return
-	Fb_MemCopy((*ResultPtr)[0], lhs[0], m_Length * SizeOf(WString) * GrowLength)
-	(*ResultPtr)[m_Length] = 0
-	If m_Data <> 0 AndAlso m_Data <> ResultPtr Then _Deallocate(m_Data)
-	m_Data = ResultPtr
-	If OnChange Then OnChange(This)
-End Operator
+'Private Operator UString.Let(ByRef lhs As WString)
+'	m_Length = Len(lhs)
+'	m_BytesCount = (m_Length + 1) * SizeOf(WString) * GrowLength
+'	m_BufferLen = m_Length * 2
+'	m_Capacity = 0
+'	Dim As WString Ptr ResultPtr = _Allocate(m_BytesCount)
+'	If ResultPtr = 0 Then Print  __FUNCTION__ & " (Line " & __LINE__ & ") " & "Memory was not allocated." : Return
+'	Fb_MemCopy((*ResultPtr)[0], lhs[0], m_Length * SizeOf(WString) * GrowLength)
+'	(*ResultPtr)[m_Length] = 0
+'	If m_Data <> 0 AndAlso m_Data <> ResultPtr Then _Deallocate(m_Data)
+'	m_Data = ResultPtr
+'	If OnChange Then OnChange(This)
+'End Operator
 
 Private Operator UString.Let(ByRef lhs As Const WString)
 	m_Length = Len(lhs)
@@ -558,8 +557,8 @@ Private Operator UString.Cast() ByRef As WString
 End Operator
 
 Private Operator UString.Cast() As Any Ptr
-	Return CPtr(Any Ptr, m_Data)
-End Operator
+		Return CPtr(Any Ptr, m_Data)
+	End Operator
 
 Private Function UString.vptr As WString Ptr
 	Return m_Data
@@ -617,9 +616,9 @@ Private Operator UString.&= (ByRef rhs As Const WString)
 	This.Add(rhs)
 End Operator
 
-Private Operator UString.&= (ByRef rhs As WString)
-	This.Add(rhs)
-End Operator
+'Private Operator UString.&= (ByRef rhs As WString)
+'	This.Add(rhs)
+'End Operator
 
 Private Operator UString.&= (ByRef rhs As String)
 	Dim As WString Ptr pw = _CAllocate((Len(rhs) + 1) * SizeOf(WString))
@@ -650,9 +649,9 @@ Private Operator UString.+= (ByRef rhs As Const WString)
 	This.Add(rhs)
 End Operator
 
-Private Operator UString.+= (ByRef rhs As WString)
-	This.Add(rhs)
-End Operator
+'Private Operator UString.+= (ByRef rhs As WString)
+'	This.Add(rhs)
+'End Operator
 
 Private Operator UString.+= (ByRef rhs As String)
 	Dim As WString Ptr pw = _CAllocate((Len(rhs) + 1) * SizeOf(WString))
@@ -688,8 +687,8 @@ Private Operator + (ByRef lhs As UString, ByRef rhs As Const WString) As UString
 End Operator
 
 Private Operator + (ByRef lhs As Const WString, ByRef rhs As UString) As UString
-	Dim As UString Result = lhs
-	Result.Add(*rhs.m_Data)
+	Dim As UString Result = rhs
+	Result.Add(lhs, True)
 	Return Result
 End Operator
 
@@ -1525,48 +1524,6 @@ Private Function Split(ByRef wszMainStr As WString, ByRef Delimiter As Const WSt
 		End If
 	Loop
 	Return i + 1
-	
-	' Old version
-	'Dim As Long n = 0, p = 1, items = 50, i = 1
-	'Dim As Long tLen = Len(Delimiter)
-	'Dim As Long ls = Len(wszMainStr)
-	'Dim As Boolean tFlag
-	'If ls < 1 OrElse tLen < 1 Then
-	'	ReDim Result(0)
-	'	Return 0
-	'End If
-	'ReDim Result(0 To items - 1)
-	'Do While i <= ls
-	'	If MatchCase Then tFlag = StartsWith(wszMainStr, Delimiter, i - 1) Else tFlag = StartsWith(LCase(wszMainStr), LCase(Delimiter), i - 1)
-	'	If tFlag Then
-	'		'If Mid(subject, i, tLen) = Delimiter Then
-	'		If (Not skipEmptyElement) OrElse i - p > 0 Then
-	'			n = n + 1
-	'			If (n >= items + 1 ) Then
-	'				items += 50
-	'				ReDim Preserve Result(0 To items - 1)
-	'			End If
-	'			WLet(Result(n - 1),  Mid(wszMainStr, p, i - p))
-	'		End If
-	'		p = i + tLen
-	'		i = p
-	'		Continue Do
-	'	End If
-	'	i = i + 1
-	'Loop
-	'If (Not skipEmptyElement) OrElse ls - p + 1 > 0 Then
-	'	n += 1
-	'	ReDim Preserve Result(n - 1)
-	'	WLet(Result(n - 1),  Mid(wszMainStr, p, ls - p + 1))
-	'End If
-	'Return n
-	'
-	'If (Not skipEmptyElement) OrElse ls - p + 1 > 0 Then
-	'	n += 1
-	'	ReDim Preserve Result(n - 1)
-	'	WLet(Result(n - 1),  Mid(wszMainStr, p, ls - p + 1))
-	'End If
-	'Return n
 End Function
 
 Private Function Split(ByRef wszMainStr As ZString, ByRef Delimiter As Const ZString, Result() As ZString Ptr, MatchCase As Boolean = True, skipEmptyElement As Boolean = False) As Long
@@ -1662,39 +1619,50 @@ Function Join Overload(Subject() As String, ByRef Delimiter As Const String, ByV
 End Function
 
 Function Join(Subject() As UString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As UString
-	'Dim As UString Result
-	'For i As Integer = iStart To UBound(Subject) Step iStep
-	'	'Result &= IIf(i = iStart, "", Delimiter) & Subject(i)
-	'Next
-	'Return Result
-	Dim As Integer size
-	Dim As Integer lj = max(LBound(Subject), 0)
-	Dim As Integer uj = UBound(Subject)
-	Dim As Integer ls = Len(Delimiter)
-	Dim As WString Ptr SubjectPtr(uj)
-	For i As Integer = lj To uj - 1 Step iStep
-		SubjectPtr(uj) = Subject(i).vptr
-		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then size += Len(*SubjectPtr(i)) + ls
-	Next i
-	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then size += Len(*SubjectPtr(uj))
+	'两遍扫描：先算出精确字符数（只在相邻元素之间插入分隔符），再一次性填充缓冲区。
+	'直接读取 Subject(i).vptr，不再用中间的 SubjectPtr() 数组：旧实现把
+	'SubjectPtr(uj) = Subject(i).vptr 写错了索引，除末项外的元素全是空指针，
+	'且 iStart / iStep 从未生效、skipEmptyElement 会在尾部留下多余分隔符。
 	Dim As UString Result
-	Result.Resize size
-	Dim As WString Ptr ResultPtr = Result.vptr
-	
-	Dim As Integer n
-	For i As Integer = lj To uj - 1 Step iStep
-		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then
-			Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(i))[0], Len(*SubjectPtr(i)) * SizeOf(WString))
-			n += Len(*SubjectPtr(i))
-			Fb_MemCopy((*ResultPtr)[n], Delimiter[0], ls * SizeOf(WString))
-			n+= ls
-		End If
+	Dim As Integer nLowBound = LBound(Subject)
+	Dim As Integer nUpBound = UBound(Subject)
+	If nUpBound < nLowBound Then Return Result
+	If iStep < 1 Then iStep = 1
+	If iStart < nLowBound Then iStart = nLowBound
+	If iStart > nUpBound Then Return Result
+	Dim As Integer nDelimLen = Len(Delimiter)
+	Dim As Integer nTotalLen = 0
+	Dim As Integer nItems = 0
+	Dim As Integer itemLen = 0
+	Dim As Integer nOffset = 0
+	Dim As Integer nWritten = 0
+	Dim As WString Ptr itemPtr
+	For i As Integer = iStart To nUpBound Step iStep
+		itemPtr = Subject(i).vptr
+		itemLen = Len(*itemPtr)
+		If skipEmptyElement AndAlso itemLen = 0 Then Continue For
+		If nItems > 0 Then nTotalLen += nDelimLen
+		nTotalLen += itemLen
+		nItems += 1
 	Next i
-	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then
-		Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(uj))[0], Len(*SubjectPtr(uj)) * SizeOf(WString))
-	Else
-		(*ResultPtr)[size - 1] = 0
-	End If
+	If nItems = 0 Then Return Result
+	Result.Resize(nTotalLen)
+	Dim As WString Ptr ResultPtr = Result.vptr
+	For i As Integer = iStart To nUpBound Step iStep
+		itemPtr = Subject(i).vptr
+		itemLen = Len(*itemPtr)
+		If skipEmptyElement AndAlso itemLen = 0 Then Continue For
+		If nWritten > 0 AndAlso nDelimLen > 0 Then
+			Fb_MemCopy((*ResultPtr)[nOffset], Delimiter[0], nDelimLen * SizeOf(WString))
+			nOffset += nDelimLen
+		End If
+		If itemLen > 0 Then
+			Fb_MemCopy((*ResultPtr)[nOffset], (*itemPtr)[0], itemLen * SizeOf(WString))
+			nOffset += itemLen
+		End If
+		nWritten += 1
+	Next i
+	(*ResultPtr)[nOffset] = 0
 	Return Result
 End Function
 
@@ -1734,6 +1702,96 @@ Function Join(SubjectPtr() As WString Ptr, ByRef Delimiter As Const WString, ByV
 	'Next
 	'Return TmpString
 End Function
+
+#if __FB_VERSION__ > "1.21"
+	Private Function Split(ByRef wszMainStr As WString, ByRef Delimiter As Const WString, Result() As WString, MatchCase As Boolean = True, skipEmptyElement As Boolean = False) As Long
+		'The following code from FXM, (https://www.freebasic.net/forum/viewtopic.php?p=305672&hilit=Split#p305672)
+		Dim As Integer L1 = Len(wszMainStr)
+		Dim As Integer L2 = Len(Delimiter)
+		If L1 < 1 OrElse L2 < 1 Then
+			ReDim Result(0)
+			Return 0
+		End If
+		Dim As Integer i = 0 'UBound(Result) + 1
+		Dim As Integer L, n, n0 = 1
+		Dim As WString Ptr p, p1 = @wszMainStr
+		ReDim Preserve Result(0 To i + L1 / L2) 'LBound(Result)
+		Do
+			If MatchCase Then n = InStr(n0, wszMainStr, Delimiter) Else n = InStr(n0, LCase(wszMainStr), LCase(Delimiter))
+			If n > 0 Then
+				If (Not skipEmptyElement) OrElse (n - n0) > 0 Then
+					p = p1 + n0 - 1
+					L = n - n0
+					Dim As WString * 1 w
+					Swap w[0], (*p)[L]
+					Result(i) = * (p)
+					Swap w[0], (*p)[L]
+					i += 1
+				End If
+				n0 = n + L2
+			Else
+				If (Not skipEmptyElement) OrElse (L1 - n0 + 1) > 0 Then
+					p = p1 + n0 - 1
+					L = L1 - n0 + 1
+					Result(i) = * (p)
+				Else
+					i -= 1
+				End If
+				ReDim Preserve Result(0 To i) 'LBound(Result)
+				Exit Do
+			End If
+		Loop
+		Return i + 1
+	End Function
+	
+	Function Join(Subject() As WString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString
+		Dim As Integer size
+		Dim As Integer lj = max(LBound(Subject), 0)
+		Dim As Integer uj = UBound(Subject)
+		Dim As Integer ls = Len(Delimiter)
+		
+		For i As Integer = lj To uj - 1 Step iStep
+			If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then size += Len(Subject(i)) + ls
+		Next i
+		If skipEmptyElement = False OrElse Len(Subject(uj)) <> 0 Then size += Len(Subject(uj))
+		
+		Dim As WString Result
+		Dim As Integer n
+		For i As Integer = lj To uj - 1 Step iStep
+			If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then
+				Fb_MemCopy(Result[n], Subject(i)[0], Len(Subject(i)) * SizeOf(WString))
+				n += Len(Subject(i))
+				Fb_MemCopy(Result[n], Delimiter[0], ls * SizeOf(WString))
+				n+= ls
+			End If
+		Next i
+		If skipEmptyElement = False OrElse Len(Subject(uj)) <> 0 Then
+			Fb_MemCopy(Result[n], (Subject(uj))[0], Len(Subject(uj)) * SizeOf(WString))
+		Else
+			Result[size - 1] = 0
+		End If
+		Return Result
+	End Function
+	'Function Join(Subject() As WString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString
+	'	Dim As WString Result = ""
+	'	Dim As Integer lj = LBound(Subject)
+	'	Dim As Integer uj = UBound(Subject)
+	'	If uj < lj Then Return Result            ' 空数组
+	'	Dim As Integer st = iStart
+	'	If st < lj Then st = lj
+	'	Dim As Integer step1 = iStep
+	'	If step1 < 1 Then step1 = 1
+	'	Dim As Boolean first = True
+	'	For i As Integer = st To uj Step step1
+	'		If (Not skipEmptyElement) OrElse Len(Subject(i)) <> 0 Then
+	'			If (Not first) Then Result &= Delimiter
+	'			Result &= Subject(i)
+	'			first = False
+	'		End If
+	'	Next i
+	'	Return Result
+	'End Function
+#endif
 
 Function Join(SubjectPtr() As ZString Ptr, ByRef Delimiter As Const ZString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As ZString Ptr
 	Dim As Integer size
@@ -1934,7 +1992,7 @@ Private Function SubString(ByRef wszMainStr As WString, ByVal start As Integer, 
 	End If
 End Function
 
-Private Function FormatFileName(ByRef originalName As WString) As UString
+Private Function FormatFileName(ByRef originalName As WString) ByRef As WString
 	Dim As WString Ptr ResultPtr
 	Dim As Integer ch
 	For i As Integer = 0 To Len(originalName) - 1
@@ -2015,7 +2073,8 @@ Private Function IsNumeric(ByRef subject As Const WString, base_ As Integer = 10
 End Function
 
 #ifndef Match_Off
-	Private Function Match(ByRef Subject As WString Ptr, ByRef Pattern As WString Ptr) As Boolean
+	''The recursive call passes in the result of a pointer operation (rvalue), so the parameter must be ByVal; using ByRef will trigger error 181
+	Private Function Match(ByVal Subject As WString Ptr, ByVal Pattern As WString Ptr) As Boolean
 		
 		#define CH_QUOTE 63 '' ASCII for ?
 		#define CH_MULT  42 '' ASCII for *
