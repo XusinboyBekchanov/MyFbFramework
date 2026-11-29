@@ -11,7 +11,9 @@ if [ -z "$LIB" ]; then
 	exit 1
 fi
 OBJ="$LIB/mffCocoa.o"
-clang -c -O1 -fobjc-arc -Wall "$DIR/mffCocoa.m" -o "$OBJ"
+# The least version of macOS is the one of the programs of fbc (MACOSX_DEPLOYMENT_TARGET, 11.0 by default), ld then gives
+# no warning about the object of a newer macOS
+clang -c -O1 -fobjc-arc -Wall -mmacosx-version-min="${MACOSX_DEPLOYMENT_TARGET:-11.0}" "$DIR/mffCocoa.m" -o "$OBJ"
 rm -f "$LIB/libmffCocoa.a"
 ar rcs "$LIB/libmffCocoa.a" "$OBJ"
 rm -f "$OBJ"

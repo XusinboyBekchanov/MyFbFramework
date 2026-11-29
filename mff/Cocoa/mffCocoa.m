@@ -28,6 +28,8 @@ static BOOL mffSettingFrame, mffInWindowEvent;
 /* The program changes the selection (the events are for the changes of the user); a double click on a row of a table */
 static BOOL mffSilent;
 static int mffDblClick, mffPopupResult = -1;
+/* The button of a ToolBar while its press is handled: a menu of mffPopupMenu then opens under it (a drop-down button) */
+static NSView *mffPopupAnchor;
 static char kMffTableKey, kMffChecksKey, kMffFileViewKey, kMffGridTableKey, kMffGapKey, kMffLeastKey;
 /* The editing of the text of a row of a table with mffTableSetEditable (TreeView.EditLabels): mffOnChange with
    mffTableEditState 1 before it (the program gives the text to edit or cancels), 2 after it (the new text) */
@@ -167,6 +169,8 @@ static void mffEnsureApp(void) {
 	/* The drawing of the Canvas out of drawRect (lockFocus of a view is deprecated): a bitmap shown by drawRect */
 	CGContextRef canvasCG;
 	NSSize canvasSize;
+	/* Between mffCanvasBegin and mffCanvasEnd: the bitmap is drawn now */
+	BOOL canvasBusy;
 }
 @property (nonatomic, strong) NSColor *mffBackColor;
 @property (nonatomic, strong) NSImage *mffImage;
@@ -202,11 +206,19 @@ static void mffEnsureApp(void) {
 	void *ctrl = mffGetCtrl(self);
 	if (ctrl) mffOnPaint(ctrl);
 	if (canvasCG) {
+		/* The drawing out of drawRect (mffCanvasBegin) is shown once over the one of the program, like the drawing on
+		   the screen of Windows it goes away with the next drawing of the view (otherwise it covers what the program
+		   draws later, like the frame of the selection of the designer of VisualFBEditor) */
 		CGImageRef img = CGBitmapContextCreateImage(canvasCG);
 		if (img) {
 			NSImage *i = [[NSImage alloc] initWithCGImage:img size:canvasSize];
 			[i drawInRect:NSMakeRect(0, 0, canvasSize.width, canvasSize.height) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
 			CGImageRelease(img);
+		}
+		if (!canvasBusy) {
+			CGContextRelease(canvasCG);
+			canvasCG = NULL;
+			canvasSize = NSZeroSize;
 		}
 	}
 }
@@ -896,7 +908,10 @@ static NSInteger mffClickedRow(NSTableView *t) {
 }
 - (void)buttonsClick:(NSButton *)b {
 	void *ctrl = mffGetCtrl([b superview]);
-	if (ctrl) mffOnChange(ctrl, (int)[b tag]);
+	if (!ctrl) return;
+	mffPopupAnchor = b;
+	mffOnChange(ctrl, (int)[b tag]);
+	mffPopupAnchor = nil;
 }
 - (void)popupChosen:(NSMenuItem *)m {
 	mffPopupResult = (int)[m tag];
@@ -2792,6 +2807,10 @@ void mffTableCellRect(void *view, int row, int col, void *pRect) {
 	if (!t || !r) return;
 	NSRect f = NSZeroRect;
 	if (row >= 0 && row < [t numberOfRows] && col >= 0 && col < [t numberOfColumns]) f = [t frameOfCellAtColumn:col row:row];
+	/* A column wider than the visible part of the table (the last one goes under the scroller): the visible part, an
+	   editor over the cell (the value of a property of the IDE) is not cut */
+	NSRect vis = [t visibleRect];
+	if (NSWidth(f) > 0 && NSMaxX(f) > NSMaxX(vis) && NSMinX(f) < NSMaxX(vis)) f.size.width = NSMaxX(vis) - NSMinX(f);
 	r[0] = (int)NSMinX(f); r[1] = (int)NSMinY(f); r[2] = (int)NSMaxX(f); r[3] = (int)NSMaxY(f);
 }
 
@@ -3178,7 +3197,14 @@ int mffPopupMenu(const char *items, int x, int y) {
 	mffEnsureApp();
 	NSMenu *m = mffBuildMenu(items, @selector(popupChosen:));
 	mffPopupResult = -1;
-	[m popUpMenuPositioningItem:nil atLocation:[NSEvent mouseLocation] inView:nil];
+	NSView *a = mffPopupAnchor;
+	if (a && [a window]) {
+		/* The menu of a drop-down button: under the button, at its left edge */
+		NSRect b = [a bounds];
+		[m popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(b), [a isFlipped] ? NSMaxY(b) + 2 : NSMinY(b) - 2) inView:a];
+	} else {
+		[m popUpMenuPositioningItem:nil atLocation:[NSEvent mouseLocation] inView:nil];
+	}
 	return mffPopupResult;
 }
 
@@ -3398,6 +3424,7 @@ void mffCanvasBegin(void *id_) {
 		v->canvasSize = s;
 	}
 	CGContextSaveGState(v->canvasCG);
+	v->canvasBusy = YES;
 	[NSGraphicsContext saveGraphicsState];
 	[NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithCGContext:v->canvasCG flipped:YES]];
 	mffLockedView = v;
@@ -3413,6 +3440,7 @@ void mffCanvasEnd(void *id_) {
 	if (mffLockedView) {
 		[NSGraphicsContext restoreGraphicsState];
 		CGContextRestoreGState(mffLockedView->canvasCG);
+		mffLockedView->canvasBusy = NO;
 		[mffLockedView setNeedsDisplay:YES];
 		mffLockedView = nil;
 	}
