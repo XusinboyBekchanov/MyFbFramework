@@ -557,8 +557,8 @@ Private Operator UString.Cast() ByRef As WString
 End Operator
 
 Private Operator UString.Cast() As Any Ptr
-		Return CPtr(Any Ptr, m_Data)
-	End Operator
+	Return CPtr(Any Ptr, m_Data)
+End Operator
 
 Private Function UString.vptr As WString Ptr
 	Return m_Data
@@ -1584,10 +1584,13 @@ End Function
 '   Split
 Function Join Overload(Subject() As String, ByRef Delimiter As Const String, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As String
 	Dim As Integer Size
-	Dim As Integer Lj = max(LBound(Subject), 0)
+	Dim As Integer Lj = MAX(LBound(Subject), 0)
 	Dim As Integer Uj = UBound(Subject)
 	Dim As Integer ls = Len(Delimiter)
-	
+	If Uj < Lj Then Return ""
+	If iStep < 1 Then iStep = 1
+	If iStart < Lj Then iStart = Lj
+	If iStart > Uj Then Return ""
 	For i As Integer = Lj To Uj - 1
 		If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then Size += Len(Subject(i)) + ls
 	Next i
@@ -1668,16 +1671,19 @@ End Function
 
 Function Join(SubjectPtr() As WString Ptr, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString Ptr
 	Dim As Integer size
-	Dim As Integer lj = max(LBound(SubjectPtr), 0)
+	Dim As Integer lj = MAX(LBound(SubjectPtr), 0)
 	Dim As Integer uj = UBound(SubjectPtr)
 	Dim As Integer ls = Len(Delimiter)
-	
+	Dim As WString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(WString))
+	(*ResultPtr)[0] = 0
+	If uj < lj Then Return ResultPtr
+	If iStep < 1 Then iStep = 1
+	If iStart < lj Then iStart = lj
+	If iStart > uj Then Return ResultPtr
 	For i As Integer = lj To uj - 1 Step iStep
 		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then size += Len(*SubjectPtr(i)) + ls
 	Next i
 	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then size += Len(*SubjectPtr(uj))
-	
-	Dim As WString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(WString))
 	Dim As Integer n
 	For i As Integer = lj To uj - 1 Step iStep
 		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then
@@ -1746,10 +1752,13 @@ End Function
 	
 	Function Join(Subject() As WString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString
 		Dim As Integer size
-		Dim As Integer lj = max(LBound(Subject), 0)
+		Dim As Integer lj = MAX(LBound(Subject), 0)
 		Dim As Integer uj = UBound(Subject)
 		Dim As Integer ls = Len(Delimiter)
-		
+		If uj < lj Then Return ""
+		If iStep < 1 Then iStep = 1
+		If iStart < lj Then iStart = lj
+		If iStart > uj Then Return ""
 		For i As Integer = lj To uj - 1 Step iStep
 			If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then size += Len(Subject(i)) + ls
 		Next i
@@ -1795,16 +1804,20 @@ End Function
 
 Function Join(SubjectPtr() As ZString Ptr, ByRef Delimiter As Const ZString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As ZString Ptr
 	Dim As Integer size
-	Dim As Integer lj = max(LBound(SubjectPtr), 0)
+	Dim As Integer lj = MAX(LBound(SubjectPtr), 0)
 	Dim As Integer uj = UBound(SubjectPtr)
 	Dim As Integer ls = Len(Delimiter)
-	
+	Dim As ZString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(ZString))
+	(*ResultPtr)[0] = 0
+	If uj < lj Then Return ResultPtr
+	If iStep < 1 Then iStep = 1
+	If iStart < lj Then iStart = lj
+	If iStart > uj Then Return ResultPtr
 	For i As Integer = lj To uj - 1 Step iStep
 		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then size += Len(*SubjectPtr(i)) + ls
 	Next i
 	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then size += Len(*SubjectPtr(uj))
 	
-	Dim As ZString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(ZString))
 	Dim As Integer n
 	For i As Integer = lj To uj - 1 Step iStep
 		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then

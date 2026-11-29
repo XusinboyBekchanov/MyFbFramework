@@ -32,11 +32,7 @@ Namespace My.Sys
 
 	Private Operator Object.Cast ByRef As WString
 		If IsEmpty Then Return ""
-		If FClassName = 0 OrElse FClassName = 24 Then
-			Return ""
-		Else
-			Return *FClassName
-		End If
+		If FClassName = 0 Then Return "" Else Return *FClassName
 	End Operator
 	
 	Private Operator Object.Cast As Any Ptr
@@ -45,11 +41,7 @@ Namespace My.Sys
 	
 	Private Function Object.ClassName ByRef As WString
 		If IsEmpty Then Return ""
-		If FClassName = 0 OrElse FClassName = 24 Then
-			Return ""
-		Else
-			Return *FClassName
-		End If
+		If FClassName = 0 Then Return "" Else Return *FClassName
 	End Function
 	
 	Private Function Object.IsEmpty As Boolean
