@@ -676,7 +676,11 @@ Namespace My.Sys.Forms
 			#ifdef __USE_GTK__
 				'The header bar of the box of the form in the client area (Form.ParentWidget)
 				Dim As Integer H
-				If HeaderBarWidget Then H = UnScaleY(gtk_widget_get_allocated_height(HeaderBarWidget))
+				#ifdef __USE_GTK2__
+					If HeaderBarWidget Then H = UnScaleY(HeaderBarWidget->allocation.height)
+				#else
+					If HeaderBarWidget Then H = UnScaleY(gtk_widget_get_allocated_height(HeaderBarWidget))
+				#endif
 				Return IIf(H > 1, H, 30) + 2
 			#elseif defined(__USE_WASM__)
 				'The title bar (28 pixels, .mffcaption of mff.html) and the border
@@ -1055,7 +1059,11 @@ Namespace My.Sys.Forms
 			Dim As RECT R
 			If FClient AndAlso GetClientRect(FClient, @R) Then ClientWidth = UnScaleX(R.Right): ClientHeight = UnScaleY(R.Bottom)
 		#elseif defined(__USE_GTK__)
-			If FClient Then ClientWidth = UnScaleX(gtk_widget_get_allocated_width(FClient)): ClientHeight = UnScaleY(gtk_widget_get_allocated_height(FClient))
+			#ifdef __USE_GTK2__
+				If FClient Then ClientWidth = UnScaleX(FClient->allocation.width): ClientHeight = UnScaleY(FClient->allocation.height)
+			#else
+				If FClient Then ClientWidth = UnScaleX(gtk_widget_get_allocated_width(FClient)): ClientHeight = UnScaleY(gtk_widget_get_allocated_height(FClient))
+			#endif
 		#else
 			If FMDIClient Then ClientWidth = FMDIClient->Width: ClientHeight = FMDIClient->Height
 		#endif
