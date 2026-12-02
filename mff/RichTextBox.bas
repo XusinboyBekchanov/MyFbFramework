@@ -1411,7 +1411,8 @@ Namespace My.Sys.Forms
 			If S.Bold Then g_object_set(Tag, "weight", PANGO_WEIGHT_BOLD, NULL)
 			If S.Italic Then g_object_set(Tag, "style", PANGO_STYLE_ITALIC, NULL)
 			If S.Underline Then g_object_set(Tag, "underline", PANGO_UNDERLINE_SINGLE, NULL)
-			If S.Strike Then g_object_set(Tag, "strikethrough", True, NULL)
+			'gboolean TRUE is 1 (True of FreeBASIC is -1)
+			If S.Strike Then g_object_set(Tag, "strikethrough", 1, NULL)
 			If Family <> "" Then g_object_set(Tag, "family", StrPtr(Family), NULL)
 			If S.HalfPoints > 0 Then g_object_set(Tag, "size-points", CDbl(S.HalfPoints / 2), NULL)
 			If Fore <> "" Then g_object_set(Tag, "foreground", StrPtr(Fore), NULL)
@@ -1883,7 +1884,10 @@ Namespace My.Sys.Forms
 		'by white-space: pre-wrap of .mffrichtext of mff.html)
 		Private Function RichTextBox.GetContent() As UString
 			If FTextRTF <> 0 AndAlso (StartsWith(*FTextRTF, "{\rtf") OrElse StartsWith(*FTextRTF, "{\urtf")) Then Return RtfToText(*FTextRTF, True)
-			Dim As UString sText = Replace(Replace(Replace(Text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+			'FText and not Text: CreateWnd sets FHandle before it asks for the content, Text would read the element
+			'which is not made yet
+			Dim As UString sText = IIf(FText = 0, "", *FText)
+			sText = Replace(Replace(Replace(sText, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
 			Return sText
 		End Function
 	#endif

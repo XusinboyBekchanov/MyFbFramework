@@ -69,13 +69,57 @@ Namespace My.Sys.Forms
 		FRenderOnResize = Value
 	End Property
 
+	Private Function SvgBox.LoadFromString(ByRef SvgData As String) As Boolean
+		WLet(FFileName, "")
+		Function = SVG.LoadFromString(SvgData)
+		RepaintBox
+	End Function
+
 	Private Sub SvgBox.RepaintBox
 		#ifdef __USE_WINAPI__
 			If FHandle Then InvalidateRect(FHandle, 0, True)
 		#elseif defined(__USE_GTK__)
 			If widget Then gtk_widget_queue_draw(widget)
+		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+			ShowInHost
 		#endif
 	End Sub
+
+	#if defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+		Private Sub SvgBox.ShowInHost
+			If FHandle = 0 OrElse FDesignMode Then Exit Sub
+			'The document itself (a file read by the program); a file which the
+			'runtime could not read goes to the host by its path
+			Dim As String sURL = SVG.DataURL
+			If sURL = "" AndAlso FFileName <> 0 Then sURL = ToUtf8(*FFileName)
+			#ifdef __USE_WASM__
+				'The background image of the element: "contain" fits and centers
+				'(SVG "meet"), "cover" fills and crops ("slice")
+				LoadImage(FHandle, sURL, False)
+				SetStyle(FHandle, "background-size", IIf(FStretch, "cover", "contain"))
+			#else
+				'A page with the SVG as an image on the background color of the box
+				Dim As String sBack = "transparent"
+				If BackColor <> -1 Then sBack = "rgb(" & GetRed(BackColor) & "," & GetGreen(BackColor) & "," & GetBlue(BackColor) & ")"
+				Dim As String sHtml = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>" & _
+					"<body style='margin:0;overflow:hidden;background:" & sBack & "'>"
+				If sURL <> "" Then
+					sHtml &= "<img src='" & sURL & "' style='display:block;width:100vw;height:100vh;object-fit:" & IIf(FStretch, "cover", "contain") & "'>"
+				End If
+				sHtml &= "</body></html>"
+				LoadHTML(FHandle, sHtml)
+			#endif
+		End Sub
+
+		Private Sub SvgBox.HandleIsAllocated(ByRef Sender As Control)
+			If Sender.Child Then
+				With QSvgBox(Sender.Child)
+					If CBool(.FFileName <> 0) AndAlso (Not .DesignMode) AndAlso (Not .SVG.Loaded) Then .LoadFile
+					.ShowInHost
+				End With
+			End If
+		End Sub
+	#endif
 	
 	#ifdef __USE_GTK__
 		Private Function SvgBox.SvgDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
@@ -258,6 +302,16 @@ Namespace My.Sys.Forms
 				.ExStyle      = 0
 				.RegisterClass "SvgBox", ""
 				.ChildProc    = @WndProc
+				.OnHandleIsAllocated = @HandleIsAllocated
+			#elseif defined(__USE_WASM__)
+				WLet(FClassAncestor, "div")
+				.OnHandleIsAllocated = @HandleIsAllocated
+			#elseif defined(__USE_JNI__)
+				WLet(FClassAncestor, "mff:WebView")
+				.OnHandleIsAllocated = @HandleIsAllocated
+			#elseif defined(__USE_APPLE__)
+				'The web view of the host (WKWebView)
+				WLet(FClassAncestor, "mff:WebBrowser")
 				.OnHandleIsAllocated = @HandleIsAllocated
 			#endif
 			#ifdef __USE_WINAPI__

@@ -479,8 +479,7 @@ Namespace My.Sys.Forms
 					SendMessage(Ctrl->Handle, TB_GETITEMRECT, i, CInt(@R))
 					'The rectangle of the item is realized with the scale of the toolbar
 					'(the child follows it): the getters of the child must divide by it
-					FChild->physXdpi = FChild->xdpi
-					FChild->physYdpi = FChild->ydpi
+					FChild->SetPhysicalDpi
 					MoveWindow FChild->Handle, R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, True
 				End If
 			End If
@@ -510,8 +509,7 @@ Namespace My.Sys.Forms
 					SendMessage(Ctrl->Handle, TB_GETITEMRECT, i, CInt(@R))
 					'The rectangle of the item is realized with the scale of the toolbar
 					'(the child follows it): the getters of the child must divide by it
-					FChild->physXdpi = FChild->xdpi
-					FChild->physYdpi = FChild->ydpi
+					FChild->SetPhysicalDpi
 					MoveWindow FChild->Handle, R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, True
 				End If
 			End If

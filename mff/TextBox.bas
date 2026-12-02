@@ -428,7 +428,8 @@ Namespace My.Sys.Forms
 			End If
 			If FText = 0 Then Return "" Else Return *FText
 		#elseif defined(__USE_WASM__)
-			ReadElementValue(@This, FText)
+			'Before the element exists the text is the one which was set (the element of the page would give "")
+			If FHandle Then ReadElementValue(@This, FText)
 			If FText = 0 Then Return ""
 			Return *FText
 		#elseif defined(__USE_APPLE__)

@@ -242,6 +242,13 @@ Namespace My.Sys.ComponentModel
 		#endif
 	#endif
 	
+	#ifdef __USE_WINAPI__
+		Private Sub Component.SetPhysicalDpi()
+			physXdpi = xdpi
+			physYdpi = ydpi
+		End Sub
+	#endif
+	
 	#ifndef Move_Off
 		#if defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			Private Function Component.DesignCaptionHeight() As Integer
