@@ -197,7 +197,9 @@ Namespace My.Sys.Forms
 				CaptionButtons = FormCaptionButton(Trim(Str(@This)), "Min", "Minimize", "min", FMinimizeBox) & _
 				FormCaptionButton(Trim(Str(@This)), "Max", "Maximize", "max", FMaximizeBox)
 			End If
-			If Not FMainForm AndAlso CBool(FBorderStyle <> FormBorderStyle.None) Then
+			If FFormStyle = fsMDIForm Then
+				Return "<div id=""" & Trim(Str(@This)) & "Client""></div>"
+			ElseIf Not FMainForm AndAlso CBool(FBorderStyle <> FormBorderStyle.None) Then
 				'BorderStyle None (a splash screen): no title bar. The title bar is above the client area of the
 				'form (.mffcaption of mff.html): the controls keep their places, Height is the one of the client area
 				Return "<div class=""mffcaption unselectable"" id=""" & Trim(Str(@This)) & "Header"">" & _

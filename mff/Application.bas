@@ -61,14 +61,22 @@ Namespace My
 		#endif
 		SetDarkMode Value, False
 	End Property
-
-	Private Property Application.DefaultCornerRadius As Long
-		'The knob lives on the Forms-level shared global every rounded control reads
-		Return My.Sys.Forms.GetDefaultCornerRadius()
-	End Property
-
 	Private Property Application.DefaultCornerRadius(Value As Long)
-		My.Sys.Forms.SetDefaultCornerRadius(Value)
+		'One knob for every owner-drawn chrome in the app: a LOGICAL-pixel
+		'RADIUS each rounded control follows unless it overrides its own.
+		'-1 puts every control back on its built-in default. Setting the
+		'single knob always resets the per-corner knobs: all four corners
+		'are identical unless SetDefaultCornerRadii is used afterwards.
+		g_DefaultCornerRadius = IIf(Value < -1, -1, Value)
+		g_DefaultCornerRadii.TopLeft = g_DefaultCornerRadius
+		g_DefaultCornerRadii.TopRight = g_DefaultCornerRadius
+		g_DefaultCornerRadii.BottomRight = g_DefaultCornerRadius
+		g_DefaultCornerRadii.BottomLeft = g_DefaultCornerRadius
+	End Property
+	
+	Private Property Application.DefaultCornerRadius As Long
+		If g_DefaultCornerRadius < -1 Then g_DefaultCornerRadius = -1
+		Return g_DefaultCornerRadius
 	End Property
 	
 	#ifndef APP_TITLE

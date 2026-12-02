@@ -1422,6 +1422,8 @@ Namespace My.Sys.Forms
 		Next i
 		RowPrefix(FRows) = Acc
 		FRowUniformPx = IIf(Uniform, DefH, 0)
+		FRowGeomXdpi = xdpi
+		FRowGeomYdpi = ydpi
 		FRowGeomDirty = False
 	End Sub
 
@@ -1441,6 +1443,8 @@ Namespace My.Sys.Forms
 		Next j
 		ColPrefix(FCols) = Acc
 		FColUniformPx = IIf(Uniform, DefW, 0)
+		FColGeomXdpi = xdpi
+		FColGeomYdpi = ydpi
 		FColGeomDirty = False
 	End Sub
 
@@ -1448,7 +1452,7 @@ Namespace My.Sys.Forms
 		'Returns the row under grid coordinate Y, -1 if below the last row.
 		'O(log n) via the prefix cache (O(1) when all rows share one height).
 		If FRows <= 0 Then Return -1
-		If FRowGeomDirty Then BuildRowGeometry
+		If FRowGeomDirty OrElse FRowGeomXdpi <> xdpi OrElse FRowGeomYdpi <> ydpi Then BuildRowGeometry
 		If FRowUniformPx > 0 Then
 			If Y < 0 Then Return 0
 			Dim As Long Idx = Y \ FRowUniformPx
@@ -1468,7 +1472,7 @@ Namespace My.Sys.Forms
 
 	Function GridDataEx.ColAtX(ByVal X As Long) As Long
 		If FCols <= 0 Then Return -1
-		If FColGeomDirty Then BuildColGeometry
+		If FColGeomDirty OrElse FColGeomXdpi <> xdpi OrElse FColGeomYdpi <> ydpi Then BuildColGeometry
 		If FColUniformPx > 0 Then
 			If X < 0 Then Return 0
 			Dim As Long Idx = X \ FColUniformPx
@@ -1490,7 +1494,10 @@ Namespace My.Sys.Forms
 		If Idx < 0 Then Idx = 0
 		If Idx > FRows Then Idx = FRows
 		If Idx = 0 Then Return 0
-		If FRowGeomDirty Then BuildRowGeometry
+		'A DPI change without InvalidateRowGeometry (adoption at creation,
+		'GTK scale, ...) must rebuild the pixel prefixes: they are 96-DPI
+		'values while the drawing heights follow the new scale already.
+		If FRowGeomDirty OrElse FRowGeomXdpi <> xdpi OrElse FRowGeomYdpi <> ydpi Then BuildRowGeometry
 		If FRowUniformPx > 0 Then Return Idx * FRowUniformPx
 		Return RowPrefix(Idx)
 	End Function
@@ -1500,7 +1507,8 @@ Namespace My.Sys.Forms
 		If Idx < 0 Then Idx = 0
 		If Idx > FCols Then Idx = FCols
 		If Idx = 0 Then Return 0
-		If FColGeomDirty Then BuildColGeometry
+		'Same DPI fingerprint check as RowTopY (see there).
+		If FColGeomDirty OrElse FColGeomXdpi <> xdpi OrElse FColGeomYdpi <> ydpi Then BuildColGeometry
 		If FColUniformPx > 0 Then Return Idx * FColUniformPx
 		Return ColPrefix(Idx)
 	End Function
@@ -2684,6 +2692,31 @@ Namespace My.Sys.Forms
 			Case Else
 				Exit Select
 		End Select
+		'Clipboard / selection shortcuts (Ctrl+C/X/V/A/Z/Y). The in-place editor
+		'is not active here (its keys run through EditBoxKeyDown), so the grid
+		'itself owns these combos. Keys are ASCII virtual keys ('C'=67 ...).
+		If (ShiftState And FLEX_CTRL_MASK) = FLEX_CTRL_MASK AndAlso FInEdit = False Then
+			Select Case KeyCode
+				Case 67 'Ctrl+C: copy the selection text to the clipboard
+					Copy()
+					Return True
+				Case 88 'Ctrl+X
+					Cut()
+					Return True
+				Case 86 'Ctrl+V
+					Paste()
+					Return True
+				Case 65 'Ctrl+A: select the whole data area
+					SelectAll
+					Return True
+				Case 90 'Ctrl+Z
+					If CanUndo() Then Undo()
+					Return True
+				Case 89 'Ctrl+Y
+					If CanRedo() Then Redo()
+					Return True
+			End Select
+		End If
 		Return True
 		Return False
 	End Function
@@ -3669,7 +3702,7 @@ Namespace My.Sys.Forms
 		RptSourceGrid = @This
 		If FRptBuf = 0 Then WLet(FRptBuf, "")
 		RptValueBuf = FRptBuf
-		R->OnGetFieldValue = @GridDataRptGetFieldValue
+		R->OnGetFieldValue = Cast(TypeOf(R->OnGetFieldValue), @GridDataRptGetFieldValue)
 		'Detail iteration needs the data row count (visible, non-fixed).
 		Dim RowList(Any) As Long
 		R->RowCount = CollectVisRows(RowList()) - FFixedRows

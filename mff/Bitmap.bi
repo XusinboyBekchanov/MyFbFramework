@@ -32,6 +32,18 @@
 		#endif
 	#endif
 #endif
+'SVG image support: .svg files are parsed by NanoSVG (see SvgImage.bi) and
+'rasterized into a premultiplied 32bpp DIB inside BitmapType, so GraphicType,
+'Picture, ImageBox, ImageList... draw them like any transparent PNG. Enabled
+'by default on Windows (libnanosvg.a, built by Build-NanoSVG.bat and shipped
+'in lib/win-x64 and lib/win-x86); define __USE_NANOSVG_OFF__ to compile
+'without it (e.g. when the library is not on the linker path).
+#if defined(__FB_WIN32__) AndAlso Not defined(__USE_NANOSVG_OFF__)
+	#ifndef __USE_NANOSVG__
+		#define __USE_NANOSVG__
+	#endif
+	#include once "SvgImage.bi"
+#endif
 
 Namespace My.Sys.Drawing
 	#define QBitmapType(__Ptr__) (*Cast(BitmapType Ptr,__Ptr__))
@@ -47,6 +59,10 @@ Namespace My.Sys.Drawing
 		FTransparent As Boolean
 		FLoadFlag(2) As Integer
 		FResName As WString Ptr
+		#ifdef __USE_NANOSVG__
+			FSvg As SvgImage Ptr 'parsed SVG of the current load (0 when none)
+			Declare Sub WrapSvgPImage(hBmp As HBITMAP, W As Integer, H As Integer)
+		#endif
 		Declare Sub Create
 	Public:
 		#ifndef ReadProperty_Off
@@ -56,6 +72,14 @@ Namespace My.Sys.Drawing
 			Declare Virtual Function WriteProperty(PropertyName As String, Value As Any Ptr) As Boolean
 		#endif
 		Graphic      As Any Ptr
+		#ifdef __USE_NANOSVG__
+			'True while the current image is a rasterized SVG; FSvgW/FSvgH are
+			'the size Handle was rendered at (GraphicType re-rasterizes at the
+			'destination size through RenderSvgAt when they stop matching)
+			FSvgLoaded As Boolean
+			FSvgW As Integer
+			FSvgH As Integer
+		#endif
 		#ifdef __USE_GTK__
 			Handle 		As GdkPixbuf Ptr
 		#elseif defined(__USE_JNI__)
@@ -79,6 +103,25 @@ Namespace My.Sys.Drawing
 		Declare Property Transparency(Value As Boolean)
 		Declare Function LoadFromFile(ByRef File As WString, cxDesired As Integer = 0, cyDesired As Integer = 0, iMaskColor As Integer = 0) As Boolean
 		Declare Function SaveToFile(ByRef File As WString) As Boolean
+		#ifdef __USE_NANOSVG__
+			'Parses SVG bytes (NanoSVG) and rasterizes them into Handle at the
+			'requested size; 0 keeps the aspect for the given side, 0/0 uses the
+			'intrinsic size of the svg root element
+			Declare Function LoadSvgString(ByRef SvgData As String, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean
+			'Parses SVG bytes and rasterizes them at the intrinsic size
+			Declare Function LoadFromString(ByRef SvgData As String) As Boolean
+			Declare Function LoadSvgFile(ByRef File As WString, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean
+			Declare Function RenderSvg(cxDesired As Integer, cyDesired As Integer) As Boolean
+			'Re-rasterizes the SVG of the current load at a new size (crisp zoom
+			'and DPI scaling): Handle/pImage are replaced, Width/Height keep the
+			'intrinsic size and no Changed fires. Returns False when the current
+			'image is not an SVG or the size is out of range (1..4096).
+			Declare Function RenderSvgAt(nWidth As Integer, nHeight As Integer) As Boolean
+		#ifdef __USE_WINAPI__
+				'Loads an SVG stored as a custom "SVG" resource type (raw XML bytes)
+				Declare Function LoadSvgResource(hRsrc As HRSRC, ModuleHandle As Any Ptr, cxDesired As Integer, cyDesired As Integer) As Boolean
+		#endif
+		#endif
 		#ifdef __USE_WINAPI__
 			Declare Function LoadFromHICON(IcoHandle As HICON) As Boolean
 			Declare Function LoadFromScreen(x As Double, y As Double, iWidth As Double, iHeight As Double, iHandle As HWND = 0) As Boolean

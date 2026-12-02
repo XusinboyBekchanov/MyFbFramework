@@ -219,6 +219,9 @@ Namespace My.Sys.Forms
 		Declare Function ARGB(clr As ULong, Opacity As Long = 100) As ULong
 		'This picker's resolved corner radius (DEVICE pixels) for swatches/buttons
 		Declare Function CurvDev() As Long
+		'All four corners resolved to DEVICE pixels; nCap optionally clamps
+		'each corner to the small-element radius limit.
+		Declare Function CornerRadiiDev(ByVal nCap As Long = -1) As CornerRadiusSet
 		Declare Sub FillRectPath(ByVal x As Long, ByVal y As Long, ByVal w As Long, ByVal h As Long, clr As ULong)
 		Declare Sub StrokeRectPath(ByVal x As Long, ByVal y As Long, ByVal w As Long, ByVal h As Long, clr As ULong, ByVal PenWidth As Single = 1)
 		Declare Sub Draw()

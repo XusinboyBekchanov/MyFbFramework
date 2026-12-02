@@ -893,20 +893,243 @@ Namespace My.Sys.Forms
 					End Function
 				#endif
 
-			#ifndef Control_SetDefaultCornerRadius_Off
-				Sub SetDefaultCornerRadius(ByVal nRadius As Long)
-					'One knob for every owner-drawn chrome in the app: a LOGICAL-pixel
-					'RADIUS each rounded control follows unless it overrides its own.
-					'-1 puts every control back on its built-in default.
-					g_DefaultCornerRadius = IIf(nRadius < -1, -1, nRadius)
-				End Sub
-			#endif
-
-			#ifndef Control_GetDefaultCornerRadius_Off
-				Function GetDefaultCornerRadius() As Long
-					Return g_DefaultCornerRadius
+		#ifndef Control_ResolveCornerRadii_Off
+				Function ResolveCornerRadii(ByVal nCtrl As CornerRadiusSet, ByVal nOwn As Long, ByVal nBuiltIn As Long) As CornerRadiusSet
+					'Precedence for EACH corner (all values are LOGICAL-pixel radii):
+					'  control's own per-corner value >= 0
+					'  > control's own single radius (nOwn >= 0)
+					'  > framework per-corner default >= 0
+					'  > framework single radius / the control's built-in default.
+					'With no override the four results are exactly equal.
+					Dim nBase As Long = nOwn
+					If nBase < 0 Then
+						If g_DefaultCornerRadius >= 0 Then
+							nBase = g_DefaultCornerRadius
+						Else
+							nBase = nBuiltIn
+						End If
+					End If
+					If nBase < 0 Then nBase = 0
+					Dim res As CornerRadiusSet
+					res.TopLeft = IIf(nCtrl.TopLeft >= 0, nCtrl.TopLeft, IIf(nOwn >= 0, nBase, IIf(g_DefaultCornerRadii.TopLeft >= 0, g_DefaultCornerRadii.TopLeft, nBase)))
+					res.TopRight = IIf(nCtrl.TopRight >= 0, nCtrl.TopRight, IIf(nOwn >= 0, nBase, IIf(g_DefaultCornerRadii.TopRight >= 0, g_DefaultCornerRadii.TopRight, nBase)))
+					res.BottomRight = IIf(nCtrl.BottomRight >= 0, nCtrl.BottomRight, IIf(nOwn >= 0, nBase, IIf(g_DefaultCornerRadii.BottomRight >= 0, g_DefaultCornerRadii.BottomRight, nBase)))
+					res.BottomLeft = IIf(nCtrl.BottomLeft >= 0, nCtrl.BottomLeft, IIf(nOwn >= 0, nBase, IIf(g_DefaultCornerRadii.BottomLeft >= 0, g_DefaultCornerRadii.BottomLeft, nBase)))
+					Return res
 				End Function
 			#endif
+
+			#ifndef Control_DrawCornerRadiiPath_Off
+			Sub DrawCornerRadiiPath(ByRef TargetCanvas As My.Sys.Drawing.Canvas, ByVal nX As Double, ByVal nY As Double, ByVal nWidth As Double, ByVal nHeight As Double, ByRef Radii As CornerRadiusSet, ByVal nScale As Double, ByVal nExtra As Double)
+				TargetCanvas.PathRoundRect(nX, nY, nWidth, nHeight, _
+					Radii.TopLeft * nScale + nExtra, Radii.TopRight * nScale + nExtra, _
+					Radii.BottomRight * nScale + nExtra, Radii.BottomLeft * nScale + nExtra)
+			End Sub
+
+			Sub DrawCornerRadiiPath(ByVal pCanvas As My.Sys.Drawing.Canvas Ptr, ByVal nX As Double, ByVal nY As Double, ByVal nWidth As Double, ByVal nHeight As Double, ByRef Radii As CornerRadiusSet, ByVal nScale As Double, ByVal nExtra As Double)
+				If pCanvas = 0 Then Exit Sub
+				DrawCornerRadiiPath(*pCanvas, nX, nY, nWidth, nHeight, Radii, nScale, nExtra)
+			End Sub
+		#endif
+
+		#ifndef Control_DecodeMods_Off
+		'Normalize the platform's own raw modifier mask (see the declaration
+		'in Control.bi) to the isCtrl/isShift pair the family controls take.
+		Sub DecodeMods(ByVal ShiftValue As Integer, ByRef isCtrl As Boolean, ByRef isShiftKey As Boolean)
+			#ifdef __USE_WINAPI__
+				isCtrl = (ShiftValue And 8) <> 0       'MK_CONTROL
+				isShiftKey = (ShiftValue And 4) <> 0   'MK_SHIFT
+			#elseif defined(__USE_GTK__)
+				isCtrl = (ShiftValue And 4) <> 0       'GDK_CONTROL_MASK
+				isShiftKey = (ShiftValue And 1) <> 0   'GDK_SHIFT_MASK
+			#else
+				isCtrl = (ShiftValue And 2) <> 0       'the host's Ctrl/Command
+				isShiftKey = (ShiftValue And 1) <> 0   'the host's Shift
+			#endif
+		End Sub
+
+		'The OnKeyDown hook's mask (see the declaration in Control.bi).
+		Sub DecodeKeyMods(ByVal ShiftValue As Integer, ByRef isCtrl As Boolean, ByRef isShiftKey As Boolean)
+			#if defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+				isCtrl = (ShiftValue And 2) <> 0       'the host's Ctrl/Command
+				isShiftKey = (ShiftValue And 1) <> 0   'the host's Shift
+			#else
+				isCtrl = (ShiftValue And 4) <> 0       'CtrlMask / GDK_CONTROL_MASK
+				isShiftKey = (ShiftValue And 1) <> 0   'ShiftMask / GDK_SHIFT_MASK
+			#endif
+		End Sub
+		#endif
+
+		#ifndef Control_GetCornerRadii_Off
+			Private Function Control.GetCornerRadii(ByVal nOwn As Long, ByVal nBuiltIn As Long) As CornerRadiusSet
+				Return ResolveCornerRadii(FCornerRadii, nOwn, nBuiltIn)
+			End Function
+			
+			Private Property Control.CornerRadii As CornerRadiusSet
+				Return FCornerRadii
+			End Property
+			
+			Private Property Control.CornerRadii(Value As CornerRadiusSet)
+				FCornerRadii.TopLeft = IIf(Value.TopLeft < -1, -1, Value.TopLeft)
+				FCornerRadii.TopRight = IIf(Value.TopRight < -1, -1, Value.TopRight)
+				FCornerRadii.BottomRight = IIf(Value.BottomRight < -1, -1, Value.BottomRight)
+				FCornerRadii.BottomLeft = IIf(Value.BottomLeft < -1, -1, Value.BottomLeft)
+				#ifdef __USE_WINAPI__
+					ApplyCornerRadiiRegion True
+				#endif
+				This.Repaint
+			End Property
+			
+			'`CornerRadius` stays a single-value property on the controls that
+			'have one (Button, TextBoxEx, DatePickerEx, ...). The four-corner
+			'set is exposed as `CornerRadii` / SetCornerRadii / SetCornerRadius.
+			
+			Private Sub Control.SetCornerRadii(ByVal nTopLeft As Long, ByVal nTopRight As Long, ByVal nBottomRight As Long, ByVal nBottomLeft As Long)
+				FCornerRadii.TopLeft = IIf(nTopLeft < -1, -1, nTopLeft)
+				FCornerRadii.TopRight = IIf(nTopRight < -1, -1, nTopRight)
+				FCornerRadii.BottomRight = IIf(nBottomRight < -1, -1, nBottomRight)
+				FCornerRadii.BottomLeft = IIf(nBottomLeft < -1, -1, nBottomLeft)
+				#ifdef __USE_WINAPI__
+					ApplyCornerRadiiRegion True
+				#endif
+				This.Repaint
+			End Sub
+			
+			Private Sub Control.SetCornerRadius(ByVal nRadius As Long)
+				Dim nVal As Long = IIf(nRadius < -1, -1, nRadius)
+				FCornerRadii.TopLeft = nVal
+				FCornerRadii.TopRight = nVal
+				FCornerRadii.BottomRight = nVal
+				FCornerRadii.BottomLeft = nVal
+				#ifdef __USE_WINAPI__
+					ApplyCornerRadiiRegion True
+				#endif
+				This.Repaint
+			End Sub
+		#endif
+		
+		#ifdef __USE_WINAPI__
+				#ifndef Control_CreateCornerRadiiRegion_Off
+					Function CreateCornerRadiiRegion(ByVal nLeft As Long, ByVal nTop As Long, ByVal nRight As Long, ByVal nBottom As Long, ByRef Radii As CornerRadiusSet) As HRGN
+						'GDI's CreateRoundRectRgn takes ONE ellipse size, so it cannot
+						'express four different corners. Build the region from horizontal
+						'bands: each row's left/right inset is taken from the circle of
+						'whichever corner that row belongs to, and equal consecutive
+						'rows are merged into one rectangle.
+						Dim nWide As Long = nRight - nLeft
+						Dim nHigh As Long = nBottom - nTop
+						If nWide <= 0 OrElse nHigh <= 0 Then Return 0
+						Dim radTL As Double = IIf(Radii.TopLeft < 0, 0, Radii.TopLeft)
+						Dim radTR As Double = IIf(Radii.TopRight < 0, 0, Radii.TopRight)
+						Dim radBR As Double = IIf(Radii.BottomRight < 0, 0, Radii.BottomRight)
+						Dim radBL As Double = IIf(Radii.BottomLeft < 0, 0, Radii.BottomLeft)
+						'Same proportional shrink as Canvas.PathRoundRect: neighbouring
+						'radii must never overlap along an edge.
+						Dim fScale As Double = 1
+						If radTL + radTR > nWide Then fScale = IIf(nWide / (radTL + radTR) < fScale, nWide / (radTL + radTR), fScale)
+						If radBL + radBR > nWide Then fScale = IIf(nWide / (radBL + radBR) < fScale, nWide / (radBL + radBR), fScale)
+						If radTL + radBL > nHigh Then fScale = IIf(nHigh / (radTL + radBL) < fScale, nHigh / (radTL + radBL), fScale)
+						If radTR + radBR > nHigh Then fScale = IIf(nHigh / (radTR + radBR) < fScale, nHigh / (radTR + radBR), fScale)
+						If fScale < 1 Then
+							radTL *= fScale : radTR *= fScale : radBR *= fScale : radBL *= fScale
+						End If
+						Dim hRegion As HRGN = 0
+						Dim hBandRegion As HRGN = 0
+						Dim nPrevL As Long = -1
+
+						Dim nPrevR As Long = -1
+						Dim yStart As Long = 0
+						For yRow As Long = 0 To nHigh
+							Dim nXL As Long = 0
+							Dim nXR As Long = nWide - 1
+							Dim dOff As Double
+							If yRow < nHigh Then
+								If yRow < radTL Then
+									dOff = radTL - yRow
+									nXL = Int(radTL - Sqr(IIf(radTL * radTL - dOff * dOff > 0, radTL * radTL - dOff * dOff, 0)))
+								End If
+								If yRow >= nHigh - radBL Then
+									dOff = yRow - (nHigh - radBL)
+									nXL = Int(radBL - Sqr(IIf(radBL * radBL - dOff * dOff > 0, radBL * radBL - dOff * dOff, 0)))
+								End If
+								If yRow < radTR Then
+									dOff = radTR - yRow
+									nXR = nWide - 1 - Int(radTR - Sqr(IIf(radTR * radTR - dOff * dOff > 0, radTR * radTR - dOff * dOff, 0)))
+								End If
+								If yRow >= nHigh - radBR Then
+									dOff = yRow - (nHigh - radBR)
+									nXR = nWide - 1 - Int(radBR - Sqr(IIf(radBR * radBR - dOff * dOff > 0, radBR * radBR - dOff * dOff, 0)))
+								End If
+								If nXR < nXL Then nXR = nXL
+							End If
+							If yRow = nHigh OrElse nXL <> nPrevL OrElse nXR <> nPrevR Then
+								If yRow > yStart AndAlso nPrevL >= 0 Then
+									hBandRegion = CreateRectRgn(nLeft + nPrevL, nTop + yStart, nLeft + nPrevR + 1, nTop + yRow)
+									If hBandRegion <> 0 Then
+										If hRegion = 0 Then
+											hRegion = hBandRegion
+										Else
+											CombineRgn(hRegion, hRegion, hBandRegion, RGN_OR)
+											DeleteObject(hBandRegion)
+										End If
+									End If
+								End If
+
+								yStart = yRow
+								nPrevL = nXL
+								nPrevR = nXR
+							End If
+						Next
+						Return hRegion
+
+					End Function
+				#endif
+
+				#ifndef Control_ApplyCornerRadiiRegion_Off
+					'Clip the HWND itself to the four resolved radii. This is what
+					'makes OLD controls (Panel, GroupBox, ...) round: their paint
+					'code only fills a square GDI rectangle, but the region hides
+					'the four corners and shows the parent background there.
+					'GetCornerRadii(-1, 0) means: per-corner override first, then
+					'the app-wide default; with neither set all four are 0 and
+					'the control keeps its original square HWND.
+					Private Sub Control.ApplyCornerRadiiRegion(ByVal bForce As Boolean = False)
+						If FHandle = 0 Then Exit Sub
+						Dim rad As CornerRadiusSet = GetCornerRadii(-1, 0)
+						'SetWindowRgn itself repaints, so only touch it when the
+						'radii or the window size really changed.
+						If bForce = False AndAlso FRegionApplied Then
+							If FRegionW = This.Width AndAlso FRegionH = This.Height AndAlso _
+								rad.TopLeft = FRegionRadii.TopLeft AndAlso rad.TopRight = FRegionRadii.TopRight AndAlso _
+								rad.BottomRight = FRegionRadii.BottomRight AndAlso rad.BottomLeft = FRegionRadii.BottomLeft Then Exit Sub
+						End If
+						FRegionW = This.Width
+						FRegionH = This.Height
+						FRegionRadii = rad
+						Dim radDev As CornerRadiusSet
+						radDev.TopLeft = CLng(rad.TopLeft * ScaleX(1))
+						radDev.TopRight = CLng(rad.TopRight * ScaleX(1))
+						radDev.BottomRight = CLng(rad.BottomRight * ScaleX(1))
+						radDev.BottomLeft = CLng(rad.BottomLeft * ScaleX(1))
+						If radDev.TopLeft <= 0 AndAlso radDev.TopRight <= 0 AndAlso radDev.BottomRight <= 0 AndAlso radDev.BottomLeft <= 0 Then
+							If FRegionApplied Then
+								SetWindowRgn(FHandle, 0, False)
+								FRegionApplied = False
+							End If
+							Exit Sub
+						End If
+						Dim hRgn As HRGN = CreateCornerRadiiRegion(0, 0, ScaleX(This.Width), ScaleY(This.Height), radDev)
+						If hRgn = 0 Then Exit Sub
+						If SetWindowRgn(FHandle, hRgn, False) = 0 Then
+							DeleteObject(hRgn)
+							FRegionApplied = False
+						Else
+							FRegionApplied = True
+						End If
+					End Sub
+				#endif
+			#endif
+
 		
 		#ifndef Control_StyleExists_Off
 			Private Function Control.StyleExists(iStyle As Integer) As Boolean
@@ -1118,6 +1341,8 @@ Namespace My.Sys.Forms
 					If Value AndAlso CBool((FHandle = 0) OrElse Not IsWindow(FHandle)) Then
 						CreateWnd
 					End If
+					' radii may have been set before the HWND existed (designer)
+					If Value Then ApplyCornerRadiiRegion
 					'If FParent Then FParent->RequestAlign
 					If FHandle Then
 						If Value Then
@@ -1406,6 +1631,10 @@ Namespace My.Sys.Forms
 					Instance, _
 					@This) ' '
 					'End If
+					'The designer sets radii before the HWND exists: apply the
+					'four-corner clip as soon as it is real. Cached and a no-op
+					'while all radii are 0, so old controls stay square.
+					ApplyCornerRadiiRegion True
 					'Per-monitor DPI: ScaleX initialized xdpi from the primary
 					'monitor, but a top-level window may live on a monitor with
 					'another DPI and no WM_DPICHANGED arrives for the creation
@@ -1984,6 +2213,9 @@ Namespace My.Sys.Forms
 				End Select
 			#elseif defined(__USE_GTK__)
 				Dim As GdkEvent Ptr e = Message.Event
+				'Synthetic framework messages (CM_*, Perform) arrive without a GdkEvent:
+				'the GTK4 branch guards them the same way.
+				If e = 0 Then Exit Sub
 				Select Case Message.Event->type
 				Case GDK_NOTHING
 				Case GDK_BUTTON_PRESS
@@ -2243,6 +2475,11 @@ Namespace My.Sys.Forms
 						Return
 					End If
 				Case WM_PAINT ', WM_ERASEBKGND ', WM_NCPAINT
+					#ifdef __USE_WINAPI__
+						'Pick up radii set before the HWND existed, and window
+						'resizes. Cached, so this is a no-op while unchanged.
+						ApplyCornerRadiiRegion
+					#endif
 					If g_darkModeSupported AndAlso g_darkModeEnabled Then
 						If Not FDarkMode Then
 							SetDark True
@@ -2883,12 +3120,14 @@ Namespace My.Sys.Forms
 				Message.Result = True
 			#elseif defined(__USE_GTK__)
 				Dim As GdkEvent Ptr e = Message.Event
+				If e <> 0 Then
 				Select Case Message.Event->type
 				Case GDK_CONFIGURE
 					
 				Case GDK_WINDOW_STATE
 					
 				End Select
+				End If
 				Message.Result = True
 			#elseif defined(__USE_WINAPI__)
 				Select Case Message.Msg
@@ -4263,12 +4502,32 @@ Namespace My.Sys.Forms
 		Private Sub Control.ClientToScreen(ByRef P As My.Sys.Drawing.Point)
 			#ifdef __USE_WINAPI__
 				If FHandle Then .ClientToScreen FHandle, Cast(..Point Ptr, @P)
+			#elseif defined(__USE_GTK__) AndAlso Not defined(__USE_GTK4__)
+				'GTK: the origin of the widget's GdkWindow on the screen plus the
+				'client point (the widgets carry their own window in GTK3).
+				If widget Then
+					Dim As gint OriginX = 0, OriginY = 0
+					Dim As GdkWindow Ptr WidgetWin = gtk_widget_get_window(widget)
+					If WidgetWin <> 0 Then gdk_window_get_origin(WidgetWin, @OriginX, @OriginY)
+					P.X += OriginX
+					P.Y += OriginY
+				End If
 			#endif
+			'The Web and Android: the popups place themselves relative to the host.
 		End Sub
 		
 		Private Sub Control.ScreenToClient(ByRef P As My.Sys.Drawing.Point)
 			#ifdef __USE_WINAPI__
 				If FHandle Then .ScreenToClient FHandle, Cast(..Point Ptr, @P)
+			#elseif defined(__USE_GTK__) AndAlso Not defined(__USE_GTK4__)
+				'GTK: mirror of ClientToScreen (see there).
+				If widget Then
+					Dim As gint OriginX = 0, OriginY = 0
+					Dim As GdkWindow Ptr WidgetWin = gtk_widget_get_window(widget)
+					If WidgetWin <> 0 Then gdk_window_get_origin(WidgetWin, @OriginX, @OriginY)
+					P.X -= OriginX
+					P.Y -= OriginY
+				End If
 			#endif
 		End Sub
 		
@@ -4291,6 +4550,7 @@ Namespace My.Sys.Forms
 				If GTK_IS_WIDGET(widget) Then gtk_widget_queue_draw(widget)
 			#elseif defined(__USE_WINAPI__)
 				If FHandle Then
+					ApplyCornerRadiiRegion
 					RedrawWindow FHandle, 0, 0, RDW_INVALIDATE Or RDW_ALLCHILDREN
 					Update
 				End If
@@ -4482,6 +4742,14 @@ Namespace My.Sys.Forms
 					If widget AndAlso GTK_IS_FRAME(widget) Then FrameTop = 20
 					'End If
 					Dim As GtkWidget Ptr Ctrlwidget = IIf(Ctrl->containerwidget, Ctrl->containerwidget, IIf(Ctrl->scrolledwidget, Ctrl->scrolledwidget, IIf(Ctrl->overlaywidget, Ctrl->overlaywidget, IIf(Ctrl->layoutwidget AndAlso gtk_widget_get_parent(Ctrl->layoutwidget) <> Ctrl->widget, Ctrl->layoutwidget, IIf(Ctrl->eventboxwidget, Ctrl->eventboxwidget, Ctrl->widget)))))
+					If GTK_IS_WIDGET(Ctrlwidget) = 0 AndAlso Ctrl->widget = 0 AndAlso widget <> 0 Then
+						'A child added after the parent's widgets exist (a late embed,
+						'like the NumericUpDownEx editor created in HandleIsAllocated):
+						'make its widgets NOW, then place them - the WinAPI branch
+						'below does the same with Ctrl->CreateWnd.
+						Ctrl->CreateWnd
+						Ctrlwidget = IIf(Ctrl->containerwidget, Ctrl->containerwidget, IIf(Ctrl->scrolledwidget, Ctrl->scrolledwidget, IIf(Ctrl->overlaywidget, Ctrl->overlaywidget, IIf(Ctrl->layoutwidget AndAlso gtk_widget_get_parent(Ctrl->layoutwidget) <> Ctrl->widget, Ctrl->layoutwidget, IIf(Ctrl->eventboxwidget, Ctrl->eventboxwidget, Ctrl->widget)))))
+					End If
 					If GTK_IS_WIDGET(Ctrlwidget) AndAlso Not GTK_IS_WINDOW(Ctrlwidget) Then
 						If layoutwidget Then
 							If gtk_widget_get_parent(Ctrlwidget) <> 0 Then gtk_widget_unparent(Ctrlwidget)
@@ -4696,6 +4964,12 @@ Namespace My.Sys.Forms
 			WLet(FClassName, "Control")
 			WLet(FClassAncestor, "")
 			WLet(FWindowClassName, "")
+			'All four corners start on the -1 sentinel: with nothing customised the
+			'control keeps its single radius, so the four corners are identical.
+			FCornerRadii.TopLeft = -1
+			FCornerRadii.TopRight = -1
+			FCornerRadii.BottomRight = -1
+			FCornerRadii.BottomLeft = -1
 			Text = ""
 			FLeft = 0
 			FTop = 0

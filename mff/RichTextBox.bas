@@ -1345,14 +1345,15 @@ Namespace My.Sys.Forms
 		End Function
 		
 		Private Function RichTextBox.GetTextCallback(dwCookie As DWORD_PTR, pbBuff As Byte Ptr, cb As Long, pcb As Long Ptr) As DWORD
-			'The bytes of the RTF (EM_STREAMOUT, SF_RTF: 7-bit text, the other characters are \'xx and \uN) go to a String
-			Dim As String Ptr pText = Cast(String Ptr, dwCookie)
-			If pText <> 0 AndAlso cb > 0 Then
-				Dim As Integer OldLen = Len(*pText)
-				*pText &= Space(cb)
-				memcpy(StrPtr(*pText) + OldLen, pbBuff, cb)
+			'cookie' points to a String: safely accumulates by bytes (originally cast a WString Ptr to a UString Ptr then AppendBuffer — a type pun,
+			' reading the fields just gives memory garbage)
+			Dim psBuf As String Ptr = Cast(String Ptr, dwCookie)
+			If psBuf Then
+				If cb > 0 Then
+					*psBuf &= Mid(*Cast(ZString Ptr, pbBuff), 1, cb)
+				End If
+				*pcb = cb
 			End If
-			*pcb = cb
 			Return 0
 		End Function
 	#endif

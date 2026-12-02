@@ -461,6 +461,10 @@
 			Canvas.PathDiscard
 		End If
 
+		'The four corner radii (LOGICAL pixels). ResolveCornerRadii folds the
+		'per-corner overrides onto the single CornerCurvature value; with no
+		'override all four are identical.
+		Dim radBtn As CornerRadiusSet = GetCornerRadii(m_Curvature, BUTTON_DEFAULT_CURVATURE)
 		'The caption font, copied FIELD BY FIELD: an object assignment would
 		'share the WString pointers, and the glyph swap below must never write
 		'through the control's own font
@@ -470,17 +474,15 @@
 		Canvas.Font.Italic = This.Font.Italic
 
 		'---- the focus ring (inside the reserved band) -----------------------------
-		'The radius speaks LOGICAL pixels through ResolveCornerRadius: an own
-		'CornerCurvature (>= 0) wins, else the framework default, else the
-		'built-in; the ring stays concentric with the chrome by adding the gap
-		Dim nCurv As Long = ResolveCornerRadius(m_Curvature, BUTTON_DEFAULT_CURVATURE)
+		'The four radii speak LOGICAL pixels; the ring stays concentric with
+		'the chrome by adding the gap to every corner
 		If isFocused AndAlso This.Enabled Then
 			Dim ringGap As Long = m_FocusGap * nScale
 			Dim ringThick As Long = m_FocusThickness
 			Dim ringW As Long = (rcButton.Right - rcButton.Left) + ringGap * 2
 			Dim ringH As Long = (rcButton.Bottom - rcButton.Top) + ringGap * 2
 			Canvas.PathStart
-			Canvas.PathRoundRect(rcButton.Left - ringGap, rcButton.Top - ringGap, ringW, ringH, nCurv * nScale + ringGap)
+			DrawCornerRadiiPath(Canvas, rcButton.Left - ringGap, rcButton.Top - ringGap, ringW, ringH, radBtn, nScale, ringGap)
 			Canvas.StrokePath(ARGB(m_FocusRingColor), ringThick, 100)
 			Canvas.PathDiscard
 		End If
@@ -490,7 +492,7 @@
 		Dim btnH As Long = rcButton.Bottom - rcButton.Top
 		If btnW > 0 AndAlso btnH > 0 Then
 			Canvas.PathStart
-			Canvas.PathRoundRect(rcButton.Left, rcButton.Top, btnW, btnH, nCurv * nScale)
+			DrawCornerRadiiPath(Canvas, rcButton.Left, rcButton.Top, btnW, btnH, radBtn, nScale)
 			'The resting face is the parent's colour. Over a theme-painted parent that colour is not known: the face is
 			'painted with the background of the theme (the window), inside the rounded chrome only - a picture or the
 			'grid of the designer behind the button does not show through it, the corners stay transparent
@@ -505,7 +507,7 @@
 						cairo_restore(Canvas.Handle)
 						'gtk_render_background used the path of the cairo context: again for the border
 						Canvas.PathStart
-						Canvas.PathRoundRect(rcButton.Left, rcButton.Top, btnW, btnH, nCurv * nScale)
+						DrawCornerRadiiPath(Canvas, rcButton.Left, rcButton.Top, btnW, btnH, radBtn, nScale)
 					End If
 				#endif
 			Else

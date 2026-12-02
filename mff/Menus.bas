@@ -693,7 +693,9 @@ Namespace My.Sys.Forms
 				Dim As GtkWidget Ptr Mark
 				If FCheckable OrElse FRadioItem Then
 					Dim As String MarkIcon = IIf(FRadioItem, "media-record-symbolic", "object-select-symbolic")
-					Mark = gtk_image_new_from_icon_name(StrPtr(MarkIcon))
+				Dim As GtkWidget Ptr Mark = gtk_image_new_from_icon_name(StrPtr(MarkIcon))
+				gtk_image_set_pixel_size(GTK_IMAGE(Mark), 16)
+				gtk_box_append(GTK_BOX(Box), Mark)
 					ModelCheckUpdate G_OBJECT(FAction), NULL, Mark
 					' Disconnected when the mark is destroyed (the widgets are created again for every model)
 					g_signal_connect_object(FAction, "notify::state", G_CALLBACK(@ModelCheckUpdate), Mark, 0)

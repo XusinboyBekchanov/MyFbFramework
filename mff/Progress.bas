@@ -365,7 +365,20 @@
 		'Consume any pending layout before painting - this is what makes layout lazy
 		If bLayoutDirty Then LayoutProgress()
 
-		Dim curv As Long = ResolvedCurvature() * nScale
+		'The stadium sentinel resolves to a huge radius that the round path clamps
+	'to half the track. The FOUR corners are independent overrides on top of
+	'Curvature, so by default they are all identical. Keep the shipped
+	'precedence: only the -1 FOLLOW sentinel consults the app-wide default,
+	'-2 STADIUM stays a stadium (just as ResolvedCurvature did).
+	Dim nOwnRad As Long
+	If m_Curvature >= 0 Then
+		nOwnRad = m_Curvature
+	ElseIf m_Curvature = PROGRESS_CURVATURE_FOLLOW Then
+		nOwnRad = -1
+	Else
+		nOwnRad = 100000
+	End If
+	Dim radBar As CornerRadiusSet = GetCornerRadii(nOwnRad, 100000)
 		Dim clr1 As ULong, clr2 As ULong
 
 		'---- the background -------------------------------------------------------
@@ -387,7 +400,7 @@
 		'---- the track ------------------------------------------------------------
 		If rcTrack.Right > rcTrack.Left AndAlso rcTrack.Bottom > rcTrack.Top Then
 			Canvas.PathStart
-			Canvas.PathRoundRect(rcTrack.Left, rcTrack.Top, rcTrack.Right - rcTrack.Left, rcTrack.Bottom - rcTrack.Top, curv)
+			DrawCornerRadiiPath(Canvas, rcTrack.Left, rcTrack.Top, rcTrack.Right - rcTrack.Left, rcTrack.Bottom - rcTrack.Top, radBar, nScale)
 			Canvas.FillPath(ARGB(m_TrackColor), 100)
 			If m_BorderThickness > 0 Then
 				Canvas.StrokePath(ARGB(m_TrackBorderColor), m_BorderThickness, 100)
@@ -410,7 +423,7 @@
 					Dim rcBlk As ProgressRect
 					If BlockRectAt(k, rcBlk) = False Then Exit For
 					Canvas.PathStart
-					Canvas.PathRoundRect(rcBlk.Left, rcBlk.Top, rcBlk.Right - rcBlk.Left, rcBlk.Bottom - rcBlk.Top, curv)
+					DrawCornerRadiiPath(Canvas, rcBlk.Left, rcBlk.Top, rcBlk.Right - rcBlk.Left, rcBlk.Bottom - rcBlk.Top, radBar, nScale)
 					If m_FillStyle = pfGradient Then
 						'rcBar as the RAMP rect: the gradient runs across the whole
 						'bar and every block shows the slice it covers
@@ -426,7 +439,7 @@
 				Next
 			Else
 				Canvas.PathStart
-				Canvas.PathRoundRect(rcBar.Left, rcBar.Top, rcBar.Right - rcBar.Left, rcBar.Bottom - rcBar.Top, curv)
+				DrawCornerRadiiPath(Canvas, rcBar.Left, rcBar.Top, rcBar.Right - rcBar.Left, rcBar.Bottom - rcBar.Top, radBar, nScale)
 				If m_FillStyle = pfGradient Then
 					If m_Orientation = poVertical Then
 						Canvas.FillPathGradient(ARGB(clr1), ARGB(clr2), 100, 100, rcBar.Left, rcBar.Top, rcBar.Right - rcBar.Left, rcBar.Bottom - rcBar.Top, 0)

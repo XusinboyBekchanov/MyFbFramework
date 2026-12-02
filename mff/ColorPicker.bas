@@ -287,6 +287,10 @@
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			Return IIf(ydpi > 0, ydpi, 1#)
 		#elseif defined(__USE_WINAPI__)
+			'Per-monitor: prefer the scale the framework adopted for THIS control
+			'(WM_DPICHANGED keeps it current); the screen DC answers for the
+			'PRIMARY monitor and lies on every other one.
+			If xdpi > 0 Then Return xdpi
 			Dim hDC As HDC, LPX As Double
 			hDC = GetDC(0)
 			LPX = CDbl(GetDeviceCaps(hDC, LOGPIXELSX))
@@ -513,6 +517,27 @@
 		Return ResolveCornerRadius(m_Curvature, COLORPICKER_CURVATURE) * nScale
 	End Function
 
+	Private Function ColorPicker.CornerRadiiDev(ByVal nCap As Long) As CornerRadiusSet
+		'The four corners are independent overrides on top of CornerCurvature.
+		'With none set they all equal CurvDev(), so the default look is unchanged.
+		Dim radDev As CornerRadiusSet = GetCornerRadii(m_Curvature, COLORPICKER_CURVATURE)
+		radDev.TopLeft *= nScale
+		radDev.TopRight *= nScale
+		radDev.BottomRight *= nScale
+		radDev.BottomLeft *= nScale
+		If radDev.TopLeft < 0 Then radDev.TopLeft = 0
+		If radDev.TopRight < 0 Then radDev.TopRight = 0
+		If radDev.BottomRight < 0 Then radDev.BottomRight = 0
+		If radDev.BottomLeft < 0 Then radDev.BottomLeft = 0
+		If nCap >= 0 Then
+			If radDev.TopLeft > nCap Then radDev.TopLeft = nCap
+			If radDev.TopRight > nCap Then radDev.TopRight = nCap
+			If radDev.BottomRight > nCap Then radDev.BottomRight = nCap
+			If radDev.BottomLeft > nCap Then radDev.BottomLeft = nCap
+		End If
+		Return radDev
+	End Function
+
 	Private Sub ColorPicker.DrawMatrix
 		Dim nCols As Long = COLORPICKER_MATRIX_COLS
 		Dim nRows As Long = COLORPICKER_MATRIX_ROWS
@@ -522,11 +547,10 @@
 		If nBodyH < nRows Then nBodyH = nRows
 		'Cumulative integer edges: the cells tile the body EXACTLY, with no
 		'leftover strip, and CellFromPoint uses the very same division.
-		Dim nCurvDev As Long = CurvDev()
 		Dim nMinCell As Long = nBodyW \ nCols
 		If nBodyH \ nRows < nMinCell Then nMinCell = nBodyH \ nRows
-		If nCurvDev > nMinCell \ 8 Then nCurvDev = nMinCell \ 8
-		If nCurvDev < 0 Then nCurvDev = 0
+		Dim radDev As CornerRadiusSet = CornerRadiiDev(nMinCell \ 8)
+
 		Dim nInset As Long = COLORPICKER_RING_INSET * nScale
 		If nInset < 1 Then nInset = 1
 		For r As Long = 0 To nRows - 1
@@ -539,7 +563,7 @@
 				Dim nCellH As Long = y1 - y0
 				Dim cellClr As ULong = MatrixColorAt(c, r, nCols, nRows)
 				Canvas.PathStart
-				Canvas.PathRoundRect(x0, y0, nCellW, nCellH, nCurvDev)
+				DrawCornerRadiiPath(Canvas, x0, y0, nCellW, nCellH, radDev, 1)
 				Canvas.FillPath(ARGB(cellClr), 100)
 				Canvas.PathDiscard
 				'The selection ring, inset so it reads as being ON the swatch
@@ -565,9 +589,8 @@
 		If nSwH < 1 Then nSwH = 1
 		Dim nScaleRingIn As Long = COLORPICKER_RING_INSET * nScale
 		If nScaleRingIn < 1 Then nScaleRingIn = 1
-		Dim nCurvDev As Long = CurvDev()
-		If nCurvDev > nSwH \ 4 Then nCurvDev = nSwH \ 4
-		If nCurvDev < 0 Then nCurvDev = 0
+		Dim radDev As CornerRadiusSet = CornerRadiiDev(nSwH \ 4)
+
 		Dim visible As Long = (rcList.Bottom - rcList.Top) \ nRowH
 		If visible < 1 Then visible = 1
 
@@ -594,7 +617,8 @@
 			Dim swX As Long = rcList.Left
 			Dim swY As Long = yy + (nRowH - nSwH) \ 2
 			Canvas.PathStart
-			Canvas.PathRoundRect(swX, swY, nScaleSwatchW, nSwH, nCurvDev)
+			DrawCornerRadiiPath(Canvas, swX, swY, nScaleSwatchW, nSwH, radDev, 1)
+
 			Canvas.FillPath(ARGB(WebColorAt(idx)), 100)
 			Canvas.PathDiscard
 			If idx = m_BodySel Then
@@ -622,14 +646,15 @@
 		Canvas.TextOut(UnScaleX(rcCurrentLabel.Left), UnScaleY(rcCurrentLabel.Top), *m_TextCurrent, m_ForeColor, -1)
 
 		'The split box: the alpha of each half is drawn as opacity over the chrome
-		Dim nCurvDev As Long = CurvDev()
+		Dim radDev As CornerRadiusSet = CornerRadiiDev()
 		Canvas.PathStart
-		Canvas.PathRoundRect(rcInitial.Left, rcInitial.Top, rcInitial.Right - rcInitial.Left, rcInitial.Bottom - rcInitial.Top, nCurvDev)
+		DrawCornerRadiiPath(Canvas, rcInitial.Left, rcInitial.Top, rcInitial.Right - rcInitial.Left, rcInitial.Bottom - rcInitial.Top, radDev, 1)
+
 		Canvas.FillPath(ARGB(m_InitialColor), m_InitialAlpha * 100 \ 255)
 		Canvas.StrokePath(ARGB(m_BorderColor), 1, 100)
 		Canvas.PathDiscard
 		Canvas.PathStart
-		Canvas.PathRoundRect(rcCurrent.Left, rcCurrent.Top, rcCurrent.Right - rcCurrent.Left, rcCurrent.Bottom - rcCurrent.Top, nCurvDev)
+		DrawCornerRadiiPath(Canvas, rcCurrent.Left, rcCurrent.Top, rcCurrent.Right - rcCurrent.Left, rcCurrent.Bottom - rcCurrent.Top, radDev, 1)
 		Canvas.FillPath(ARGB(m_Color), m_Alpha * 100 \ 255)
 		Canvas.StrokePath(ARGB(m_BorderColor), 1, 100)
 		Canvas.PathDiscard
@@ -743,7 +768,9 @@
 			clrOK = m_OKBackColorHot
 		End If
 		Canvas.PathStart
-		Canvas.PathRoundRect(rcOK.Left, rcOK.Top, rcOK.Right - rcOK.Left, rcOK.Bottom - rcOK.Top, CurvDev())
+		Dim radOK As CornerRadiusSet = CornerRadiiDev()
+		DrawCornerRadiiPath(Canvas, rcOK.Left, rcOK.Top, rcOK.Right - rcOK.Left, rcOK.Bottom - rcOK.Top, radOK, 1)
+
 		Canvas.FillPath(ARGB(clrOK), 100)
 		Canvas.StrokePath(ARGB(m_OKBorderColor), 1, 100)
 		Canvas.PathDiscard
@@ -1299,7 +1326,9 @@
 			Dim As ColorPicker Ptr p = Cast(Any Ptr, data1)
 			p->Canvas.HandleSetted = True
 			p->Canvas.Handle = cr
-			If p->nScale = 0 Then p->nScale = p->GetWindowsDPI()
+			'Unconditional: keeps the scale current (xdpi-first GetWindowsDPI,
+			'no WM_DPICHANGED round exists on GTK).
+			p->nScale = p->GetWindowsDPI()
 			p->Draw()
 			p->Canvas.Handle = 0
 			p->Canvas.HandleSetted = False

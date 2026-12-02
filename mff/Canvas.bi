@@ -280,7 +280,11 @@ Namespace My.Sys.Drawing
 		Declare Sub PathLineTo(x As Double, y As Double)
 		Declare Sub PathArc(x As Double, y As Double, W As Double, H As Double, StartAngle As Double, SweepAngle As Double)
 		Declare Sub PathPie(x As Double, y As Double, W As Double, H As Double, StartAngle As Double, SweepAngle As Double)
-		Declare Sub PathRoundRect(x As Double, y As Double, W As Double, H As Double, Radius As Double)
+		Declare Sub PathRoundRect Overload(x As Double, y As Double, W As Double, H As Double, Radius As Double)
+		'One radius per corner, clockwise from top-left. The single-radius
+		'overload above simply passes the same value four times, so by default
+		'every corner is identical.
+		Declare Sub PathRoundRect(x As Double, y As Double, W As Double, H As Double, RadiusTopLeft As Double, RadiusTopRight As Double, RadiusBottomRight As Double, RadiusBottomLeft As Double)
 		Declare Sub PathCurveTo(x1 As Double, y1 As Double, x2 As Double, y2 As Double, x3 As Double, y3 As Double)
 		Declare Sub PathAddPolyline(ByVal Points As Any Ptr, ByVal Count As Long)
 		Declare Sub PathAddCurve(ByVal Points As Any Ptr, ByVal Count As Long)

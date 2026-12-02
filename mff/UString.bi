@@ -20,14 +20,16 @@
 #include once "FBMemCheck.bi"
 Private Type UStr As UString
 
-'Represents unicode text (Windows, Linux, Android, Web, macOS, iOS).
+'Represents unicode text (Windows, Linux, Android, Web).
 Private Type UString Extends WString
-Private:
+	Private:
 	m_Capacity As Integer
 Public:
+	'' A dynamic WString argument will exactly match both the WString and Const WString overloads, triggering error 99 (Ambiguous call). 
+	'' Here, we only keep the Const WString version: a ByRef Const WString parameter can also accept non-const WString variables, so no functionality is lost.
 	Declare Constructor()
 	Declare Constructor(ByRef Value As Const WString)
-	Declare Constructor(ByRef Value As WString)
+	'Declare Constructor(ByRef Value As WString)
 	Declare Constructor(ByRef Value As ZString)
 	Declare Constructor(ByRef Value As String)
 	Declare Constructor(ByRef Value As UString)
@@ -40,14 +42,12 @@ Public:
 	Declare Operator [](ByVal Index As Integer) ByRef As UShort
 	
 	Declare Operator Let(ByRef Value As Const WString)
-	Declare Operator Let(ByRef Value As WString)
+	'Declare Operator Let(ByRef Value As WString)
 	Declare Operator Let(ByRef Value As UString)
 	Declare Operator Let(ByRef Value As String)
 	Declare Operator Let(ByRef Value As Const ZString)
-	
 	Declare Operator Cast() ByRef As WString
 	Declare Operator Cast() As Any Ptr
-	
 	Declare Property Length() As Integer
 	Declare Function vptr As WString Ptr
 	
@@ -63,12 +63,12 @@ Public:
 	
 	Declare Operator &= (ByRef Value As UString)
 	Declare Operator &= (ByRef Value As Const WString)
-	Declare Operator &= (ByRef Value As WString)
+	'Declare Operator &= (ByRef Value As WString)
 	Declare Operator &= (ByRef Value As String)
 	Declare Operator &= (ByRef Value As Const ZString)
 	Declare Operator += (ByRef Value As UString)
 	Declare Operator += (ByRef Value As Const WString)
-	Declare Operator += (ByRef Value As WString)
+	'Declare Operator += (ByRef Value As WString)
 	Declare Operator += (ByRef Value As String)
 	Declare Operator += (ByRef Value As Const ZString)
 	
@@ -127,7 +127,11 @@ Declare Function Join Overload(Subject() As String, ByRef Delimiter As Const Str
 Declare Function Join(Subject() As UString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As UString
 Declare Function Join(SubjectPtr() As WString Ptr, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString Ptr
 Declare Function Join(SubjectPtr() As ZString Ptr, ByRef Delimiter As Const ZString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As ZString Ptr
-
+'This is for The Var-Len WString FBC Compiler.
+#if __FB_VERSION__ > "1.21"
+	Declare Function Split(ByRef wszMainStr As WString, ByRef Delimiter As Const WString, Result() As WString, MatchCase As Boolean = True, skipEmptyElement As Boolean = False) As Long
+	Declare Function Join(Subject() As WString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString
+#endif
 Declare Function StartsWith(ByRef a As Const WString, ByRef b As Const WString, Start As Integer = 0) As Boolean
 Declare Function EndsWith(ByRef a As Const WString, ByRef b As Const WString) As Boolean
 Declare Function StringExtract Overload(ByRef wszMainStr As WString, ByRef wszMatchStr As Const WString, ByVal nStart As Long = 1, ByVal MatchCase As Boolean = True) As UString
@@ -138,7 +142,7 @@ Declare Function StringsCompare(ByRef s1 As Const WString, ByRef s2 As Const WSt
 'In-place replacement: When expression is provided, replaces the specified SubString range With the New larger text
 'Example: Dim As WString * 20 mainStr = "Hello World" : Dim As WString * 100 result = SubString(mainStr, 7, 5, "FreeBasic" )(Expected: 'Hello FreeBasic')
 Declare Function SubString(ByRef wszMainStr As WString, ByVal start As Integer, ByVal n As Integer, ByRef expression As Const WString = "" ) As UString
-Declare Function FormatFileName(ByRef originalName As WString) As UString
+Declare Function FormatFileName(ByRef originalName As WString) ByRef As WString
 Declare Function IsNumeric(ByRef subject As Const WString, base_ As Integer = 10) As Boolean
 #if (Not defined(__USE_JNI__)) AndAlso (Not defined(__USE_WASM__)) AndAlso (Not defined(__USE_APPLE__))
 	Declare Function FileExists Overload(ByRef FileName As UString) As Boolean

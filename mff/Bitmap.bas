@@ -131,6 +131,13 @@ Namespace My.Sys.Drawing
 				GetObject(Handle,SizeOf(BMP),@BMP)
 				FWidth  = BMP.bmWidth
 				FHeight = BMP.bmHeight
+			#ifdef __USE_NANOSVG__
+			Case "svg"
+				'SVG files (NanoSVG): parsed and rasterized into a premultiplied
+				'DIB; cxDesired/cyDesired 0 keeps the intrinsic size, one side 0
+				'keeps the aspect. Changed fires in RenderSvg.
+				Return LoadSvgFile(File, cxDesired, cyDesired)
+			#endif
 			Case Else
 				'Dim pImage As GpImage Ptr
 				If Handle Then DeleteObject Handle: Handle = 0
@@ -153,7 +160,134 @@ Namespace My.Sys.Drawing
 		If Changed Then Changed(*Designer, This)
 		Return True
 	End Function
-	
+
+	#ifdef __USE_NANOSVG__
+		'Wraps the premultiplied BGRA bits of a rendered SVG DIB as a GDI+
+		'image (32bppPARGB): canvases on the GDI+ fallback (no Direct2D) draw
+		'pImage, the plain GDI and Direct2D canvases draw Handle (see
+		'Canvas.DrawAlpha)
+		Private Sub BitmapType.WrapSvgPImage(hBmp As HBITMAP, W As Integer, H As Integer)
+			GdipBitmapEnsureToken
+			If GdipBitmapToken = 0 Then Exit Sub
+			Dim As BITMAP BmpInfo
+			If GetObject(hBmp, SizeOf(BITMAP), @BmpInfo) = 0 Then Exit Sub
+			If BmpInfo.bmBits = 0 OrElse BmpInfo.bmBitsPixel <> 32 Then Exit Sub
+			If pImage Then GdipDisposeImage pImage
+			pImage = 0
+			Const PxFmt32bppPARGB As Long = &HE200B
+			GdipCreateBitmapFromScan0(W, H, BmpInfo.bmWidth * 4, PxFmt32bppPARGB, BmpInfo.bmBits, Cast(GpBitmap Ptr Ptr, @pImage))
+		End Sub
+
+		'Renders the parsed SVG (FSvg) into Handle at the requested size:
+		'0/0 uses the intrinsic size of the svg root element (for viewBox-only
+		'files the drawn content extent), one side 0 keeps the aspect. The
+		'rendered premultiplied DIB moves into Handle (freed together with the
+		'other handles); the parse stays for RenderSvgAt, the rendered caches
+		'are dropped - only the HBITMAP is kept as the image.
+		Private Function BitmapType.RenderSvg(cxDesired As Integer, cyDesired As Integer) As Boolean
+			Dim As Integer W = cxDesired, H = cyDesired
+			If W <= 0 OrElse H <= 0 Then
+				Dim As Single ImgW = IIf(FSvg->Width > 0, FSvg->Width, 1)
+				Dim As Single ImgH = IIf(FSvg->Height > 0, FSvg->Height, 1)
+				If W <= 0 AndAlso H <= 0 Then
+					'Derived sizes (viewBox-only) can describe huge coordinate
+					'systems: cap the default render so a stray file cannot
+					'allocate absurd DIBs (an explicit size request is honored)
+					Const MaxIntrinsic As Single = 2048
+					Dim As Single CapScale = IIf(ImgW > MaxIntrinsic, MaxIntrinsic / ImgW, 1)
+					If ImgH * CapScale > MaxIntrinsic Then CapScale = MaxIntrinsic / ImgH
+					ImgW *= CapScale
+					ImgH *= CapScale
+					W = CInt(ImgW + 0.5)
+					H = CInt(ImgH + 0.5)
+				ElseIf W <= 0 Then
+					W = CInt(ImgW / ImgH * H + 0.5)
+				Else
+					H = CInt(ImgH / ImgW * W + 0.5)
+				End If
+				If W < 1 Then W = 1
+				If H < 1 Then H = 1
+			End If
+			Dim As Boolean OK = False
+			Dim As HBITMAP hBmp = FSvg->RenderToHBitmap(W, H, False)
+			If hBmp <> 0 Then
+				Handle = hBmp
+				'Take ownership: BitmapType.Handle is freed with DeleteObject in
+				'Free, so the SvgImage must not hand the same bitmap out again
+				FSvg->DetachHBitmap
+				WrapSvgPImage(hBmp, W, H)
+				'The rendered caches are dead weight once Handle exists; the
+				'parse stays for RenderSvgAt (crisp re-rasterize at a new size)
+				FSvg->FreeCaches
+				FSvgLoaded = True
+				FSvgW = W
+				FSvgH = H
+				FWidth = W
+				FHeight = H
+				OK = True
+			End If
+			If Changed Then Changed(*Designer, This)
+			Return OK
+		End Function
+
+		'Re-rasterizes the SVG of the current load at a new size: Handle and
+		'pImage are replaced, Width/Height keep the intrinsic size and no
+		'Changed fires (the image identity does not change - used for crisp
+		'drawing at the destination size, see GraphicType.Draw)
+		Private Function BitmapType.RenderSvgAt(nWidth As Integer, nHeight As Integer) As Boolean
+			If FSvgLoaded = False OrElse FSvg = 0 Then Return False
+			If nWidth < 1 OrElse nHeight < 1 OrElse nWidth > 4096 OrElse nHeight > 4096 Then Return False
+			If FSvgW = nWidth AndAlso FSvgH = nHeight Then Return True 'already rendered
+			Dim As HBITMAP hBmp = FSvg->RenderToHBitmap(nWidth, nHeight, False)
+			If hBmp = 0 Then Return False
+			If Handle Then DeleteObject Handle
+			Handle = hBmp
+			FSvg->DetachHBitmap
+			WrapSvgPImage(hBmp, nWidth, nHeight)
+			FSvg->FreeCaches
+			FSvgW = nWidth
+			FSvgH = nHeight
+			Return True
+		End Function
+
+		'Loads an SVG file: read with the FB runtime, so the path may contain
+		'any unicode characters (called from LoadFromFile, which freed first)
+		Private Function BitmapType.LoadSvgFile(ByRef File As WString, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean
+			If FSvg = 0 Then FSvg = New SvgImage
+			If Not FSvg->LoadFromFile(File) Then Return False
+			Return RenderSvg(cxDesired, cyDesired)
+		End Function
+
+		'Parses SVG bytes (raw UTF-8/ASCII XML) and rasterizes them at the
+		'requested size (see RenderSvg)
+		Private Function BitmapType.LoadSvgString(ByRef SvgData As String, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean
+			Free
+			If FSvg = 0 Then FSvg = New SvgImage
+			If Not FSvg->LoadFromString(SvgData) Then Return False
+			Return RenderSvg(cxDesired, cyDesired)
+		End Function
+
+		'Parses SVG bytes and rasterizes them at the intrinsic size
+		Private Function BitmapType.LoadFromString(ByRef SvgData As String) As Boolean
+			Return LoadSvgString(SvgData, 0, 0)
+		End Function
+
+		#ifdef __USE_WINAPI__
+			'Loads an SVG stored as a custom "SVG" resource type (raw XML bytes)
+			Private Function BitmapType.LoadSvgResource(hRsrc As HRSRC, ModuleHandle As Any Ptr, cxDesired As Integer, cyDesired As Integer) As Boolean
+				If hRsrc = 0 Then Return False
+				Dim As HGLOBAL hGlobal = LoadResource(ModuleHandle, hRsrc)
+				If hGlobal = 0 Then Return False
+				Dim As Any Ptr pData = LockResource(hGlobal)
+				Dim As DWORD dwSize = SizeofResource(ModuleHandle, hRsrc)
+				If pData = 0 OrElse dwSize = 0 Then Return False
+				Dim As String svgData = String(dwSize, 0)
+				memcpy(StrPtr(svgData), pData, dwSize)
+				Return LoadSvgString(svgData, cxDesired, cyDesired)
+			End Function
+		#endif
+	#endif
+
 	#ifndef BitmapType_SaveToFile_Off
 		Private Function BitmapType.SaveToFile(ByRef File As WString) As Boolean
 			#ifdef __USE_WINAPI__
@@ -413,6 +547,12 @@ Namespace My.Sys.Drawing
 					Dim As HICON IcoHandle
 					IcoHandle = LoadImageW(ModuleHandle_, ResName, IMAGE_CURSOR, cxDesired, cyDesired, LR_COPYFROMRESOURCE)
 					LoadFromHICON(IcoHandle)
+				#ifdef __USE_NANOSVG__
+				ElseIf FindResource(ModuleHandle_, ResName, "SVG") Then
+					'SVG stored as a custom "SVG" resource type: parsed by NanoSVG
+					Dim As HRSRC hSvg = FindResource(ModuleHandle_, ResName, "SVG")
+					LoadSvgResource(hSvg, ModuleHandle_, cxDesired, cyDesired)
+				#endif
 				Else
 					Dim As HRSRC hPicture = FindResourceW(ModuleHandle_, ResName, "PNG")
 					If hPicture = 0 Then hPicture = FindResourceW(ModuleHandle_, ResName, RT_GROUP_ICON)
@@ -472,6 +612,10 @@ Namespace My.Sys.Drawing
 		#elseif defined(__USE_WINAPI__)
 			Dim As BITMAP BMP
 			Dim As Any Ptr ModuleHandle_ = ModuleHandle: If ModuleHandle = 0 Then ModuleHandle_ = GetModuleHandle(NULL)
+			#ifdef __USE_NANOSVG__
+				Dim As HRSRC hSvg = FindResourceW(ModuleHandle_, MAKEINTRESOURCEW(ResID), "SVG")
+				If hSvg Then Return LoadSvgResource(hSvg, ModuleHandle_, cxDesired, cyDesired)
+			#endif
 			Handle = LoadImageW(ModuleHandle_, MAKEINTRESOURCE(ResID), IMAGE_BITMAP, cxDesired, cyDesired, LR_COPYFROMRESOURCE Or FLoadFlag(abs_(FTransparent)))
 			If Handle = 0 Then Return False
 			GetObject(Handle,SizeOf(BMP),@BMP)
@@ -534,7 +678,14 @@ Namespace My.Sys.Drawing
 			pImage= 0
 			If Handle Then DeleteObject Handle
 			Handle = 0
-			
+			#ifdef __USE_NANOSVG__
+				'Drops the parsed SVG of the last load (if any)
+				If FSvg Then Delete FSvg
+				FSvg = 0
+				FSvgLoaded = False
+				FSvgW = 0
+				FSvgH = 0
+			#endif
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_APPLE__)
 			Handle = ""
 		#elseif defined(__USE_JNI__)

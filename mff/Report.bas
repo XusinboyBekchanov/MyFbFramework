@@ -1745,7 +1745,7 @@ Namespace My.Sys.Forms
 				Dim As SaveFileDialog SFD
 				SFD.Filter = "PDF (*.pdf)|*.pdf|"
 				SFD.DefaultExt = "pdf"
-				SFD.FileName = IIf(Len(FDocument.DocumentName), FDocument.DocumentName, This.Name) & ".pdf"
+				SFD.FileName = IIf(Len(FDocument.DocumentName), WStr(FDocument.DocumentName), This.Name) & ".pdf"
 				If Not SFD.Execute Then Exit Sub
 				sFileName = SFD.FileName
 			End If

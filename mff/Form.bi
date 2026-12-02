@@ -175,6 +175,17 @@ Namespace My.Sys.Forms
 		Declare Sub HideItems(Ctrl As Control Ptr)
 		Declare Static Sub GraphicChange(ByRef Designer As My.Sys.Object, ByRef Sender As My.Sys.Drawing.GraphicType, Image As Any Ptr, ImageType As Integer)
 		Declare Static Sub IconChanged(ByRef Designer As My.Sys.Object, ByRef Sender As My.Sys.Drawing.Icon)
+		#ifdef __USE_WINAPI__
+			'Persistent back buffer of the double-buffered painting (see Picture):
+			'no full-size compatible bitmap allocated and freed on every WM_PAINT
+			FBackDC    As HDC
+			FBackBmp   As HBITMAP
+			FBackOldBmp As HBITMAP
+			FBackW     As Integer
+			FBackH     As Integer
+			Declare Sub EnsureBackBuffer(Dc As HDC, W As Integer, H As Integer)
+			Declare Sub DestroyBackBuffer()
+		#endif
 	Protected:
 		FControlBox     As Boolean
 		FKeyPreview     As Boolean
