@@ -1096,15 +1096,23 @@ Namespace My.Sys.Forms
 					Private Sub Control.ApplyCornerRadiiRegion(ByVal bForce As Boolean = False)
 						If FHandle = 0 Then Exit Sub
 						Dim rad As CornerRadiusSet = GetCornerRadii(-1, 0)
+						'The size of the window in pixels from its rectangle, not from the getters Width and
+						'Height: they resync the design bounds from the rectangle, and this runs for messages
+						'of hooked inner windows too (WM_PAINT of the combo box of a ComboBoxEx) while the
+						'window is moved and still has its old size. The old width stayed in the bounds and the
+						'layout of the parent moved the control back to it (cboClass of the IDE was narrow)
+						Dim As ..Rect R
+						GetWindowRect FHandle, @R
+						Dim As Long nPixelWidth = R.Right - R.Left, nPixelHeight = R.Bottom - R.Top
 						'SetWindowRgn itself repaints, so only touch it when the
 						'radii or the window size really changed.
 						If bForce = False AndAlso FRegionApplied Then
-							If FRegionW = This.Width AndAlso FRegionH = This.Height AndAlso _
+							If FRegionW = nPixelWidth AndAlso FRegionH = nPixelHeight AndAlso _
 								rad.TopLeft = FRegionRadii.TopLeft AndAlso rad.TopRight = FRegionRadii.TopRight AndAlso _
 								rad.BottomRight = FRegionRadii.BottomRight AndAlso rad.BottomLeft = FRegionRadii.BottomLeft Then Exit Sub
 						End If
-						FRegionW = This.Width
-						FRegionH = This.Height
+						FRegionW = nPixelWidth
+						FRegionH = nPixelHeight
 						FRegionRadii = rad
 						Dim radDev As CornerRadiusSet
 						radDev.TopLeft = CLng(rad.TopLeft * ScaleX(1))
@@ -1118,7 +1126,7 @@ Namespace My.Sys.Forms
 							End If
 							Exit Sub
 						End If
-						Dim hRgn As HRGN = CreateCornerRadiiRegion(0, 0, ScaleX(This.Width), ScaleY(This.Height), radDev)
+						Dim hRgn As HRGN = CreateCornerRadiiRegion(0, 0, nPixelWidth, nPixelHeight, radDev)
 						If hRgn = 0 Then Exit Sub
 						If SetWindowRgn(FHandle, hRgn, False) = 0 Then
 							DeleteObject(hRgn)
