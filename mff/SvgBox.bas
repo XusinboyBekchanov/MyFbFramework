@@ -34,7 +34,7 @@ Namespace My.Sys.Forms
 		End Function
 	#endif
 
-	Private Property SvgBox.FileName As WString
+	Private Property SvgBox.FileName ByRef As WString
 		If FFileName Then Return *FFileName
 		Return ""
 	End Property
@@ -44,9 +44,7 @@ Namespace My.Sys.Forms
 		If Not DesignMode Then
 			LoadFile
 		End If
-		If FHandle Then
-			InvalidateRect(Handle, 0, True)
-		End If
+		RepaintBox
 	End Property
 
 	Private Property SvgBox.Stretch As Boolean
@@ -58,10 +56,8 @@ Namespace My.Sys.Forms
 			FStretch = Value
 			'The caches are keyed by the stretch mode: drop them so the next
 			'paint rasterizes in the new mode
-			SVG.Free
-			If FHandle Then
-				InvalidateRect(Handle, 0, True)
-			End If
+			SVG.FreeCaches
+			RepaintBox
 		End If
 	End Property
 
@@ -73,6 +69,54 @@ Namespace My.Sys.Forms
 		FRenderOnResize = Value
 	End Property
 
+	Private Sub SvgBox.RepaintBox
+		#ifdef __USE_WINAPI__
+			If FHandle Then InvalidateRect(FHandle, 0, True)
+		#elseif defined(__USE_GTK__)
+			If widget Then gtk_widget_queue_draw(widget)
+		#endif
+	End Sub
+	
+	#ifdef __USE_GTK__
+		Private Function SvgBox.SvgDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+			Dim As SvgBox Ptr box = data1
+			#if Not defined(__USE_GTK2__) OrElse defined(__USE_GTK4__)
+				Dim As Integer AllocatedWidth = gtk_widget_get_allocated_width(widget), AllocatedHeight = gtk_widget_get_allocated_height(widget)
+			#else
+				Dim As Integer AllocatedWidth = widget->allocation.width, AllocatedHeight = widget->allocation.height
+			#endif
+			If AllocatedWidth < 1 OrElse AllocatedHeight < 1 Then Return False
+			If box->FDesignMode Then
+				'Designer placeholder: dashed frame
+				Dim As Double dashed(1) = {3.0, 3.0}
+				cairo_rectangle(cr, 0.5, 0.5, AllocatedWidth - 1, AllocatedHeight - 1)
+				cairo_set_dash(cr, @dashed(0), 2, 0)
+				cairo_set_source_rgb(cr, 0.5, 0.5, 0.5)
+				cairo_stroke(cr)
+				Return False
+			End If
+			If box->SVG.Loaded Then
+				Dim As GdkPixbuf Ptr pb = box->SVG.RenderToPixbuf(AllocatedWidth, AllocatedHeight, box->FStretch)
+				If pb Then
+					gdk_cairo_set_source_pixbuf(cr, pb, 0, 0)
+					cairo_paint(cr)
+				End If
+			End If
+			Return False
+		End Function
+		
+		Private Function SvgBox.SvgExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+			#ifdef __USE_GTK4__
+				Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)
+			#else
+				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
+			#endif
+			SvgDraw(widget, cr, data1)
+			cairo_destroy(cr)
+			Return False
+		End Function
+	#endif
+	
 	Private Sub SvgBox.LoadFile
 		If FFileName Then
 			SVG.LoadFromFile(*FFileName)
@@ -163,7 +207,7 @@ Namespace My.Sys.Forms
 				'the new physical size (RenderOnResize = False keeps the old
 				'bitmap, scaled by the caller caches until a repaint)
 				If FRenderOnResize Then
-					SVG.Free
+					SVG.FreeCaches
 				End If
 				InvalidateRect(Handle, 0, True)
 			Case WM_DPICHANGED
@@ -174,7 +218,7 @@ Namespace My.Sys.Forms
 					If xdpi = 0 Then xdpi = 1
 					If ydpi = 0 Then ydpi = 1
 					If FRenderOnResize Then
-						SVG.Free
+						SVG.FreeCaches
 					End If
 				End If
 			Case CM_CTLCOLOR
@@ -195,6 +239,20 @@ Namespace My.Sys.Forms
 		With This
 			WLet(FClassName, "SvgBox")
 			.Child       = @This
+			#ifdef __USE_GTK__
+				widget = gtk_drawing_area_new()
+				eventboxwidget = gtk_event_box_new()
+				gtk_container_add(GTK_CONTAINER(eventboxwidget), widget)
+				gtk_widget_set_app_paintable(widget, True)
+				#ifdef __USE_GTK4__
+					mff_widget_set_draw_func(widget, @SvgDraw, @This)
+				#elseif Not defined(__USE_GTK2__)
+					g_signal_connect(widget, "draw", G_CALLBACK(@SvgDraw), @This)
+				#else
+					g_signal_connect(widget, "expose-event", G_CALLBACK(@SvgExposeEvent), @This)
+				#endif
+				.RegisterClass "SvgBox", @This
+			#endif
 			#ifdef __USE_WINAPI__
 				.Style        = WS_CHILD
 				.ExStyle      = 0
@@ -202,15 +260,19 @@ Namespace My.Sys.Forms
 				.ChildProc    = @WndProc
 				.OnHandleIsAllocated = @HandleIsAllocated
 			#endif
-			.BackColor       = GetSysColor(COLOR_BTNFACE)
-			FDefaultBackColor = .BackColor
+			#ifdef __USE_WINAPI__
+				.BackColor       = GetSysColor(COLOR_BTNFACE)
+				FDefaultBackColor = .BackColor
+			#endif
 			FStretch        = False
 			FRenderOnResize = True
 			.Canvas.Ctrl = @This
-			'The premultiplied DIB is drawn with plain GDI AlphaBlend: keep the
-			'GDI path even when Direct2D is missing (the GDI+ branch of
-			'Canvas.DrawAlpha cannot take a raw HBITMAP)
-			.Canvas.UsingGdip = False
+			#ifdef __USE_WINAPI__
+				'The premultiplied DIB is drawn with plain GDI AlphaBlend: keep the
+				'GDI path even when Direct2D is missing (the GDI+ branch of
+				'Canvas.DrawAlpha cannot take a raw HBITMAP)
+				.Canvas.UsingGdip = False
+			#endif
 			.Width       = 100
 			.Height      = 50
 		End With
@@ -218,7 +280,7 @@ Namespace My.Sys.Forms
 
 	Private Destructor SvgBox
 		WDeAllocate(FFileName)
-		'The SvgImage member cleans itself up (rasterizer, parsed svg, caches)
+		'The SvgImage member cleans itself up (document and caches)
 	End Destructor
 
 End Namespace

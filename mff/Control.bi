@@ -815,7 +815,7 @@ Namespace My.Sys.Forms
 			'The radii this control must actually paint: per-corner overrides
 			'applied on top of its single radius (nOwn) / built-in default.
 			Declare Function GetCornerRadii(ByVal nOwn As Long = -1, ByVal nBuiltIn As Long = 0) As CornerRadiusSet
-			'Returns/sets which control borders are docked to its parent control and determines how a control is resized with its parent (Windows, Linux, Android, Web).
+			'Returns/sets which control borders are docked to its parent control and determines how a control is resized with its parent (Windows, Linux, Android, Web, macOS, iOS).
 
 			Declare Property Align As DockStyle
 			Declare Property Align(Value As DockStyle)

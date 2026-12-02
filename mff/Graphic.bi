@@ -17,7 +17,7 @@ Namespace My.Sys.Drawing
 	'Type of the image currently held in GraphicType.Image. The values match
 	'the ones the change handlers (BitmapChanged/IconChanged/CursorChanged)
 	'assign and the consumers (Picture, ImageBox) select on: 0 bitmap, 1 icon,
-	'2 cursor. SVG files (.svg) are parsed by NanoSVG and rasterized into a
+	'2 cursor. SVG files (.svg) are rendered by the system (Direct2D) into a
 	'pixel DIB inside BitmapType (see Bitmap.bi), so they load and draw like
 	'transparent PNGs: ImageType stays Bitmap for them, there is no separate
 	'GDI handle type.
@@ -92,8 +92,8 @@ Namespace My.Sys.Drawing
 		#endif
 		Declare Function ToString() ByRef As WString
 		Declare Function LoadFromFile(ByRef File As WString, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean
-		#ifdef __USE_NANOSVG__
-			'Parses SVG bytes (raw UTF-8/ASCII XML, NanoSVG) and rasterizes them
+		#ifdef __USE_SVG__
+			'Parses SVG bytes (raw UTF-8/ASCII XML) and rasterizes them
 			'into the bitmap at the requested size; 0 keeps the aspect for the
 			'given side, 0/0 uses the intrinsic size (Windows)
 			Declare Function LoadSvgString(ByRef SvgData As String, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean

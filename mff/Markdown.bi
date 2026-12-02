@@ -3,9 +3,9 @@
 '#  This file is part of MyFBFramework                                         #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                    #
 '#  Hosts two child RichTextBoxes: raw Markdown source editor and a live       #
-'#  preview rendered through MarkdownToRTF (md4c parser, MD2RTF-style RTF).    #
+'#  preview rendered through MarkdownToRTF (MdParser, MD2RTF-style RTF).        #
 '#  ViewMode: Split (default) / Source / Preview.                              #
-'#  See also: Fast, compact, dependency-free Markdown parser for C.            #
+'#  The parser (MdParser.bas) follows the interface of md4c:                 #
 '#       https://github.com/mity/md4c                                          #
 '###############################################################################
 

@@ -1,5 +1,5 @@
 ﻿'###############################################################################
-'#  MarkdownRTF.bas - Markdown -> RTF renderer built on md4c                   #
+'#  MarkdownRTF.bas - Markdown -> RTF renderer built on MdParser              #
 '#  This file is part of MyFBFramework                                         #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                    #
 '#  See also: Fast, compact, dependency-free Markdown parser for C.            #
@@ -28,6 +28,7 @@ Namespace My.Sys.Drawing
 		sRow           As String          ' 当前 TR 累积（含 \trowd\cellx 前缀）
 		sCell          As String          ' 当前单元格累积
 		bInLi          As Long            ' 当前在列表项（其内 P 不再重置段落）
+		nCellStart     As Long            ' start of the text of the current cell in sRtf
 		bInCodeBlock   As Long            ' 代码块内（\n -> \line）
 		bInImage       As Long            ' 图片已嵌入（抑制 alt 文本回调）
 	End Type
@@ -240,12 +241,6 @@ Namespace My.Sys.Drawing
 			Close #nFile
 		End If
 		If pWsPath <> 0 Then WDeAllocate(pWsPath)
-		'--- 临时诊断
-		Dim nDbg As Integer = FreeFile
-		If Open("C:/Users/LiuZi/AppData/Local/Temp/mdimg.txt" For Append As #nDbg) = 0 Then
-			Print #nDbg, "base=[" & st->sImageBase & "] src=[" & sSrc & "] path=[" & sPath & "] open=" & bOpenOk & " size=" & nFileSize & " png=" & bPng
-			Close #nDbg
-		End If
 		'--- 嵌入或占位
 		If bPng OrElse bJpg Then
 			Dim nW As Long = 0, nH As Long = 0
@@ -265,7 +260,7 @@ Namespace My.Sys.Drawing
 			st->sRtf &= "}"
 			st->bInImage = 1                                                          ' 抑制 alt 文本
 		Else
-			st->sRtf &= "\cf1[图片: "                                                  ' 占位：alt 文本随后流入
+			st->sRtf &= "\cf1[Image: "                                                      ' 占位：alt 文本随后流入
 		End If
 	End Sub
 
@@ -298,9 +293,12 @@ Namespace My.Sys.Drawing
 			st->nQuoteDepth += 1
 			st->sRtf &= "\pard\li" & (360 * (st->nListDepth + st->nQuoteDepth)) & "\sb80\sa80\cf1 "
 		Case MD_BLOCK_UL
+			'A nested list starts on a new line
+			If st->bInLi > 0 AndAlso Right(st->sRtf, 4) <> "\par" Then st->sRtf &= "\par"
 			st->nListDepth += 1
 			st->nListKind(st->nListDepth) = 1
 		Case MD_BLOCK_OL
+			If st->bInLi > 0 AndAlso Right(st->sRtf, 4) <> "\par" Then st->sRtf &= "\par"
 			st->nListDepth += 1
 			st->nListKind(st->nListDepth) = 2
 			If pDetail <> 0 Then
@@ -309,7 +307,7 @@ Namespace My.Sys.Drawing
 				st->nOlCount(st->nListDepth) = 0
 			End If
 		Case MD_BLOCK_LI
-			st->bInLi = 1
+			st->bInLi += 1
 			Dim sMark As String
 			If st->nListKind(st->nListDepth) = 2 Then
 				st->nOlCount(st->nListDepth) += 1
@@ -323,9 +321,10 @@ Namespace My.Sys.Drawing
 				Dim pLi As MD_BLOCK_LI_DETAIL Ptr = Cast(MD_BLOCK_LI_DETAIL Ptr, pDetail)
 				If pLi->is_task <> 0 Then
 					If pLi->task_mark = Asc("x") OrElse pLi->task_mark = Asc("X") Then
-						st->sRtf &= "\f1" & WChr(&H2611) & "\f0 "
+						'RTF escape, written with Chr(92): fbc reads a backslash, u and a number in a literal as a unicode escape
+						st->sRtf &= "\f1" & Chr(92) & "u9745?\f0 "
 					Else
-						st->sRtf &= "\f1" & WChr(&H2610) & "\f0 "
+						st->sRtf &= "\f1" & Chr(92) & "u9744?\f0 "
 					End If
 				End If
 			End If
@@ -359,6 +358,9 @@ Namespace My.Sys.Drawing
 			st->bInCell = 1
 			st->sCell = "\intbl "
 			If st->bInHead <> 0 Then st->sCell &= "\b "
+			'The text callbacks write the text of the cell to sRtf: it is
+			'moved into the cell when the cell ends
+			st->nCellStart = Len(st->sRtf)
 		End Select
 		Return 0
 	End Function
@@ -381,8 +383,10 @@ Namespace My.Sys.Drawing
 			If st->nListDepth < 0 Then st->nListDepth = 0
 			st->sRtf &= "\pard\fs" & st->nBaseFs & " "
 		Case MD_BLOCK_LI
-			st->bInLi = 0
-			st->sRtf &= "\par"
+			st->bInLi -= 1
+			If st->bInLi < 0 Then st->bInLi = 0
+			'A nested list has ended its last item with \par already
+			If Right(st->sRtf, 4) <> "\par" Then st->sRtf &= "\par"
 		Case MD_BLOCK_CODE
 			st->bInCodeBlock = 0
 			st->sRtf &= "\highlight0\cf0\f0\fs" & st->nBaseFs & "\pard\par"
@@ -394,6 +398,8 @@ Namespace My.Sys.Drawing
 			st->sRtf &= st->sRow & "\row\pard\par"
 			st->sRow = ""
 		Case MD_BLOCK_TH, MD_BLOCK_TD
+			st->sCell &= Mid(st->sRtf, st->nCellStart + 1)
+			st->sRtf = Left(st->sRtf, st->nCellStart)
 			If st->bInHead <> 0 Then st->sCell &= "\b0"
 			st->sCell &= "\cf0\f0\fs" & st->nBaseFs
 			st->sRow &= st->sCell & "\cell"
@@ -509,6 +515,53 @@ Namespace My.Sys.Drawing
 		'调试回调：静默
 	End Sub
 
+	'--- Characters outside ASCII as \uN? escapes: the RTF stays ASCII, so no
+	'    code page conversion on its way into the RichEdit can lose them
+	Private Function MdRtfEscapeUnicode(ByRef sUtf8 As String) As String
+		Dim As String sOut
+		Dim As Long k = 0, nLen = Len(sUtf8), c, nMore, nStart
+		Dim As ULong cp
+		Do While k < nLen
+			c = sUtf8[k]
+			If c < &H80 Then
+				nStart = k
+				Do While k < nLen AndAlso sUtf8[k] < &H80
+					k += 1
+				Loop
+				sOut &= Mid(sUtf8, nStart + 1, k - nStart)
+				Continue Do
+			End If
+			If c >= &HF0 Then
+				cp = c And &H07
+				nMore = 3
+			ElseIf c >= &HE0 Then
+				cp = c And &H0F
+				nMore = 2
+			ElseIf c >= &HC0 Then
+				cp = c And &H1F
+				nMore = 1
+			Else
+				cp = &HFFFD
+				nMore = 0
+			End If
+			k += 1
+			Do While nMore > 0 AndAlso k < nLen AndAlso (sUtf8[k] And &HC0) = &H80
+				cp = (cp Shl 6) Or (sUtf8[k] And &H3F)
+				k += 1
+				nMore -= 1
+			Loop
+			If cp > &HFFFF Then
+				cp -= &H10000
+				sOut &= Chr(92) & "u" & (CLng(&HD800 + (cp Shr 10)) - 65536) & "?" & Chr(92) & "u" & (CLng(&HDC00 + (cp And &H3FF)) - 65536) & "?"
+			ElseIf cp > 32767 Then
+				sOut &= Chr(92) & "u" & (CLng(cp) - 65536) & "?"
+			Else
+				sOut &= Chr(92) & "u" & cp & "?"
+			End If
+		Loop
+		Return sOut
+	End Function
+
 	'=====================================================================
 	' 公共 API
 	'=====================================================================
@@ -543,11 +596,12 @@ Namespace My.Sys.Drawing
 		stParser.syntax = 0
 		Dim nRet As Long = md_parse(StrPtr(st.sSource), Len(st.sSource), @stParser, @st)
 		If nRet <> 0 Then
-			sError = "Markdown parse failure(md4c return " & nRet & ")"
+			sError = "Markdown parse failure (" & nRet & ")"
 			Return False
 		End If
 		st.sRtf &= "\par}"
 		'--- UTF-8 字节 -> WString（一次性）
+		st.sRtf = MdRtfEscapeUnicode(st.sRtf)
 		wsRTFPtr = FromUtf8(StrPtr(st.sRtf))
 		If wsRTFPtr = 0 Then
 			sError = "FromUtf8 failure"

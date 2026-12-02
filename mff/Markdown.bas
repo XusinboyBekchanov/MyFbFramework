@@ -3,9 +3,9 @@
 '#  This file is part of MyFBFramework                                         #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                    #
 '#  Hosts two child RichTextBoxes: raw Markdown source editor and a live       #
-'#  preview rendered through MarkdownToRTF (md4c parser, MD2RTF-style RTF).    #
+'#  preview rendered through MarkdownToRTF (MdParser, MD2RTF-style RTF).        #
 '#  ViewMode: Split (default) / Source / Preview.                              #
-'#  See also: Fast, compact, dependency-free Markdown parser for C.            #
+'#  The parser (MdParser.bas) follows the interface of md4c:                 #
 '#       https://github.com/mity/md4c                                          #
 '###############################################################################
 #include once "Markdown.bi"
@@ -14,8 +14,8 @@ Namespace My.Sys.Forms
 	'=====================================================================
 	' 换行规范化（FSyntax 统一 LF 存储；写入 RichEdit 用 CRLF）
 	'=====================================================================
-	Private Function MdToLf(ByRef s As String) As String
-		Dim sOut As String = ""
+	Private Function MdToLf(ByRef s As WString) As UString
+		Dim sOut As UString = ""
 		Dim nPos As Long = 1
 		Dim nFound As Long
 		Do
@@ -32,8 +32,8 @@ Namespace My.Sys.Forms
 		Return sOut
 	End Function
 
-	Private Function MdToCrLf(ByRef s As String) As String
-		Dim sOut As String = ""
+	Private Function MdToCrLf(ByRef s As WString) As UString
+		Dim sOut As UString = ""
 		Dim nPos As Long = 1
 		Dim nFound As Long
 		Do
@@ -105,7 +105,7 @@ Namespace My.Sys.Forms
 		If My.Sys.Drawing.MarkdownToRTF(*FSyntax, wsRTFPtr, sError, sFont, nSize, sImgBase) Then
 			If wsRTFPtr Then rtxPreview.TextRTF = *wsRTFPtr
 		Else
-			rtxPreview.Text = "预览渲染失败: " & sError
+			rtxPreview.Text = "Markdown preview failed: " & sError
 		End If
 		FDirty = False
 	End Sub
@@ -150,8 +150,8 @@ Namespace My.Sys.Forms
 	Private Sub Markdown.RtxSourceChange(ByRef Sender As TextBox)
 		'--- 程序化同步（md.Text setter）引起的 EN_CHANGE 是异步 posted，
 		'    靠归一化后的内容比对忽略回显
-		Dim sEditor As String = MdToLf(Sender.Text)
-		If sEditor = *FSyntax Then Exit Sub
+		Dim sEditor As UString = MdToLf(Sender.Text)
+		If FSyntax <> 0 AndAlso *sEditor.vptr = *FSyntax Then Exit Sub
 		WLet(FSyntax, sEditor)
 		FDirty = True
 		If OnChange <> 0 Then OnChange(*Designer, This)

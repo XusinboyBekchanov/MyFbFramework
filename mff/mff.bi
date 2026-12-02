@@ -145,6 +145,7 @@
 #include once "Splitter.bi"
 #include once "StatusBar.bi"
 #include once "StringList.bi"
+#include once "SvgBox.bi"
 #include once "SysUtils.bi"
 #include once "TabControl.bi"
 #include once "TextBox.bi"
@@ -235,6 +236,7 @@ Using My.Sys.Forms
 		Case "vscrollbar": Ctrl = _New( VScrollBar)
 		Case "splitter": Ctrl = _New( Splitter)
 		Case "statusbar": Ctrl = _New( StatusBar)
+		Case "svgbox": Ctrl = _New( SvgBox)
 		Case "textbox": Ctrl = _New( TextBox)
 		Case "toggle": Ctrl = _New( Toggle)
 		Case "toolbar": Ctrl = _New( ToolBar)
@@ -426,6 +428,7 @@ Using My.Sys.Forms
 		Case "selectbar": _Delete( Cast(SelectBar Ptr, Ctrl))
 		Case "splitter": _Delete( Cast(Splitter Ptr, Ctrl))
 		Case "statusbar": _Delete( Cast(StatusBar Ptr, Ctrl))
+		Case "svgbox": _Delete( Cast(SvgBox Ptr, Ctrl))
 		Case "tabcontrol": _Delete( Cast(TabControl Ptr, Ctrl))
 		Case "tabpage": _Delete( Cast(TabPage Ptr, Ctrl))
 		Case "textbox": _Delete( Cast(TextBox Ptr, Ctrl))

@@ -32,15 +32,15 @@
 		#endif
 	#endif
 #endif
-'SVG image support: .svg files are parsed by NanoSVG (see SvgImage.bi) and
-'rasterized into a premultiplied 32bpp DIB inside BitmapType, so GraphicType,
-'Picture, ImageBox, ImageList... draw them like any transparent PNG. Enabled
-'by default on Windows (libnanosvg.a, built by Build-NanoSVG.bat and shipped
-'in lib/win-x64 and lib/win-x86); define __USE_NANOSVG_OFF__ to compile
-'without it (e.g. when the library is not on the linker path).
-#if defined(__FB_WIN32__) AndAlso Not defined(__USE_NANOSVG_OFF__)
-	#ifndef __USE_NANOSVG__
-		#define __USE_NANOSVG__
+'SVG image support: .svg files are rendered by the SVG renderer of the
+'system (Direct2D, see SvgImage.bi) into a premultiplied 32bpp DIB inside
+'BitmapType, so GraphicType, Picture, ImageBox, ImageList... draw them like
+'any transparent PNG. Enabled by default on Windows (no extra library: d2d1.dll
+'is loaded at run time, Windows 10 1703 or later renders, older systems load
+'nothing); define __USE_SVG_OFF__ to compile without it.
+#if defined(__USE_WINAPI__) AndAlso Not defined(__USE_SVG_OFF__)
+	#ifndef __USE_SVG__
+		#define __USE_SVG__
 	#endif
 	#include once "SvgImage.bi"
 #endif
@@ -59,7 +59,7 @@ Namespace My.Sys.Drawing
 		FTransparent As Boolean
 		FLoadFlag(2) As Integer
 		FResName As WString Ptr
-		#ifdef __USE_NANOSVG__
+		#ifdef __USE_SVG__
 			FSvg As SvgImage Ptr 'parsed SVG of the current load (0 when none)
 			Declare Sub WrapSvgPImage(hBmp As HBITMAP, W As Integer, H As Integer)
 		#endif
@@ -72,7 +72,7 @@ Namespace My.Sys.Drawing
 			Declare Virtual Function WriteProperty(PropertyName As String, Value As Any Ptr) As Boolean
 		#endif
 		Graphic      As Any Ptr
-		#ifdef __USE_NANOSVG__
+		#ifdef __USE_SVG__
 			'True while the current image is a rasterized SVG; FSvgW/FSvgH are
 			'the size Handle was rendered at (GraphicType re-rasterizes at the
 			'destination size through RenderSvgAt when they stop matching)
@@ -103,8 +103,8 @@ Namespace My.Sys.Drawing
 		Declare Property Transparency(Value As Boolean)
 		Declare Function LoadFromFile(ByRef File As WString, cxDesired As Integer = 0, cyDesired As Integer = 0, iMaskColor As Integer = 0) As Boolean
 		Declare Function SaveToFile(ByRef File As WString) As Boolean
-		#ifdef __USE_NANOSVG__
-			'Parses SVG bytes (NanoSVG) and rasterizes them into Handle at the
+		#ifdef __USE_SVG__
+			'Parses SVG bytes and rasterizes them into Handle at the
 			'requested size; 0 keeps the aspect for the given side, 0/0 uses the
 			'intrinsic size of the svg root element
 			Declare Function LoadSvgString(ByRef SvgData As String, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean

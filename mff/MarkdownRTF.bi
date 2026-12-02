@@ -2,18 +2,15 @@
 '#  MarkdownRTF.bi - Markdown -> RTF renderer for RichTextBox                  #
 '#  This file is part of MyFBFramework                                         #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                    #
-'#  Parsing: md4c (C source mff/md4c/md4c.c -> libmd4c.a; hand-written       #
-'#           mff/md4c.bi declarations, no C header translation), MIT          #
-'#           Copyright (c) 2016-2026 Martin Mitas                              #
+'#  Parsing: MdParser.bas (FreeBASIC, md4c compatible interface, no C     #
+'#           library to link)                                                  #
 '#  Rendering style follows mff/MD2RTF.bi conventions: {\urtf1 UTF-8 RTF,      #
 '#  color table, heading size ladder, HYPERLINK fields, code highlighting bg.  #
 '#  Output feeds RichTextBox.TextRTF directly.                                 #
 '###############################################################################
 
 #include once "UString.bi"
-'--- md4c：取消 C 头直译 / C 混编，改用 mff/md4c.bi 的完整手写声明 +
-'    预编译静态库 libmd4c.a（#inclib 在 md4c.bi 内；构建脚本 Build-MD4C.bat / build-md4c.sh）
-#include once "md4c.bi"
+#include once "MdParser.bi"
 #ifdef __USE_WINAPI__
 	#include once "windows.bi"
 	#ifdef __FB_64BIT__

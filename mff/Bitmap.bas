@@ -131,9 +131,9 @@ Namespace My.Sys.Drawing
 				GetObject(Handle,SizeOf(BMP),@BMP)
 				FWidth  = BMP.bmWidth
 				FHeight = BMP.bmHeight
-			#ifdef __USE_NANOSVG__
+			#ifdef __USE_SVG__
 			Case "svg"
-				'SVG files (NanoSVG): parsed and rasterized into a premultiplied
+				'SVG files: rendered by Direct2D into a premultiplied
 				'DIB; cxDesired/cyDesired 0 keeps the intrinsic size, one side 0
 				'keeps the aspect. Changed fires in RenderSvg.
 				Return LoadSvgFile(File, cxDesired, cyDesired)
@@ -161,7 +161,7 @@ Namespace My.Sys.Drawing
 		Return True
 	End Function
 
-	#ifdef __USE_NANOSVG__
+	#ifdef __USE_SVG__
 		'Wraps the premultiplied BGRA bits of a rendered SVG DIB as a GDI+
 		'image (32bppPARGB): canvases on the GDI+ fallback (no Direct2D) draw
 		'pImage, the plain GDI and Direct2D canvases draw Handle (see
@@ -547,9 +547,9 @@ Namespace My.Sys.Drawing
 					Dim As HICON IcoHandle
 					IcoHandle = LoadImageW(ModuleHandle_, ResName, IMAGE_CURSOR, cxDesired, cyDesired, LR_COPYFROMRESOURCE)
 					LoadFromHICON(IcoHandle)
-				#ifdef __USE_NANOSVG__
+				#ifdef __USE_SVG__
 				ElseIf FindResource(ModuleHandle_, ResName, "SVG") Then
-					'SVG stored as a custom "SVG" resource type: parsed by NanoSVG
+					'SVG stored as a custom "SVG" resource type
 					Dim As HRSRC hSvg = FindResource(ModuleHandle_, ResName, "SVG")
 					LoadSvgResource(hSvg, ModuleHandle_, cxDesired, cyDesired)
 				#endif
@@ -612,7 +612,7 @@ Namespace My.Sys.Drawing
 		#elseif defined(__USE_WINAPI__)
 			Dim As BITMAP BMP
 			Dim As Any Ptr ModuleHandle_ = ModuleHandle: If ModuleHandle = 0 Then ModuleHandle_ = GetModuleHandle(NULL)
-			#ifdef __USE_NANOSVG__
+			#ifdef __USE_SVG__
 				Dim As HRSRC hSvg = FindResourceW(ModuleHandle_, MAKEINTRESOURCEW(ResID), "SVG")
 				If hSvg Then Return LoadSvgResource(hSvg, ModuleHandle_, cxDesired, cyDesired)
 			#endif
@@ -678,7 +678,7 @@ Namespace My.Sys.Drawing
 			pImage= 0
 			If Handle Then DeleteObject Handle
 			Handle = 0
-			#ifdef __USE_NANOSVG__
+			#ifdef __USE_SVG__
 				'Drops the parsed SVG of the last load (if any)
 				If FSvg Then Delete FSvg
 				FSvg = 0

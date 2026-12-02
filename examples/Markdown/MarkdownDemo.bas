@@ -17,11 +17,11 @@
 
 Using My.Sys.Forms
 
-Const MD_SAMPLE As String = "# MFF Markdown 控件" & !"\n\n" & _
+Dim Shared As WString * 4096 MD_SAMPLE = "# MFF Markdown 控件" & !"\n\n" & _
 "左侧编辑，右侧**实时预览**（防抖 300ms）。" & !"\n\n" & _
 "## 行内样式" & !"\n\n" & _
 "**粗体**、*斜体*、~~删除线~~、`行内代码`、==高亮==、||剧透||、" & !"\n" & _
-"[链接](https://github.com/mity/md4c) 与 [[WikiPage]]。" & !"\n\n" & _
+"[链接](https://github.com/XusinboyBekchanov/MyFbFramework) 与 [[WikiPage]]。" & !"\n\n" & _
 "## 列表" & !"\n\n" & _
 "- 无序列表项" & !"\n" & "- 嵌套项：" & !"\n" & "  - 子项 A" & !"\n" & "  - 子项 B" & !"\n" & _
 "1. 有序列表" & !"\n" & "2. 第二项" & !"\n" & _
@@ -31,7 +31,7 @@ Const MD_SAMPLE As String = "# MFF Markdown 控件" & !"\n\n" & _
 "| Markdown | 可用 | 1 |" & !"\n" & "| QRCode | 可用 | 1 |" & !"\n\n" & _
 "## 代码块" & !"\n\n" & _
 "```" & !"\n" & "Function Add(a As Long, b As Long) As Long" & !"\n" & "    Return a + b" & !"\n" & "End Function" & !"\n" & "```" & !"\n\n" & _
-"> 引用块：md4c（MIT）负责解析，RTF 视觉风格沿用 MD2RTF。" & !"\n\n" & _
+"> 引用块：MdParser 负责解析，RTF 视觉风格沿用 MD2RTF。" & !"\n\n" & _
 "分隔线" & !"\n\n" & _
 "---" & !"\n\n" & _
 "## 图片" & !"\n\n" & _
@@ -54,7 +54,7 @@ Sub MakeDemoImage
 		End If
 		Dim clsidPng As GUID
 		CLSIDFromString("{557CF406-1A04-11D3-9A73-0000F81EF32E}", @clsidPng)
-		Dim wsFile As WString = "sample.png"
+		Dim wsFile As WString * 16 = "sample.png"
 		GdipSaveImageToFile(Cast(GpImage Ptr, pBmp), StrPtr(wsFile), @clsidPng, 0)
 	End If
 	GdipDisposeImage Cast(GpImage Ptr, pBmp)

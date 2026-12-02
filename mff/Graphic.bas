@@ -257,7 +257,7 @@ Namespace My.Sys.Drawing
 			#ifdef __USE_WINAPI__
 				Dim As Integer W = CInt(destW + 0.5), H = CInt(destH + 0.5)
 				If W <= 0 OrElse H <= 0 Then Return
-				#ifdef __USE_NANOSVG__
+				#ifdef __USE_SVG__
 					'SVG bitmaps: re-rasterize at the destination size so resize
 					'and DPI scaling stay crisp - the drawing becomes a 1:1 blend
 					'instead of stretched pixels (Width/Height keep the intrinsic
@@ -363,7 +363,7 @@ Namespace My.Sys.Drawing
 			Select Case LCase(Mid(File, Pos1 + 1))
 			Case "bmp": Return Bitmap.LoadFromFile(File, cxDesired, cyDesired)
 			Case "png": Return Bitmap.LoadFromFile(File, cxDesired, cyDesired)
-			Case "svg": Return Bitmap.LoadFromFile(File, cxDesired, cyDesired) 'parsed by NanoSVG and rasterized into a bitmap (Windows); pixbuf on GTK
+			Case "svg": Return Bitmap.LoadFromFile(File, cxDesired, cyDesired) 'rendered by Direct2D into a bitmap (Windows); pixbuf on GTK
 			Case "ico": Return Icon.LoadFromFile(File, cxDesired, cyDesired)
 			Case "cur": Return Cursor.LoadFromFile(File, cxDesired, cyDesired)
 			Case Else: Return Bitmap.LoadFromFile(File, cxDesired, cyDesired)
@@ -371,7 +371,7 @@ Namespace My.Sys.Drawing
 		End Function
 	#endif
 
-	#ifdef __USE_NANOSVG__
+	#ifdef __USE_SVG__
 		Private Function GraphicType.LoadSvgString(ByRef SvgData As String, cxDesired As Integer = 0, cyDesired As Integer = 0) As Boolean
 			Return Bitmap.LoadSvgString(SvgData, cxDesired, cyDesired)
 		End Function
@@ -383,7 +383,7 @@ Namespace My.Sys.Drawing
 				Return Bitmap.LoadFromResourceID(ResID, ModuleHandle, cxDesired, cyDesired)
 			#elseif defined(__USE_WINAPI__)
 				WLet(FResName, Str(ResID))
-				#ifdef __USE_NANOSVG__
+				#ifdef __USE_SVG__
 					If FindResource(ModuleHandle, *FResName, "SVG") Then
 						Return Bitmap.LoadFromResourceID(ResID, ModuleHandle, cxDesired, cyDesired)
 					End If
@@ -415,7 +415,7 @@ Namespace My.Sys.Drawing
 			#elseif defined(__USE_WASM__) OrElse defined(__USE_APPLE__)
 				Return Bitmap.LoadFromResourceName(ResName, ModuleHandle, cxDesired, cyDesired)
 			#elseif defined(__USE_WINAPI__)
-				#ifdef __USE_NANOSVG__
+				#ifdef __USE_SVG__
 					If FindResource(ModuleHandle, ResName, "SVG") Then
 						Return Bitmap.LoadFromResourceName(ResName, ModuleHandle, cxDesired, cyDesired)
 					End If

@@ -3,10 +3,11 @@
 '#  This file is part of MyFBFramework                                         #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                    #
 '#  Authors: based on the ImageBox/Chart painting pattern                      #
-'#  `SvgBox` - Displays an SVG file (`.svg`), re-rasterized at the current     #
-'#  size so it always stays crisp (Windows, x64 - NanoSVG based).              #
-'#  Rendering goes through My.Sys.Drawing.SvgImage (NanoSVG) into a            #
-'#  premultiplied DIB drawn with Canvas.DrawAlpha (per pixel alpha).           #
+'#  `SvgBox` - Displays an SVG file (`.svg`), rendered again at the current    #
+'#  size so it always stays crisp (Windows, Linux).                            #
+'#  Rendering goes through My.Sys.Drawing.SvgImage: Direct2D into a            #
+'#  premultiplied DIB drawn with Canvas.DrawAlpha on Windows, a GdkPixbuf      #
+'#  painted with cairo on GTK.                                                 #
 '###############################################################################
 
 #include once "Control.bi"
@@ -20,8 +21,14 @@ Namespace My.Sys.Forms
 		FFileName As WString Ptr
 		FStretch As Boolean          'False: fit + center (SVG "meet"), True: fill + crop ("cover")
 		FRenderOnResize As Boolean   're-rasterize when the control size changes
-		Declare Static Sub WndProc(ByRef Message As Message)
-		Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
+		#ifdef __USE_WINAPI__
+			Declare Static Sub WndProc(ByRef Message As Message)
+			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
+		#elseif defined(__USE_GTK__)
+			Declare Static Function SvgDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+			Declare Static Function SvgExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		#endif
+		Declare Sub RepaintBox
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)
 		Declare Sub LoadFile
 	Public:
@@ -34,7 +41,7 @@ Namespace My.Sys.Forms
 		#ifndef WriteProperty_Off
 			Declare Virtual Function WriteProperty(ByRef PropertyName As String, Value As Any Ptr) As Boolean
 		#endif
-		Declare Property FileName As WString
+		Declare Property FileName ByRef As WString
 		'Loads and displays an SVG file
 		Declare Property FileName(ByRef Value As WString)
 		'False (default): keep aspect, fit inside and center; True: fill the box, cropped edges

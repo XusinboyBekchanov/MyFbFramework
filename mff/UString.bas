@@ -1583,42 +1583,30 @@ End Function
 'See also
 '   Split
 Function Join Overload(Subject() As String, ByRef Delimiter As Const String, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As String
-	Dim As Integer Size
-	Dim As Integer Lj = MAX(LBound(Subject), 0)
-	Dim As Integer Uj = UBound(Subject)
-	Dim As Integer ls = Len(Delimiter)
+	'Two passes: the exact length first (the delimiter only between the joined
+	'elements), then one buffer is filled. iStart/iStep select the elements.
+	Dim As Integer Lj = LBound(Subject), Uj = UBound(Subject)
 	If Uj < Lj Then Return ""
 	If iStep < 1 Then iStep = 1
 	If iStart < Lj Then iStart = Lj
 	If iStart > Uj Then Return ""
-	For i As Integer = Lj To Uj - 1
-		If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then Size += Len(Subject(i)) + ls
+	Dim As Integer ls = Len(Delimiter), Size, nItems, n
+	For i As Integer = iStart To Uj Step iStep
+		If skipEmptyElement AndAlso Len(Subject(i)) = 0 Then Continue For
+		If nItems > 0 Then Size += ls
+		Size += Len(Subject(i))
+		nItems += 1
 	Next i
-	If skipEmptyElement = False OrElse Len(Subject(Uj)) <> 0 Then Size += Len(Subject(Uj))
-	
-	Dim As String so = String(Size, Chr(0))
-	Dim As Integer n
-	For i As Integer = Lj To Uj - 1 Step iStep
-		If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then
-			Fb_MemCopy(so[n], Subject(i)[0], Len(Subject(i)))
-			n += Len(Subject(i))
-			Fb_MemCopy(so[n], Delimiter[0], ls)
-			n+= ls
-		End If
+	If Size = 0 Then Return ""
+	Dim As String so = String(Size, 0)
+	nItems = 0
+	For i As Integer = iStart To Uj Step iStep
+		If skipEmptyElement AndAlso Len(Subject(i)) = 0 Then Continue For
+		If nItems > 0 AndAlso ls > 0 Then Fb_MemCopy(so[n], Delimiter[0], ls): n += ls
+		If Len(Subject(i)) > 0 Then Fb_MemCopy(so[n], Subject(i)[0], Len(Subject(i))): n += Len(Subject(i))
+		nItems += 1
 	Next i
-	If skipEmptyElement = False OrElse Len(Subject(Uj)) <> 0 Then
-		Fb_MemCopy(so[n], Subject(Uj)[0], Len(Subject(Uj)))
-	Else
-		so[Size - 1] = 0
-		CPtr(Integer Ptr, @so)[1] = Size - 1
-	End If
 	Return so
-	
-	'Old Code
-	'For i As Integer = iStart To UBound(Subject) Step iStep
-	'	Result &= IIf(i = iStart, "", Delimiter) & Subject(i)
-	'Next
-	'Return Result
 End Function
 
 Function Join(Subject() As UString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As UString
@@ -1670,43 +1658,31 @@ Function Join(Subject() As UString, ByRef Delimiter As Const WString, ByVal skip
 End Function
 
 Function Join(SubjectPtr() As WString Ptr, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString Ptr
-	Dim As Integer size
-	Dim As Integer lj = MAX(LBound(SubjectPtr), 0)
-	Dim As Integer uj = UBound(SubjectPtr)
-	Dim As Integer ls = Len(Delimiter)
-	Dim As WString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(WString))
-	(*ResultPtr)[0] = 0
-	If uj < lj Then Return ResultPtr
+	'Two passes: the exact length first, then the buffer is allocated and
+	'filled (the caller frees it). Null pointers count as empty elements.
+	Dim As Integer lj = LBound(SubjectPtr), uj = UBound(SubjectPtr)
+	Dim As Integer ls = Len(Delimiter), size, nItems, n, itemLen
 	If iStep < 1 Then iStep = 1
 	If iStart < lj Then iStart = lj
-	If iStart > uj Then Return ResultPtr
-	For i As Integer = lj To uj - 1 Step iStep
-		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then size += Len(*SubjectPtr(i)) + ls
+	For i As Integer = iStart To uj Step iStep
+		itemLen = IIf(SubjectPtr(i) = 0, 0, Len(*SubjectPtr(i)))
+		If skipEmptyElement AndAlso itemLen = 0 Then Continue For
+		If nItems > 0 Then size += ls
+		size += itemLen
+		nItems += 1
 	Next i
-	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then size += Len(*SubjectPtr(uj))
-	Dim As Integer n
-	For i As Integer = lj To uj - 1 Step iStep
-		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then
-			Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(i))[0], Len(*SubjectPtr(i)) * SizeOf(WString))
-			n += Len(*SubjectPtr(i))
-			Fb_MemCopy((*ResultPtr)[n], Delimiter[0], ls * SizeOf(WString))
-			n+= ls
-		End If
+	Dim As WString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(WString))
+	If ResultPtr = 0 Then Return 0
+	nItems = 0
+	For i As Integer = iStart To uj Step iStep
+		itemLen = IIf(SubjectPtr(i) = 0, 0, Len(*SubjectPtr(i)))
+		If skipEmptyElement AndAlso itemLen = 0 Then Continue For
+		If nItems > 0 AndAlso ls > 0 Then Fb_MemCopy((*ResultPtr)[n], Delimiter[0], ls * SizeOf(WString)): n += ls
+		If itemLen > 0 Then Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(i))[0], itemLen * SizeOf(WString)): n += itemLen
+		nItems += 1
 	Next i
-	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then
-		Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(uj))[0], Len(*SubjectPtr(uj)) * SizeOf(WString))
-	Else
-		(*ResultPtr)[size - 1] = 0
-	End If
+	(*ResultPtr)[n] = 0
 	Return ResultPtr
-	
-	'Old Code
-	'Dim As WString Ptr TmpString
-	'WLet(TmpString, "")
-	'For i As Integer = iStart To UBound(Subject) Step iStep
-	'	WAdd TmpString, IIf(i = iStart, "", Delimiter) & *Subject(i)
-	'Next
-	'Return TmpString
 End Function
 
 #if __FB_VERSION__ > "1.21"
@@ -1751,87 +1727,49 @@ End Function
 	End Function
 	
 	Function Join(Subject() As WString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString
-		Dim As Integer size
-		Dim As Integer lj = MAX(LBound(Subject), 0)
-		Dim As Integer uj = UBound(Subject)
-		Dim As Integer ls = Len(Delimiter)
-		If uj < lj Then Return ""
+		'The variable-length WString grows by concatenation (its buffer has no
+		'room for direct writes)
+		Dim As WString Result = ""
+		Dim As Integer lj = LBound(Subject), uj = UBound(Subject)
+		If uj < lj Then Return Result
 		If iStep < 1 Then iStep = 1
 		If iStart < lj Then iStart = lj
-		If iStart > uj Then Return ""
-		For i As Integer = lj To uj - 1 Step iStep
-			If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then size += Len(Subject(i)) + ls
+		Dim As Boolean bFirst = True
+		For i As Integer = iStart To uj Step iStep
+			If skipEmptyElement AndAlso Len(Subject(i)) = 0 Then Continue For
+			If Not bFirst Then Result &= Delimiter
+			Result &= Subject(i)
+			bFirst = False
 		Next i
-		If skipEmptyElement = False OrElse Len(Subject(uj)) <> 0 Then size += Len(Subject(uj))
-		
-		Dim As WString Result
-		Dim As Integer n
-		For i As Integer = lj To uj - 1 Step iStep
-			If skipEmptyElement = False OrElse Len(Subject(i)) <> 0 Then
-				Fb_MemCopy(Result[n], Subject(i)[0], Len(Subject(i)) * SizeOf(WString))
-				n += Len(Subject(i))
-				Fb_MemCopy(Result[n], Delimiter[0], ls * SizeOf(WString))
-				n+= ls
-			End If
-		Next i
-		If skipEmptyElement = False OrElse Len(Subject(uj)) <> 0 Then
-			Fb_MemCopy(Result[n], (Subject(uj))[0], Len(Subject(uj)) * SizeOf(WString))
-		Else
-			Result[size - 1] = 0
-		End If
 		Return Result
 	End Function
-	'Function Join(Subject() As WString, ByRef Delimiter As Const WString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As WString
-	'	Dim As WString Result = ""
-	'	Dim As Integer lj = LBound(Subject)
-	'	Dim As Integer uj = UBound(Subject)
-	'	If uj < lj Then Return Result            ' 空数组
-	'	Dim As Integer st = iStart
-	'	If st < lj Then st = lj
-	'	Dim As Integer step1 = iStep
-	'	If step1 < 1 Then step1 = 1
-	'	Dim As Boolean first = True
-	'	For i As Integer = st To uj Step step1
-	'		If (Not skipEmptyElement) OrElse Len(Subject(i)) <> 0 Then
-	'			If (Not first) Then Result &= Delimiter
-	'			Result &= Subject(i)
-	'			first = False
-	'		End If
-	'	Next i
-	'	Return Result
-	'End Function
 #endif
 
 Function Join(SubjectPtr() As ZString Ptr, ByRef Delimiter As Const ZString, ByVal skipEmptyElement As Boolean = False, iStart As Integer = 0, iStep As Integer = 1) As ZString Ptr
-	Dim As Integer size
-	Dim As Integer lj = MAX(LBound(SubjectPtr), 0)
-	Dim As Integer uj = UBound(SubjectPtr)
-	Dim As Integer ls = Len(Delimiter)
-	Dim As ZString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(ZString))
-	(*ResultPtr)[0] = 0
-	If uj < lj Then Return ResultPtr
+	'Two passes: the exact length first, then the buffer is allocated and
+	'filled (the caller frees it). Null pointers count as empty elements.
+	Dim As Integer lj = LBound(SubjectPtr), uj = UBound(SubjectPtr)
+	Dim As Integer ls = Len(Delimiter), size, nItems, n, itemLen
 	If iStep < 1 Then iStep = 1
 	If iStart < lj Then iStart = lj
-	If iStart > uj Then Return ResultPtr
-	For i As Integer = lj To uj - 1 Step iStep
-		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then size += Len(*SubjectPtr(i)) + ls
+	For i As Integer = iStart To uj Step iStep
+		itemLen = IIf(SubjectPtr(i) = 0, 0, Len(*SubjectPtr(i)))
+		If skipEmptyElement AndAlso itemLen = 0 Then Continue For
+		If nItems > 0 Then size += ls
+		size += itemLen
+		nItems += 1
 	Next i
-	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then size += Len(*SubjectPtr(uj))
-	
-	Dim As Integer n
-	For i As Integer = lj To uj - 1 Step iStep
-		If skipEmptyElement = False OrElse Len(*SubjectPtr(i)) <> 0 Then
-			Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(i))[0], Len(*SubjectPtr(i)) * SizeOf(ZString))
-			n += Len(*SubjectPtr(i))
-			Fb_MemCopy((*ResultPtr)[n], Delimiter[0], ls * SizeOf(ZString))
-			n+= ls
-		End If
+	Dim As ZString Ptr ResultPtr = _CAllocate((size + 1) * SizeOf(ZString))
+	If ResultPtr = 0 Then Return 0
+	nItems = 0
+	For i As Integer = iStart To uj Step iStep
+		itemLen = IIf(SubjectPtr(i) = 0, 0, Len(*SubjectPtr(i)))
+		If skipEmptyElement AndAlso itemLen = 0 Then Continue For
+		If nItems > 0 AndAlso ls > 0 Then Fb_MemCopy((*ResultPtr)[n], Delimiter[0], ls): n += ls
+		If itemLen > 0 Then Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(i))[0], itemLen): n += itemLen
+		nItems += 1
 	Next i
-	If skipEmptyElement = False OrElse Len(*SubjectPtr(uj)) <> 0 Then
-		Fb_MemCopy((*ResultPtr)[n], (*SubjectPtr(uj))[0], Len(*SubjectPtr(uj)) * SizeOf(ZString))
-	Else
-		(*ResultPtr)[size - 1] = 0
-	End If
+	(*ResultPtr)[n] = 0
 	Return ResultPtr
 End Function
 
@@ -2005,7 +1943,7 @@ Private Function SubString(ByRef wszMainStr As WString, ByVal start As Integer, 
 	End If
 End Function
 
-Private Function FormatFileName(ByRef originalName As WString) ByRef As WString
+Private Function FormatFileName(ByRef originalName As WString) As UString
 	Dim As WString Ptr ResultPtr
 	Dim As Integer ch
 	For i As Integer = 0 To Len(originalName) - 1
