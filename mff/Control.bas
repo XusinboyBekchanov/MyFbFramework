@@ -3698,6 +3698,18 @@ Namespace My.Sys.Forms
 				Return Result
 			End Function
 		#elseif defined(__USE_WINAPI__)
+			'A class with this name and another procedure can be left by a copy of the library that is
+			'unloaded now (the designer of the IDE frees mff64.dll when its last form is closed, and loads
+			'it again at another address): the windows of the class would call a procedure that is not
+			'in the memory anymore (VisualFBEditor #894). It is unregistered (this fails while it has windows)
+			Private Sub UnregisterStaleClass(ByRef WindowClassName As WString, WndProcAddr As Any Ptr)
+				Dim As WNDCLASSEX WcOld
+				WcOld.cbSize = SizeOf(WNDCLASSEX)
+				If GetClassInfoEx(Instance, WindowClassName, @WcOld) <> 0 AndAlso WcOld.lpfnWndProc <> WndProcAddr Then
+					UnregisterClass(WindowClassName, Instance)
+				End If
+			End Sub
+
 			Private Function Control.RegisterClass(ByRef wClassName As WString, ByRef wClassAncestor As WString = "", WndProcAddr As Any Ptr = 0) As Integer
 				Dim As Integer Result
 				Dim As WNDCLASSEX Wc
@@ -3718,6 +3730,7 @@ Namespace My.Sys.Forms
 						End If
 						Wc.hInstance     = Instance
 						'If Cursor AndAlso Cursor->Handle Then Wc.hCursor = Cursor->Handle
+						UnregisterStaleClass WindowClassName, Wc.lpfnWndProc
 						Result = .RegisterClassEx(@Wc)
 						If Result Then
 							StoreClass WindowClassName, wClassAncestor, ClassProc
@@ -3728,6 +3741,7 @@ Namespace My.Sys.Forms
 						'If Cursor AndAlso Cursor->Handle Then Wc.hCursor = Cursor->Handle
 						Wc.lpszClassName = @WindowClassName
 						Wc.lpfnWndProc   = IIf(WndProcAddr = 0, @DefWndProc, PROC)
+						UnregisterStaleClass WindowClassName, Wc.lpfnWndProc
 						Result = .RegisterClassEx(@Wc)
 						If Result Then
 							StoreClass WindowClassName, wClassAncestor, ClassProc
@@ -3736,7 +3750,8 @@ Namespace My.Sys.Forms
 						MessageBox NULL, "Unable to register class" & " '" & wClassName & "'", "Control", MB_ICONERROR
 					End If
 				Else
-					If GetClassInfoEx(GetModuleHandle(NULL), WindowClassName, @Wc) = 0 Then
+					UnregisterStaleClass WindowClassName, IIf(WndProcAddr = 0, @DefWndProc, PROC)
+					If GetClassInfoEx(Instance, WindowClassName, @Wc) = 0 Then
 						Wc.lpszClassName = @WindowClassName
 						Wc.lpfnWndProc   = IIf(WndProcAddr = 0, @DefWndProc, PROC)
 						Wc.style = CS_DBLCLKS Or CS_HREDRAW Or CS_VREDRAW
@@ -3744,6 +3759,8 @@ Namespace My.Sys.Forms
 						Wc.hCursor       = LoadCursor(NULL, IDC_ARROW)
 						Wc.hbrBackground = Cast(HBRUSH, 0)
 						Result = .RegisterClassEx(@Wc)
+						'Unregistered when the library is unloaded (SysUtils.bas)
+						If Result Then StoreClass WindowClassName, "", 0
 					End If
 				End If
 				Return Result
