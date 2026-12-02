@@ -56,30 +56,46 @@ Namespace My.Sys.Forms
 	'=====================================================================
 	' 布局
 	'=====================================================================
+	'The children are docked (the source editor on the left, the splitter, the
+	'preview in the rest), so every platform lays them out with RequestAlign;
+	'here only the view mode and the width of the source editor are set
 	Private Sub Markdown.LayoutChildren
-		Dim nW As Long = This.ClientWidth
-		Dim nH As Long = This.ClientHeight
-		If nW <= 0 OrElse nH <= 0 Then
-			'无句柄时 GetClientRect 不可用：退回逻辑尺寸
-			nW = This.Width
-			nH = This.Height
-		End If
-		If nW <= 0 OrElse nH <= 0 Then Exit Sub
+		Dim nW As Long = This.Width
+		If nW <= 0 Then Exit Sub
 		Select Case FViewMode
 		Case MarkdownView_Source
-			rtxSource.Visible = True
 			rtxPreview.Visible = False
-			rtxSource.SetBounds 0, 0, nW, nH
+			spSplit.Visible = False
+			rtxSource.Align = DockStyle.alClient
+			rtxSource.Visible = True
 		Case MarkdownView_Preview
 			rtxSource.Visible = False
+			spSplit.Visible = False
 			rtxPreview.Visible = True
-			rtxPreview.SetBounds 0, 0, nW, nH
 		Case Else ' Split
+			Dim nSrc As Long = CLng(nW * FSplitRatio)
+			If nSrc > nW - 24 Then nSrc = nW - 24
+			If nSrc < 20 Then nSrc = 20
+			rtxSource.Align = DockStyle.alLeft
+			rtxSource.Width = nSrc
 			rtxSource.Visible = True
+			spSplit.Visible = True
 			rtxPreview.Visible = True
-			rtxSource.SetBounds 0, 0, nW \ 2, nH
-			rtxPreview.SetBounds (nW \ 2) + 2, 0, nW - (nW \ 2) - 2, nH
 		End Select
+		RequestAlign
+	End Sub
+
+	Private Sub Markdown.Move(cLeft As Integer, cTop As Integer, cWidth As Integer, cHeight As Integer)
+		Dim As Boolean bResized = (cWidth <> FWidth OrElse cHeight <> FHeight)
+		Base.Move(cLeft, cTop, cWidth, cHeight)
+		If bResized Then LayoutChildren
+	End Sub
+
+	'The splitter was dragged: the new part of the width is kept when the control is resized
+	Private Sub Markdown.spSplit_Moved_(ByRef Designer As My.Sys.Object, ByRef Sender As Splitter)
+		With *Cast(Markdown Ptr, Sender.Designer)
+			If .Width > 0 AndAlso .rtxSource.Width > 0 Then .FSplitRatio = .rtxSource.Width / .Width
+		End With
 	End Sub
 
 	Private Sub Markdown.ApplyViewMode
@@ -104,9 +120,14 @@ Namespace My.Sys.Forms
 		If FImageBase <> 0 Then sImgBase = *FImageBase
 		If My.Sys.Drawing.MarkdownToRTF(*FSyntax, wsRTFPtr, sError, sFont, nSize, sImgBase) Then
 			If wsRTFPtr Then rtxPreview.TextRTF = *wsRTFPtr
+			'The new preview starts at its top (GTK keeps the cursor at the end of the inserted text)
+			rtxPreview.SetSel 0, 0
+			rtxPreview.ScrollToCaret
 		Else
 			rtxPreview.Text = "Markdown preview failed: " & sError
 		End If
+		'MarkdownToRTF allocates the RTF: the caller frees it
+		WDeAllocate(wsRTFPtr)
 		FDirty = False
 	End Sub
 
@@ -209,6 +230,8 @@ Namespace My.Sys.Forms
 		WLet(FSyntax, MdToLf(Value))
 		'--- 同步源码编辑框：RichEdit 需 CRLF，\n-only 会被截成单行
 		rtxSource.Text = MdToCrLf(Value)
+		rtxSource.SetSel 0, 0
+		rtxSource.ScrollToCaret
 		FDirty = True
 		Render()
 	End Property
@@ -277,6 +300,15 @@ Namespace My.Sys.Forms
 				.RegisterClass "Markdown", ""
 				.ChildProc    = @WndProc
 				.OnHandleIsAllocated = @HandleIsAllocated
+			#elseif defined(__USE_GTK__)
+				'A layout hosts the editor, the splitter and the preview
+				widget = gtk_layout_new(NULL, NULL)
+				layoutwidget = widget
+				.RegisterClass "Markdown", @This
+			#elseif defined(__USE_JNI__)
+				WLet(FClassAncestor, "android/widget/AbsoluteLayout")
+			#elseif defined(__USE_WASM__)
+				WLet(FClassAncestor, "div")
 			#endif
 			.Child = @This
 			.Canvas.Ctrl = @This
@@ -286,6 +318,7 @@ Namespace My.Sys.Forms
 			FViewMode = MarkdownView_Split
 			FLivePreview = True
 			FPreviewSize = My.Sys.Drawing.MDRTF_DEFAULT_SIZE
+			FSplitRatio = 0.5
 			FDirty = True
 		End With
 		With rtxSource
@@ -298,6 +331,16 @@ Namespace My.Sys.Forms
 			.OnChange = @RtxSourceChange_
 			.Font.Name = My.Sys.Drawing.MDRTF_CODE_FONT
 			.Font.Size = 10
+			.Align = DockStyle.alLeft
+			.Width = 260
+			.Parent = @This
+		End With
+		'The order of the children is the order of the docking: editor, splitter, preview
+		With spSplit
+			.Name = "spSplit"
+			.Align = SplitterAlignmentConstants.alLeft
+			.Designer = @This
+			.OnMoved = @spSplit_Moved_
 			.Parent = @This
 		End With
 		With rtxPreview
@@ -306,6 +349,7 @@ Namespace My.Sys.Forms
 			.Multiline = True
 			.WordWraps = True                                                  ' 预览自动换行：垂直滚动条
 			.ReadOnly = True
+			.Align = DockStyle.alClient
 			.Designer = @This
 			.Parent = @This
 		End With

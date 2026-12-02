@@ -4,10 +4,11 @@
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                    #
 '#  Authors: based on the ImageBox/Chart painting pattern                      #
 '#  `SvgBox` - Displays an SVG file (`.svg`), rendered again at the current    #
-'#  size so it always stays crisp (Windows, Linux).                            #
+'#  size so it always stays crisp (Windows, Linux, Android, Web, macOS, iOS).  #
 '#  Rendering goes through My.Sys.Drawing.SvgImage: Direct2D into a            #
 '#  premultiplied DIB drawn with Canvas.DrawAlpha on Windows, a GdkPixbuf      #
-'#  painted with cairo on GTK.                                                 #
+'#  painted with cairo on GTK; the browser (Web) and the web view of the       #
+'#  system (Android WebView, WKWebView on macOS and iOS) draw it elsewhere.    #
 '###############################################################################
 
 #include once "Control.bi"
@@ -24,6 +25,10 @@ Namespace My.Sys.Forms
 		#ifdef __USE_WINAPI__
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
+		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
+			'Gives the SVG to the element or web view of the host
+			Declare Sub ShowInHost
 		#elseif defined(__USE_GTK__)
 			Declare Static Function SvgDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
 			Declare Static Function SvgExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
@@ -44,6 +49,8 @@ Namespace My.Sys.Forms
 		Declare Property FileName ByRef As WString
 		'Loads and displays an SVG file
 		Declare Property FileName(ByRef Value As WString)
+		'Loads and displays an SVG from a String holding the raw UTF-8/ASCII XML bytes
+		Declare Function LoadFromString(ByRef SvgData As String) As Boolean
 		'False (default): keep aspect, fit inside and center; True: fill the box, cropped edges
 		Declare Property Stretch As Boolean
 		Declare Property Stretch(Value As Boolean)

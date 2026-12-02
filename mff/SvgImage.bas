@@ -448,6 +448,28 @@ Namespace My.Sys.Drawing
 		FImgHeight = 0
 	End Sub
 
+	Private Function SvgImage.DataURL() As String
+		If Len(FData) = 0 Then Return ""
+		'Only the characters which need no quoting in a URL, in an HTML attribute
+		'and in a CSS url('') stay as they are
+		Dim As String sOut = "data:image/svg+xml;charset=utf-8,"
+		Dim As Long c, nStart = 0, k = 0, nLen = Len(FData)
+		Do While k < nLen
+			c = FData[k]
+			Select Case c
+			Case 48 To 57, 65 To 90, 97 To 122, 45, 46, 95, 126, 33, 42, 47, 58, 59, 61, 44, 63, 64
+				k += 1
+			Case Else
+				If k > nStart Then sOut &= Mid(FData, nStart + 1, k - nStart)
+				sOut &= "%" & Hex(c, 2)
+				k += 1
+				nStart = k
+			End Select
+		Loop
+		If k > nStart Then sOut &= Mid(FData, nStart + 1, k - nStart)
+		Return sOut
+	End Function
+
 	Private Function SvgImage.Render(nWidth As Long, nHeight As Long, ByVal Stretch As Boolean = False) As UByte Ptr
 		If Len(FData) = 0 OrElse nWidth < 1 OrElse nHeight < 1 Then Return 0
 		If FImgRGBA <> 0 AndAlso FImgWidth = nWidth AndAlso FImgHeight = nHeight AndAlso CLng(FImgStretch) = CLng(Stretch) Then Return FImgRGBA

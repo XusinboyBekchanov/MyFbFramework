@@ -8,6 +8,8 @@
 '#    loaded at run time; earlier Windows versions report Loaded = True but    #
 '#    render nothing.                                                          #
 '#  - Linux (GTK): GdkPixbuf with the SVG loader of librsvg.                   #
+'#  - Web, Android, macOS, iOS: the web engine of the system shows the SVG     #
+'#    (SvgBox with DataURL); Render returns 0 there.                           #
 '#  The intrinsic size comes from the width, height and viewBox of the root    #
 '#  element.                                                                   #
 '###############################################################################
@@ -18,7 +20,7 @@
 Namespace My.Sys.Drawing
 	#define QSvgImage(__Ptr__) (*Cast(SvgImage Ptr,__Ptr__))
 
-	'`SvgImage` - SVG document rendered by the system (Windows, Linux).
+	'`SvgImage` - SVG document rendered by the system (Windows, Linux; Web, Android, macOS, iOS through DataURL).
 	Private Type SvgImage Extends My.Sys.Object
 	Private:
 		FData As String              'the SVG document (UTF-8 bytes), empty when none
@@ -70,6 +72,9 @@ Namespace My.Sys.Drawing
 		Declare Function LoadFromFile(ByRef FileName As WString) As Boolean
 		'Loads an SVG from a String holding the raw UTF-8/ASCII XML bytes.
 		Declare Function LoadFromString(ByRef SvgData As String) As Boolean
+		'The document as a "data:image/svg+xml" URL (percent-encoded UTF-8) for a
+		'web engine (<img src>, CSS url()); empty when nothing is loaded
+		Declare Function DataURL() As String
 		'Renders into the cached RGBA buffer (r,g,b,a per pixel, w * h * 4
 		'bytes). The buffer stays owned by this object and is replaced with
 		'the next render of another size. Stretch = False (default): keep

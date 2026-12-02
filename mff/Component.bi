@@ -49,9 +49,6 @@ Namespace My.Sys.ComponentModel
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_APPLE__)
 			FHandle         As Any Ptr
 		#endif
-		Declare Sub FreeWidget()
-		Declare Virtual Sub Move(cLeft As Integer, cTop As Integer, cWidth As Integer, cHeight As Integer)
-	Public:
 		#ifdef __USE_WINAPI__
 			'The scale the current physical bounds were realized with: the bounds getters
 			'divide the window rectangle by it, so a DPI rescale in flight (the scale
@@ -62,6 +59,14 @@ Namespace My.Sys.ComponentModel
 			'before the reposition
 			physXdpi           As Single
 			physYdpi           As Single
+		#endif
+		Declare Sub FreeWidget()
+		Declare Virtual Sub Move(cLeft As Integer, cTop As Integer, cWidth As Integer, cHeight As Integer)
+	Public:
+		#ifdef __USE_WINAPI__
+			'The window gets new physical bounds realized with its current scale (xdpi/ydpi) by
+			'code outside the control (e.g. the MoveWindow of the child of a ToolButton)
+			Declare Sub SetPhysicalDpi()
 		#endif
 		#if defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			'Android: the title bar of the designed form (the designer of the IDE) is above its view like the one of a

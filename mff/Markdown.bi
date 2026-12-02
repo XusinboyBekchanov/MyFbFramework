@@ -12,6 +12,7 @@
 #include once "Control.bi"
 #include once "TimerComponent.bi"
 #include once "RichTextBox.bi"
+#include once "Splitter.bi"
 #include once "MarkdownRTF.bi"
 
 Namespace My.Sys.Forms
@@ -23,7 +24,8 @@ Namespace My.Sys.Forms
 	Const MarkdownView_Preview As Long = 2
 
 	'`Markdown` is a Control within the MyFbFramework, part of the freeBasic framework.
-	'`Markdown` - Markdown editor and live preview (Windows; preview degrades on GTK).
+	'`Markdown` - Markdown editor and live preview (Windows, Linux, Android, Web, macOS, iOS).
+	'The preview is RTF: formatted on Windows, Linux, Web and macOS/iOS, the text only on Android.
 	Private Type Markdown Extends Control
 	Private:
 		FSyntax       As WString Ptr      ' Markdown 源码（单一数据源）
@@ -33,6 +35,7 @@ Namespace My.Sys.Forms
 		FPreviewFont  As WString Ptr      ' 预览正文字体
 		FPreviewSize  As Long             ' 预览正文字号（磅）
 		FDirty        As Boolean
+		FSplitRatio   As Single           ' the part of the width of the source editor in the Split view
 		tmrDebounce   As TimerComponent   ' 防抖定时器
 		#ifdef __USE_WINAPI__
 			Declare Static Sub WndProc(ByRef Message As Message)
@@ -42,15 +45,20 @@ Namespace My.Sys.Forms
 		Declare Sub RtxSourceChange(ByRef Sender As TextBox)
 		Declare Static Sub tmrDebounce_Timer_(ByRef Designer As My.Sys.Object, ByRef Sender As TimerComponent)
 		Declare Sub tmrDebounce_Timer(ByRef Sender As TimerComponent)
+		Declare Static Sub spSplit_Moved_(ByRef Designer As My.Sys.Object, ByRef Sender As Splitter)
 		Declare Sub LayoutChildren
 		Declare Sub ApplyViewMode
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)
+	Protected:
+		'The new size lays out the editor, the splitter and the preview again (all platforms)
+		Declare Virtual Sub Move(cLeft As Integer, cTop As Integer, cWidth As Integer, cHeight As Integer)
 	Public:
 		'源码变更事件（用户编辑触发）
 		OnChange As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Markdown)
 		'两个子 RichTextBox（公开便于直接访问：查找替换、字体等）
 		rtxSource     As RichTextBox      ' 源码编辑区
 		rtxPreview    As RichTextBox      ' 渲染预览区（只读）
+		spSplit       As Splitter         ' the splitter between them in the Split view
 		'立即用当前源码刷新预览
 		Declare Sub Render()
 		#ifndef ReadProperty_Off

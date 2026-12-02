@@ -38,29 +38,6 @@ Dim Shared As WString * 4096 MD_SAMPLE = "# MFF Markdown 控件" & !"\n\n" & _
 "嵌入图片（PNG/JPG 直嵌，BMP 自动转 PNG）：![示例图](sample.png)" & !"\n\n" & _
 "HTML 内联：<b>原样显示</b>。"
 
-'--- 生成演示用样例图（48x24 蓝底 PNG；已存在则跳过）
-Sub MakeDemoImage
-	If FileExists("sample.png") <> 0 Then Exit Sub
-	Dim token As ULONG_PTR = 0
-	Dim si As GdiplusStartupInput
-	si.GdiplusVersion = 1
-	GdiplusStartup(@token, @si, 0)
-	Dim pBmp As GpBitmap Ptr = 0
-	If GdipCreateBitmapFromScan0(48, 24, 0, PixelFormat24bppRGB, 0, @pBmp) = 0 AndAlso pBmp <> 0 Then
-		Dim pGr As GpGraphics Ptr = 0
-		If GdipGetImageGraphicsContext(Cast(GpImage Ptr, pBmp), @pGr) = 0 AndAlso pGr <> 0 Then
-			GdipGraphicsClear(pGr, &HFF2060C0)
-			GdipDeleteGraphics pGr
-		End If
-		Dim clsidPng As GUID
-		CLSIDFromString("{557CF406-1A04-11D3-9A73-0000F81EF32E}", @clsidPng)
-		Dim wsFile As WString * 16 = "sample.png"
-		GdipSaveImageToFile(Cast(GpImage Ptr, pBmp), StrPtr(wsFile), @clsidPng, 0)
-	End If
-	GdipDisposeImage Cast(GpImage Ptr, pBmp)
-	GdiplusShutdown token
-End Sub
-
 Type Form1 Extends Form
 	Declare Static Sub MdChange_(ByRef Designer As My.Sys.Object, ByRef Sender As Markdown)
 	Declare Sub MdChange(ByRef Sender As Markdown)
@@ -118,6 +95,10 @@ Constructor Form1
 		.ImageBasePath = CurDir
 		.Text = MD_SAMPLE
 		.SetBounds 10, 44, 866, 550
+		.Anchor.Left = AnchorStyle.asAnchor
+		.Anchor.Top = AnchorStyle.asAnchor
+		.Anchor.Right = AnchorStyle.asAnchor
+		.Anchor.Bottom = AnchorStyle.asAnchor
 		.Designer = @This
 		.OnChange = @MdChange_
 		.Parent = @This
@@ -161,7 +142,6 @@ End Sub
 
 Dim Shared frmMain As Form1
 
-MakeDemoImage()
 frmMain.MainForm = True
 frmMain.Show
 App.Run
