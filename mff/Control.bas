@@ -3590,10 +3590,26 @@ Namespace My.Sys.Forms
 		End Function
 
 		#ifdef __USE_GTK__
+			' A HorizontalBox or VerticalBox placed by its parent (in a GtkLayout or GtkFixed) is laid out with the size
+			' which the parent gave it, not with a larger allocation. The minimum size of a GtkBox is the sum of the
+			' size requests of its children, which the layout of the box sets from its own size: when the parent made
+			' the box smaller, the allocation of the same GTK layout pass still had the old minimum size, and the box
+			' gave its children the old sizes again, so it could never become smaller (#896)
+			Private Sub BoxAllocatedSize(widget As GtkWidget Ptr, ByRef AllocatedWidth As Integer, ByRef AllocatedHeight As Integer)
+				If GTK_IS_BOX(widget) = 0 Then Exit Sub
+				Dim As GtkWidget Ptr ParentWidget = gtk_widget_get_parent(widget)
+				If ParentWidget = 0 OrElse (GTK_IS_LAYOUT(ParentWidget) = 0 AndAlso GTK_IS_FIXED(ParentWidget) = 0) Then Exit Sub
+				Dim As gint iRequestWidth, iRequestHeight
+				gtk_widget_get_size_request(widget, @iRequestWidth, @iRequestHeight)
+				If iRequestWidth > 0 AndAlso AllocatedWidth > iRequestWidth Then AllocatedWidth = iRequestWidth
+				If iRequestHeight > 0 AndAlso AllocatedHeight > iRequestHeight Then AllocatedHeight = iRequestHeight
+			End Sub
+
 			Private Sub Control.Control_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 				Dim As Control Ptr Ctrl = Cast(Any Ptr, user_data)
 				If GTK_IS_LAYOUT(widget) OrElse GTK_IS_SCROLLED_WINDOW(widget) OrElse GTK_IS_BOX(widget) OrElse GTK_IS_DRAWING_AREA(widget) Then
 					Dim As Integer AllocatedWidth = allocation->width, AllocatedHeight = allocation->height
+					BoxAllocatedSize widget, AllocatedWidth, AllocatedHeight
 					'					#ifdef __USE_GTK3__
 					'						Dim As Integer AllocatedWidth = gtk_widget_get_allocated_width(widget), AllocatedHeight = gtk_widget_get_allocated_height(widget)
 					'					#else
@@ -3643,6 +3659,7 @@ Namespace My.Sys.Forms
 					'					#endif
 					#ifndef __USE_GTK4__
 						' GTK4: size changes are handled in Control_SizeAllocate (no layout changes while drawing)
+						BoxAllocatedSize widget, AllocatedWidth, AllocatedHeight
 						If AllocatedWidth <> Ctrl->AllocatedWidth Or AllocatedHeight <> Ctrl->AllocatedHeight Then
 							Ctrl->AllocatedWidth = AllocatedWidth
 							Ctrl->AllocatedHeight = AllocatedHeight
@@ -4058,6 +4075,76 @@ Namespace My.Sys.Forms
 			End Sub
 		#endif
 
+		#if defined(__USE_GTK__) AndAlso Not defined(__USE_GTK2__)
+			' The Margins of a HorizontalBox or VerticalBox are the margins of the box, like on Windows: across the box
+			' every child has them, along the box only the first child has the left (top) margin and only the last child
+			' the right (bottom) margin. Every child had all of them: there were Margins.Top + Margins.Bottom more between
+			' the rows of a VerticalBox than its Spacing
+			Sub Control.UpdateBoxChildMargins()
+				If widget = 0 OrElse GTK_IS_BOX(widget) = 0 Then Exit Sub
+				Dim As Boolean Horizontal = gtk_orientable_get_orientation(GTK_ORIENTABLE(widget)) = GTK_ORIENTATION_HORIZONTAL
+				Dim As GtkWidget Ptr FirstChild, LastChild, Child
+				' The first and the last visible child in the order on the screen
+				#ifdef __USE_GTK4__
+					Child = gtk_widget_get_first_child(widget)
+					Do While Child
+						If gtk_widget_get_visible(Child) Then
+							If FirstChild = 0 Then FirstChild = Child
+							LastChild = Child
+						End If
+						Child = gtk_widget_get_next_sibling(Child)
+					Loop
+				#else
+					' The children packed at the end are after the ones packed at the start, the first of them is the last one
+					Dim As GList Ptr Children = gtk_container_get_children(GTK_CONTAINER(widget)), Item
+					Dim As GtkWidget Ptr LastStart, FirstEnd, LastEnd
+					Dim As gboolean bExpand, bFill
+					Dim As guint iPadding
+					Dim As GtkPackType PackType
+					Item = Children
+					Do While Item
+						Child = Item->data
+						If gtk_widget_get_visible(Child) Then
+							gtk_box_query_child_packing(GTK_BOX(widget), Child, @bExpand, @bFill, @iPadding, @PackType)
+							If PackType = GTK_PACK_END Then
+								If FirstEnd = 0 Then FirstEnd = Child
+								LastEnd = Child
+							Else
+								If FirstChild = 0 Then FirstChild = Child
+								LastStart = Child
+							End If
+						End If
+						Item = Item->next
+					Loop
+					g_list_free(Children)
+					If FirstChild = 0 Then FirstChild = LastEnd
+					LastChild = IIf(FirstEnd, FirstEnd, LastStart)
+				#endif
+				For i As Integer = 0 To ControlCount - 1
+					Dim As Control Ptr Ctrl = Controls[i]
+					Child = IIf(Ctrl->containerwidget, Ctrl->containerwidget, IIf(Ctrl->scrolledwidget, Ctrl->scrolledwidget, IIf(Ctrl->overlaywidget, Ctrl->overlaywidget, IIf(Ctrl->layoutwidget AndAlso gtk_widget_get_parent(Ctrl->layoutwidget) <> Ctrl->widget, Ctrl->layoutwidget, IIf(Ctrl->eventboxwidget, Ctrl->eventboxwidget, Ctrl->widget)))))
+					Do While Child AndAlso gtk_widget_get_parent(Child) <> widget
+						Child = gtk_widget_get_parent(Child)
+					Loop
+					If Child = 0 Then Continue For
+					Dim As Integer iLeft = Ctrl->ExtraMargins.Left, iTop = Ctrl->ExtraMargins.Top, iRight = Ctrl->ExtraMargins.Right, iBottom = Ctrl->ExtraMargins.Bottom
+					If Horizontal Then
+						iTop += Margins.Top: iBottom += Margins.Bottom
+						If Child = FirstChild Then iLeft += Margins.Left
+						If Child = LastChild Then iRight += Margins.Right
+					Else
+						iLeft += Margins.Left: iRight += Margins.Right
+						If Child = FirstChild Then iTop += Margins.Top
+						If Child = LastChild Then iBottom += Margins.Bottom
+					End If
+					gtk_widget_set_margin_left(Child, ScaleX(iLeft))
+					gtk_widget_set_margin_top(Child, ScaleY(iTop))
+					gtk_widget_set_margin_right(Child, ScaleX(iRight))
+					gtk_widget_set_margin_bottom(Child, ScaleY(iBottom))
+				Next
+			End Sub
+		#endif
+
 		Sub Control.GetMax(ByRef MaxWidth As Integer, ByRef MaxHeight As Integer, bAutoSize As Boolean)
 			MaxWidth = 0
 			MaxHeight = 0
@@ -4186,6 +4273,10 @@ Namespace My.Sys.Forms
 					#endif
 					Exit Sub
 				End If
+				#ifndef __USE_GTK2__
+					' A child was shown or hidden: the first and the last child can be others
+					If GTK_IS_BOX(widget) Then UpdateBoxChildMargins
+				#endif
 			#endif
 			Dim As Control Ptr Ptr ListLeft, ListRight, ListTop, ListBottom, ListClient
 			Dim As Integer i,LeftCount = 0, RightCount = 0, TopCount = 0, BottomCount = 0, ClientCount = 0
@@ -4193,6 +4284,13 @@ Namespace My.Sys.Forms
 			Dim As Integer aLeft, aTop, aWidth, aHeight
 			If iClientWidth = -1 Then iClientWidth = ClientWidth
 			If iClientHeight = -1 Then iClientHeight = ClientHeight
+			#ifdef __USE_GTK__
+				' The children of a GroupBox (GtkFrame) are moved 20 up (Component.Move), because their positions count from
+				' the top of the frame, its caption included, like on Windows. The client height is the one of the area under
+				' the caption: without the caption the controls aligned to the bottom were 20 too high and an AutoSize
+				' GroupBox was 20 too high, with an empty space under its controls
+				If widget AndAlso GTK_IS_FRAME(widget) AndAlso iClientHeight > 0 Then iClientHeight += 20
+			#endif
 			'If ClassName = "ScrollControl" Then iClientWidth = Width: iClientHeight = Height
 			If iClientWidth <= 0 OrElse iClientHeight <= 0 Then Exit Sub
 			#if defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
@@ -4440,7 +4538,10 @@ Namespace My.Sys.Forms
 
 				#ifdef __USE_GTK__
 					If GTK_IS_BOX(widget) Then
-						If Height > MaxHeight + Height - iClientHeight Then
+						' The height of an alClient, alLeft or alRight box is given by its parent: making it smaller
+						' here aligned the parent again, which gave the box its height back, on every draw
+						If FAlign = DockStyle.alClient OrElse FAlign = DockStyle.alLeft OrElse FAlign = DockStyle.alRight Then
+						ElseIf Height > MaxHeight + Height - iClientHeight Then
 							If MaxHeight + Height - iClientHeight <> 0 Then
 								Height = MaxHeight + Height - iClientHeight
 								#ifndef __USE_GTK2__
@@ -4809,6 +4910,9 @@ Namespace My.Sys.Forms
 									gtk_box_pack_start(GTK_BOX(widget), Ctrlwidget, False, False, 0)
 								#endif
 							End If
+							#ifndef __USE_GTK2__
+								UpdateBoxChildMargins
+							#endif
 							bAdded = True
 						End If
 					End If

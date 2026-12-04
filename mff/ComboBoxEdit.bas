@@ -190,8 +190,10 @@ Namespace My.Sys.Forms
 						g_object_set_data(G_OBJECT(widget), "@@@Control2", @This)
 						g_object_set_data(G_OBJECT(gtk_bin_get_child(GTK_BIN(DropDownWidget))), "@@@Control2", @This)
 					End If
+					' The designer shows the name in an empty combo box. Not in a program: the name was an item of the list
+					'and made the combo box wider
 					Dim As GtkTreeIter Iter
-					If gtk_tree_model_get_iter_first(gtk_combo_box_get_model(GTK_COMBO_BOX(widget)), @Iter) = False Then
+					If FDesignMode AndAlso gtk_tree_model_get_iter_first(gtk_combo_box_get_model(GTK_COMBO_BOX(widget)), @Iter) = False Then
 						This.Clear
 						This.AddItem *FName: This.ItemIndex = 0
 					End If
@@ -918,6 +920,20 @@ Namespace My.Sys.Forms
 			DropDownListWidget = gtk_combo_box_text_new()
 			WatchWeakPointer Cast(Any Ptr Ptr, @DropDownWidget)
 			WatchWeakPointer Cast(Any Ptr Ptr, @DropDownListWidget)
+			' Like TextBox: without it the entry was at least 150 pixels wide (a narrow combo box became wider than its bounds)
+			gtk_entry_set_width_chars(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(DropDownWidget))), 0)
+			#ifndef __USE_GTK4__
+				' Like on Windows the text of the chosen item is cut at the width of the combo box: else the combo box
+				'(without an edit box) was at least as wide as its longest item and became wider than its bounds
+				Scope
+					Dim As GList Ptr Cells = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(DropDownListWidget)), Cell = Cells
+					Do While Cell
+						If GTK_IS_CELL_RENDERER_TEXT(Cell->data) Then g_object_set(G_OBJECT(Cell->data), "ellipsize", PANGO_ELLIPSIZE_END, NULL)
+						Cell = Cell->next
+					Loop
+					g_list_free(Cells)
+				End Scope
+			#endif
 			widget = DropDownListWidget
 			eventboxwidget = gtk_event_box_new()
 			gtk_container_add(GTK_CONTAINER(eventboxwidget), widget)
