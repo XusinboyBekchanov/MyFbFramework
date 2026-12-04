@@ -698,11 +698,15 @@ Namespace My.Sys.Forms
 				ToolTipHandle       As HWND
 			#endif
 			Declare Sub GetMax(ByRef MaxWidth As Integer, ByRef MaxHeight As Integer, bAutoSize As Boolean = False)
-			#ifdef __USE_GTK__
-				Declare Sub GetMinimumSize(ByRef MinWidth As Integer, ByRef MinHeight As Integer)
+			#if defined(__USE_GTK__) AndAlso Not defined(__USE_GTK2__)
+				Declare Sub UpdateBoxChildMargins()
 			#endif
 			Declare Virtual Sub ProcessMessageAfter(ByRef message As Message)
 		Public:
+			#ifdef __USE_GTK__
+				'Returns the own minimum size of the control (without the size given by SetBounds) (Linux only).
+				Declare Sub GetMinimumSize(ByRef MinWidth As Integer, ByRef MinHeight As Integer)
+			#endif
 			Declare Virtual Sub ProcessMessage(ByRef message As Message)
 			'Canvas is all about drawing in a container (Windows, Linux, Android, Web, macOS, iOS).
 			Canvas        As My.Sys.Drawing.Canvas
