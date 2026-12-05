@@ -50,7 +50,9 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 		#elseif defined(__USE_GTK__)
 			Declare Static Function OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
-			Declare Static Function OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			#ifdef __USE_GTK2__
+				Declare Static Function OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			#endif
 		#endif
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)
 		Declare Sub PaintQR

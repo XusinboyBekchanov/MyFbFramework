@@ -167,11 +167,15 @@ Namespace My.Sys.Forms
 		FChecked = Value
 		If FHandle Then
 			#ifdef __USE_GTK__
+				'Setting Checked does not raise OnClick, like BM_SETCHECK on Windows: "toggled" is emitted here too
+				'(the button of the group which becomes unchecked is skipped by RadioButton_Toggled)
+				g_signal_handlers_block_by_func(G_OBJECT(widget), G_CALLBACK(@RadioButton_Toggled), @This)
 				#ifdef __USE_GTK4__
 					gtk_check_button_set_active(GTK_CHECK_BUTTON(widget), Value)
 				#else
 					gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(widget), Value)
 				#endif
+				g_signal_handlers_unblock_by_func(G_OBJECT(widget), G_CALLBACK(@RadioButton_Toggled), @This)
 			#elseif defined(__USE_WINAPI__)
 				Perform(BM_SETCHECK, FChecked, 0)
 				If FChecked Then
@@ -378,6 +382,13 @@ Namespace My.Sys.Forms
 	#ifdef __USE_GTK__
 		Private Sub RadioButton.RadioButton_Toggled(widget As GtkToggleButton Ptr, user_data As Any Ptr)
 			Dim As RadioButton Ptr but = user_data
+			'"toggled" is emitted also for the button of the group which becomes unchecked; on Windows only
+			'the clicked button gets BN_CLICKED
+			#ifdef __USE_GTK4__
+				If gtk_check_button_get_active(GTK_CHECK_BUTTON(widget)) = 0 Then Exit Sub
+			#else
+				If gtk_toggle_button_get_active(widget) = 0 Then Exit Sub
+			#endif
 			If but->OnClick Then but->OnClick(*but->Designer, *but)
 		End Sub
 	#endif

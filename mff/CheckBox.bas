@@ -151,11 +151,14 @@ Namespace My.Sys.Forms
 		FChecked = Value
 		If FHandle Then
 			#ifdef __USE_GTK__
+				'Setting Checked does not raise OnClick, like BM_SETCHECK on Windows: "toggled" is emitted here too
+				g_signal_handlers_block_by_func(G_OBJECT(widget), G_CALLBACK(@CheckBox_Toggled), @This)
 				#ifdef __USE_GTK4__
 					gtk_check_button_set_active(GTK_CHECK_BUTTON(widget), Value)
 				#else
 					gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(widget), Value)
 				#endif
+				g_signal_handlers_unblock_by_func(G_OBJECT(widget), G_CALLBACK(@CheckBox_Toggled), @This)
 			#elseif defined(__USE_WINAPI__)
 				Perform(BM_SETCHECK, FChecked, 0)
 			#elseif defined(__USE_JNI__)

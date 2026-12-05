@@ -660,7 +660,12 @@ Namespace My.Sys.Forms
 			With QControl(Ctrl)
 				#ifdef __USE_GTK__
 					If GTK_IS_TOGGLE_TOOL_BUTTON(Widget) Then
+						'gtk_toggle_tool_button_set_active emits "clicked" (GTK2, GTK3): OnClick is raised once, below,
+						'like TB_CHECKBUTTON on Windows, and OnButtonClick of the toolbar is not raised
+						'(ToolButtonClicked is the handler of the button with this data)
+						g_signal_handlers_block_matched(G_OBJECT(Widget), G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, @This)
 						gtk_toggle_tool_button_set_active(GTK_TOGGLE_TOOL_BUTTON(Widget), Value)
+						g_signal_handlers_unblock_matched(G_OBJECT(Widget), G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, @This)
 						If OnClick Then OnClick(*Designer, This)
 					End If
 				#elseif defined(__USE_WINAPI__)
@@ -761,6 +766,9 @@ Namespace My.Sys.Forms
 				' The whole button (tbsWholeDropdown) only shows its menu (on_popup_menu), like on Windows:
 				' its own click is not raised, otherwise the command runs while the menu is open
 				If (tbut->Style And tbsWholeDropdown) = tbsWholeDropdown AndAlso tbut->DropDownMenu.Count > 0 Then Exit Sub
+				' The button of a group which becomes unchecked when another one is checked is clicked by GTK too (GTK2, GTK3);
+				' on Windows only the checked button raises the click
+				If GTK_IS_RADIO_TOOL_BUTTON(gtoolbutton) AndAlso gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(gtoolbutton)) = 0 Then Exit Sub
 				If tbut->OnClick Then tbut->OnClick(*tbut->Designer, *tbut)
 				If tbut->Ctrl AndAlso *tbut->Ctrl Is ToolBar Then
 					Dim As ToolBar Ptr tb = Cast(ToolBar Ptr, tbut->Ctrl)

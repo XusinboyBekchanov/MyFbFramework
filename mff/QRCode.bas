@@ -262,15 +262,18 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 
-		Private Function QRCode.OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
-			'The expose event carries no cairo context: create one for the window,
-			'draw, and destroy it (the CalendarEx pattern - a GdkWindow is not a
-			'cairo_t and passing it over drew into garbage).
-			Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
-			QRCode.OnDraw(widget, cr, data1)
-			cairo_destroy(cr)
-			Return False
-		End Function
+		#ifdef __USE_GTK2__
+			'"expose-event" is a signal of GTK2 only (GTK3 and GTK4 use "draw")
+			Private Function QRCode.OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+				'The expose event carries no cairo context: create one for the window,
+				'draw, and destroy it (the CalendarEx pattern - a GdkWindow is not a
+				'cairo_t and passing it over drew into garbage).
+				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
+				QRCode.OnDraw(widget, cr, data1)
+				cairo_destroy(cr)
+				Return False
+			End Function
+		#endif
 	#endif
 
 	'=====================================================================
