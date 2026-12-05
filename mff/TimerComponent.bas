@@ -5,7 +5,7 @@
 '################################################################################
 
 #include once "TimerComponent.bi"
-
+ 
 #if defined(__USE_WASM__) OrElse defined(__USE_APPLE__)
 	Declare Sub TimerComponent_OnTimer(Id As Integer)
 #endif
@@ -61,34 +61,57 @@ Namespace My.Sys.Forms
 	End Property
 	
 	Private Property TimerComponent.Enabled(Value As Boolean)
+		'A timer that runs already is restarted: a second one would never be freed, and an event handler that
+		'enables its timer again would double the timers at every tick
 		FEnabled = Value
 		If FInterval <> 0 AndAlso Not FDesignMode Then
 			#ifdef __USE_GTK__
 				If FEnabled Then
+					If ID Then
+						G_SOURCE_REMOVE(ID)
+						TimersList.Remove TimersList.IndexOf(ID)
+					End If
 					ID = g_timeout_add(Interval, Cast(GSourceFunc, @TimerProc), Cast(gpointer, @This))
 					TimersList.Add ID, @This
 				Else
-					TimersList.Remove TimersList.IndexOf(ID)
+					If ID Then
+						G_SOURCE_REMOVE(ID)
+						TimersList.Remove TimersList.IndexOf(ID)
+					End If
+					ID = 0
 				End If
 			#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 				If FEnabled Then
+					If ID <> 0 Then StopTimer(@This)
 					StartTimer(@This, FInterval)
+					ID = 1
 				Else
 					StopTimer(@This)
+					ID = 0
 				End If
 			#elseif defined(__USE_APPLE__)
 				If FEnabled Then
+					If ID <> 0 Then mffTimerStop(@This)
 					mffTimerStart(@This, FInterval)
+					ID = 1
 				Else
-					mffTimerStop(@This)
+					If ID <> 0 Then mffTimerStop(@This)
+					ID = 0
 				End If
 			#elseif defined(__USE_WINAPI__)
 				If FEnabled Then
+					If ID Then
+						KillTimer NULL, ID
+						TimersList.Remove TimersList.IndexOf(ID)
+					End If
 					ID = SetTimer(NULL, 0, Interval, @TimerProc)
 					TimersList.Add ID, @This
 				Else
-					If ID Then KillTimer NULL, ID
-					TimersList.Remove TimersList.IndexOf(ID)
+					If ID Then
+						KillTimer NULL, ID
+						TimersList.Remove TimersList.IndexOf(ID)
+					End If
+					ID = 0                                 'Windows hands the number out again: it must not be used later
 				End If
 			#endif
 		End If
@@ -115,8 +138,10 @@ Namespace My.Sys.Forms
 					ID = g_timeout_add(Interval, Cast(GSourceFunc, @TimerProc), Cast(gpointer, @This))
 				#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 					StartTimer(@This, FInterval)
+					ID = 1
 				#elseif defined(__USE_APPLE__)
 					mffTimerStart(@This, FInterval)
+					ID = 1
 				#elseif defined(__USE_WINAPI__)
 					ID = SetTimer(NULL, 0, Interval, @TimerProc)
 				#endif
