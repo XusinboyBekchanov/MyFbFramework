@@ -85,7 +85,7 @@ Namespace My.Sys.Forms
 		Dim isHot As Boolean = False        'the mouse is over the client
 		Dim isFocused As Boolean = False
 		Dim isPressed As Boolean = False    'a live left press (capture held)
-		Dim FDefault As Boolean = False  'appearance only
+		Dim m_IsDefault As Boolean = False  'appearance only
 		Dim m_ID As Long = 0                'host command id, reported by OnClick
 		'Set when a WM_KEYDOWN we consume will be followed by a WM_CHAR, so that
 		'character can be swallowed too; without it the system BEEPS on every
@@ -218,8 +218,8 @@ Namespace My.Sys.Forms
 		Declare Property GlyphFontPoint(Value As Integer)
 		'Appearance only: draws DefaultBorderColor over whichever mood's border
 		'would have been used, and does nothing else
-		Declare Property Default As Boolean
-		Declare Property Default(Value As Boolean)
+		Declare Property IsDefault As Boolean
+		Declare Property IsDefault(Value As Boolean)
 		'Host command id, reported by OnClick
 		Declare Property ID As Long
 		Declare Property ID(Value As Long)
@@ -247,10 +247,7 @@ Namespace My.Sys.Forms
 		'default (Application.DefaultCornerRadius), 0 = square corners
 		Declare Property CornerCurvature As Long
 		Declare Property CornerCurvature(Value As Long)
-			'Indicates whether a command button is the Cancel button on a form (Windows only).
-		Declare Property Cancel As Boolean
-		Declare Property Cancel(Value As Boolean)
-		'Returns/sets the caption of the control (Windows, Linux, Android, Web, macOS, iOS).
+		'Returns/sets the caption of the control, the same as Text (Windows, Linux, Android, Web, macOS, iOS).
 		Declare Property Caption ByRef As WString
 		Declare Property Caption(ByRef Value As WString)
 		'Returns/sets the tab order of an object within its parent form (Windows only).

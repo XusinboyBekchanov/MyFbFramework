@@ -16,13 +16,13 @@
 		Declare Constructor
 		Declare Sub chkDark_Check(ByRef Sender As CheckBox)
 		Declare Sub btn_Click(ByRef Sender As Button)
-		Dim As Button btnPlain  
-		Dim As Button btnGlyph, btnGlyphRemove 
+		Dim As Button btnPlain
+		Dim As Button btnGlyph, btnGlyphRemove
 		Dim As Button btnDefault
-		Dim As Button btnDisabled 
-		Dim As Button btnRight 
+		Dim As Button btnDisabled
+		Dim As Button btnRight
 		Dim As TextBox txtLog
-		Dim As CheckBox chkDark 
+		Dim As CheckBox chkDark
 	End Type
 	
 	Constructor Form1Type
@@ -69,13 +69,13 @@
 			.OnClick = Cast(Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Button), @btn_Click)
 		End With
 		
-		' btnGlyph — 左字形格：Add 图标（Fluent 码位），格宽声明、从不测量
+		' btnGlyphRemove — 右字形格：Remove 图标，与 btnGlyph 拼成一组（共用一条边框）
 		With btnGlyphRemove
 			.Name = "btnGlyphRemove"
 			.Text = "Remove"
-			.SetBounds 93, 56, 80, 35
+			.SetBounds 95, 56, 80, 35
 			.SetCornerRadii 0, 20, 20, 0
-			.GlyphRight = WChr(&hE108)         '右格字形（V 形）
+			.GlyphRight = WChr(&hE108)         '右格字形
 			.TextAlign = baLeft                'baLeft/baCenter/baRight
 			.Designer = @This
 			.Parent = @This
@@ -97,7 +97,7 @@
 			.Name = "btnDefault"
 			.Text = "Default (accent border)"
 			.SetBounds 16, 96, 240, 35
-			.Default = True
+			.IsDefault = True
 			.DefaultBorderColor = PRGB(0, 120, 215)
 			.Designer = @This
 			.Parent = @This

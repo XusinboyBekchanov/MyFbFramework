@@ -23,6 +23,8 @@ Namespace My.Sys.Forms
 		#elseif defined(__USE_WINAPI__)
 			Declare Static Sub TimerProc(hwnd As HWND, uMsg As UINT, idEvent As Integer, dwTime As DWORD)
 		#endif
+		Declare Sub StopRunning
+		Declare Sub StartRunning
 	Public:
 		ID            As Integer
 		#ifndef ReadProperty_Off

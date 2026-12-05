@@ -338,7 +338,7 @@
 	Private Sub Button.ResolvedColors(ByRef clrBack As ULong, ByRef clrFore As ULong, ByRef clrBorder As ULong, ByRef clrIcon As ULong)
 		Dim mood As ButtonMoods = ResolvedMood()
 		If ThemeColors(mood, clrBack, clrFore, clrBorder, clrIcon) Then
-			If FDefault Then clrBorder = m_DefaultBorderColor
+			If m_IsDefault Then clrBorder = m_DefaultBorderColor
 			Exit Sub
 		End If
 		Select Case mood
@@ -363,7 +363,7 @@
 			clrBorder = m_BorderColor
 			clrIcon = m_IconColor
 		End Select
-		If FDefault Then clrBorder = m_DefaultBorderColor
+		If m_IsDefault Then clrBorder = m_DefaultBorderColor
 	End Sub
 
 	'== Painting ============================================================================
@@ -1024,14 +1024,14 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 		Refresh
 	End Property
 
-	Private Property Button.Default As Boolean
-		Return FDefault
+	Private Property Button.IsDefault As Boolean
+		Return m_IsDefault
 	End Property
 
-	Private Property Button.Default(Value As Boolean)
+	Private Property Button.IsDefault(Value As Boolean)
 		'SILENT and cheap: only the border colour changes, so it never
 		're-measures
-		FDefault = Value
+		m_IsDefault = Value
 		Refresh
 	End Property
 
@@ -1388,13 +1388,11 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 
 	#ifndef ReadProperty_Off
 		Private Function Button.ReadProperty(ByRef PropertyName As String) As Any Ptr
-			Select Case PropertyName
-			Case "ID": Return @m_ID
-			Case "caption": Return Cast(Any Ptr, This.FText)
-			Case "default": Return Cast(Any Ptr, @FDefault)
-			Case "style": Return @FStyle
+			Select Case LCase(PropertyName)
+			Case "caption": Return FText
+			Case "id": Return @m_ID
+			Case "isdefault": Return @m_IsDefault
 			Case "tabindex": Return @FTabIndex
-			Case "text": Return Cast(Any Ptr, This.FText)
 			End Select
 			Return Base.ReadProperty(PropertyName)
 		End Function
@@ -1402,13 +1400,14 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 
 	#ifndef WriteProperty_Off
 		Private Function Button.WriteProperty(ByRef PropertyName As String, Value As Any Ptr) As Boolean
-			Select Case PropertyName
-			Case "default": Default = QBoolean(Value): Return True
-			Case "ID": ID = QInteger(Value): Return True
-			Case "caption": If Value <> 0 Then This.Text = QWString(Value)
-			Case "tabindex": If Value <> 0 Then This.TabIndex = QInteger(Value)
-			Case "text": If Value <> 0 Then This.Text = QWString(Value)
-			End Select
+			If Value <> 0 Then
+				Select Case LCase(PropertyName)
+				Case "caption": This.Text = QWString(Value): Return True
+				Case "id": ID = QInteger(Value): Return True
+				Case "isdefault": IsDefault = QBoolean(Value): Return True
+				Case "tabindex": TabIndex = QInteger(Value): Return True
+				End Select
+			End If
 			Return Base.WriteProperty(PropertyName, Value)
 		End Function
 	#endif
