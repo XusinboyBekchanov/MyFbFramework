@@ -56,42 +56,48 @@ Namespace My.Sys.Forms
 		End Sub
 	#endif
 	
+	'Frees the running timer, if any; ID is 0 afterwards, because Windows and GLib hand the number out again
+	Private Sub TimerComponent.StopRunning
+		#ifdef __USE_GTK__
+			If ID Then
+				g_source_remove_(ID)
+				TimersList.Remove TimersList.IndexOf(ID)
+			End If
+		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+			StopTimer(@This)
+		#elseif defined(__USE_WINAPI__)
+			If ID Then
+				KillTimer NULL, ID
+				TimersList.Remove TimersList.IndexOf(ID)
+			End If
+		#endif
+		ID = 0
+	End Sub
+	
+	'A timer that runs already is stopped first: a second one would never be freed, and an event handler that
+	'enables its timer again would double the timers at every tick
+	Private Sub TimerComponent.StartRunning
+		StopRunning
+		If FEnabled AndAlso CBool(FInterval > 0) AndAlso Not FDesignMode Then
+			#ifdef __USE_GTK__
+				ID = g_timeout_add(FInterval, Cast(GSourceFunc, @TimerProc), Cast(gpointer, @This))
+				TimersList.Add ID, @This
+			#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+				StartTimer(@This, FInterval)
+			#elseif defined(__USE_WINAPI__)
+				ID = SetTimer(NULL, 0, FInterval, @TimerProc)
+				If ID Then TimersList.Add ID, @This
+			#endif
+		End If
+	End Sub
+	
 	Private Property TimerComponent.Enabled As Boolean
 		Return FEnabled
 	End Property
 	
 	Private Property TimerComponent.Enabled(Value As Boolean)
 		FEnabled = Value
-		If FInterval <> 0 AndAlso Not FDesignMode Then
-			#ifdef __USE_GTK__
-				If FEnabled Then
-					ID = g_timeout_add(Interval, Cast(GSourceFunc, @TimerProc), Cast(gpointer, @This))
-					TimersList.Add ID, @This
-				Else
-					TimersList.Remove TimersList.IndexOf(ID)
-				End If
-			#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
-				If FEnabled Then
-					StartTimer(@This, FInterval)
-				Else
-					StopTimer(@This)
-				End If
-			#elseif defined(__USE_APPLE__)
-				If FEnabled Then
-					mffTimerStart(@This, FInterval)
-				Else
-					mffTimerStop(@This)
-				End If
-			#elseif defined(__USE_WINAPI__)
-				If FEnabled Then
-					ID = SetTimer(NULL, 0, Interval, @TimerProc)
-					TimersList.Add ID, @This
-				Else
-					If ID Then KillTimer NULL, ID
-					TimersList.Remove TimersList.IndexOf(ID)
-				End If
-			#endif
-		End If
+		If FEnabled Then StartRunning Else StopRunning
 	End Property
 	
 	Private Property TimerComponent.Interval As Integer
@@ -100,29 +106,7 @@ Namespace My.Sys.Forms
 	
 	Private Property TimerComponent.Interval(Value As Integer)
 		FInterval = Value
-		If FEnabled AndAlso Not FDesignMode Then
-			TimersList.Remove TimersList.IndexOf(ID)
-			#ifdef __USE_WINAPI__
-				If ID Then KillTimer NULL, ID
-			#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
-				StopTimer(@This)
-			#elseif defined(__USE_APPLE__)
-				mffTimerStop(@This)
-			#endif
-			ID = 0
-			If FInterval > 0 Then
-				#ifdef __USE_GTK__
-					ID = g_timeout_add(Interval, Cast(GSourceFunc, @TimerProc), Cast(gpointer, @This))
-				#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
-					StartTimer(@This, FInterval)
-				#elseif defined(__USE_APPLE__)
-					mffTimerStart(@This, FInterval)
-				#elseif defined(__USE_WINAPI__)
-					ID = SetTimer(NULL, 0, Interval, @TimerProc)
-				#endif
-				TimersList.Add ID, @This
-			End If
-		End If
+		If FEnabled Then StartRunning
 	End Property
 	
 	Private Operator TimerComponent.Cast As Any Ptr
@@ -140,11 +124,6 @@ Namespace My.Sys.Forms
 	
 	Private Destructor TimerComponent
 		Enabled = False
-		#if defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
-			StopTimer(@This)
-		#elseif defined(__USE_APPLE__)
-			mffTimerStop(@This)
-		#endif
 	End Destructor
 End Namespace
 

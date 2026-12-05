@@ -625,13 +625,13 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 	Private Sub Button.tmrHotTrack_Timer(ByRef Sender As TimerComponent)
 		#ifdef __USE_WINAPI__
 			If FHandle = 0 Then Exit Sub
-			Dim pt As POINT
+			Dim pt As Point
 			GetCursorPos(@pt)
 			'the raw API: Control.ScreenToClient (MFF Point) shadows the name here
 			..ScreenToClient(FHandle, @pt)
-			Dim rc As RECT
+			Dim rc As Rect
 			GetClientRect(FHandle, @rc)
-			Dim bInside As Boolean = pt.x >= rc.Left AndAlso pt.x < rc.Right AndAlso pt.y >= rc.Top AndAlso pt.y < rc.Bottom
+			Dim bInside As Boolean = pt.X >= rc.Left AndAlso pt.X < rc.Right AndAlso pt.Y >= rc.Top AndAlso pt.Y < rc.Bottom
 			If bInside <> isHot Then
 				isHot = bInside
 				If isPressed AndAlso bInside = False Then CancelPress
@@ -646,7 +646,7 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 			If GTK_IS_WIDGET(widget) Then gtk_widget_queue_draw(widget)
 		#elseif defined(__USE_WINAPI__)
 			If FHandle Then
-				InvalidateRect(FHandle, NULL, TRUE)
+				InvalidateRect(FHandle, NULL, True)
 				UpdateWindow FHandle
 			End If
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__)
@@ -1388,9 +1388,11 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 
 	#ifndef ReadProperty_Off
 		Private Function Button.ReadProperty(ByRef PropertyName As String) As Any Ptr
-			Select Case PropertyName
-			Case "IsDefault": Return @m_IsDefault
-			Case "ID": Return @m_ID
+			Select Case LCase(PropertyName)
+			Case "caption": Return FText
+			Case "id": Return @m_ID
+			Case "isdefault": Return @m_IsDefault
+			Case "tabindex": Return @FTabIndex
 			End Select
 			Return Base.ReadProperty(PropertyName)
 		End Function
@@ -1398,14 +1400,42 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 
 	#ifndef WriteProperty_Off
 		Private Function Button.WriteProperty(ByRef PropertyName As String, Value As Any Ptr) As Boolean
-			Select Case PropertyName
-			Case "IsDefault": IsDefault = QBoolean(Value): Return True
-			Case "ID": ID = QInteger(Value): Return True
-			End Select
+			If Value <> 0 Then
+				Select Case LCase(PropertyName)
+				Case "caption": This.Text = QWString(Value): Return True
+				Case "id": ID = QInteger(Value): Return True
+				Case "isdefault": IsDefault = QBoolean(Value): Return True
+				Case "tabindex": TabIndex = QInteger(Value): Return True
+				End Select
+			End If
 			Return Base.WriteProperty(PropertyName, Value)
 		End Function
 	#endif
 
+	Private Property Button.Caption ByRef As WString
+		Return This.Text
+	End Property
+	
+	Private Property Button.Caption(ByRef Value As WString)
+		This.Text = Value
+	End Property
+	
+	Private Property Button.TabIndex As Integer
+		Return FTabIndex
+	End Property
+	
+	Private Property Button.TabIndex(Value As Integer)
+		ChangeTabIndex Value
+	End Property
+	
+	Private Property Button.TabStop As Boolean
+		Return FTabStop
+	End Property
+	
+	Private Property Button.TabStop(Value As Boolean)
+		ChangeTabStop Value
+	End Property
+	
 	Private Operator Button.Cast As My.Sys.Forms.Control Ptr
 		Return Cast(My.Sys.Forms.Control Ptr, @This)
 	End Operator
