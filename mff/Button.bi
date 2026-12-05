@@ -20,12 +20,12 @@
 
 Namespace My.Sys.Forms
 	#define QPushButton(__Ptr__) (*Cast(Button Ptr, __Ptr__))
-
+	
 	'COLORREF layout on every platform: R in bits 0..7 (shared with Progress.bi)
 	#ifndef PRGB
 		#define PRGB(r, g, b) (Cast(ULong, (r) Or ((g) Shl 8) Or ((b) Shl 16)))
 	#endif
-
+	
 	'Where the caption sits in the span between the two icon cells. The icon
 	'cells are PINNED to the padding and are never moved by the alignment - so
 	'with a left icon and baCenter the caption is centred on the LEFTOVER span,
@@ -35,7 +35,7 @@ Namespace My.Sys.Forms
 		baCenter
 		baRight
 	End Enum
-
+	
 	'Which of the four colour sets the painter uses: disabled > pressed > hot
 	'> idle. isDefault is deliberately NOT a mood - it overlays one colour,
 	'the border, on top of whichever mood resolved.
@@ -45,11 +45,11 @@ Namespace My.Sys.Forms
 		bmPressed
 		bmDisabled
 	End Enum
-
+	
 	'Polling timer that guarantees hot-tracking is cleared when the mouse
 	'leaves the control
 	Private Const BUTTON_HOTTRACK_MS As Long = 100
-
+	
 	'Default geometry (logical pixels; device values scale by nScale). The two
 	'THICKNESS values are NOT DPI-scaled: a hairline stays a hairline.
 	Private Const BUTTON_DEFAULT_PADLEFT As Long = 12
@@ -71,11 +71,11 @@ Namespace My.Sys.Forms
 	Private Const BUTTON_DEFAULT_FOCUSGAP As Long = 2
 	Private Const BUTTON_DEFAULT_FOCUSTHICK As Long = 1
 	Private Const BUTTON_DEFAULT_GLYPHPOINT As Long = 12
-
+	
 	'`Button` is an owner-drawn command button Control within the MyFbFramework,
 	'part of the freeBasic framework (Windows, Linux, WASM, Android).
 	Private Type Button Extends Control
-	Private:
+		Private:
 		'--- Content. The caption lives in the base Control's Text. ---
 		Dim FGlyphLeft As WString Ptr
 		Dim FGlyphRight As WString Ptr
@@ -85,7 +85,7 @@ Namespace My.Sys.Forms
 		Dim isHot As Boolean = False        'the mouse is over the client
 		Dim isFocused As Boolean = False
 		Dim isPressed As Boolean = False    'a live left press (capture held)
-		Dim m_IsDefault As Boolean = False  'appearance only
+		Dim FDefault As Boolean = False  'appearance only
 		Dim m_ID As Long = 0                'host command id, reported by OnClick
 		'Set when a WM_KEYDOWN we consume will be followed by a WM_CHAR, so that
 		'character can be swallowed too; without it the system BEEPS on every
@@ -143,10 +143,10 @@ Namespace My.Sys.Forms
 		'default button" a single visible outline on an otherwise borderless
 		'button
 		Dim m_DefaultBorderColor As ULong = PRGB(97, 175, 239)
-
+		
 		Dim nScale As Single = 0
 		Dim tmrHotTrack As TimerComponent
-
+		
 		#ifdef __USE_WINAPI__
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)
@@ -218,8 +218,8 @@ Namespace My.Sys.Forms
 		Declare Property GlyphFontPoint(Value As Integer)
 		'Appearance only: draws DefaultBorderColor over whichever mood's border
 		'would have been used, and does nothing else
-		Declare Property IsDefault As Boolean
-		Declare Property IsDefault(Value As Boolean)
+		Declare Property Default As Boolean
+		Declare Property Default(Value As Boolean)
 		'Host command id, reported by OnClick
 		Declare Property ID As Long
 		Declare Property ID(Value As Long)
@@ -243,10 +243,22 @@ Namespace My.Sys.Forms
 		Declare Property IconWidth(Value As Long)
 		Declare Property IconHeight As Long
 		Declare Property IconHeight(Value As Long)
-	'Corner RADIUS (logical pixels) of the chrome; -1 follows the framework
-	'default (Application.DefaultCornerRadius), 0 = square corners
-	Declare Property CornerCurvature As Long
-	Declare Property CornerCurvature(Value As Long)
+		'Corner RADIUS (logical pixels) of the chrome; -1 follows the framework
+		'default (Application.DefaultCornerRadius), 0 = square corners
+		Declare Property CornerCurvature As Long
+		Declare Property CornerCurvature(Value As Long)
+			'Indicates whether a command button is the Cancel button on a form (Windows only).
+		Declare Property Cancel As Boolean
+		Declare Property Cancel(Value As Boolean)
+		'Returns/sets the caption of the control (Windows, Linux, Android, Web, macOS, iOS).
+		Declare Property Caption ByRef As WString
+		Declare Property Caption(ByRef Value As WString)
+		'Returns/sets the tab order of an object within its parent form (Windows only).
+		Declare Property TabIndex As Integer
+		Declare Property TabIndex(Value As Integer)
+		'Returns/sets a value indicating whether a user can use the TAB key to give the focus to an object (Windows only).
+		Declare Property TabStop As Boolean
+		Declare Property TabStop(Value As Boolean)
 		Declare Property BorderThickness As Long
 		Declare Property BorderThickness(Value As Long)
 		Declare Property FocusGap As Long

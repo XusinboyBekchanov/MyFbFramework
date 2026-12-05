@@ -338,7 +338,7 @@
 	Private Sub Button.ResolvedColors(ByRef clrBack As ULong, ByRef clrFore As ULong, ByRef clrBorder As ULong, ByRef clrIcon As ULong)
 		Dim mood As ButtonMoods = ResolvedMood()
 		If ThemeColors(mood, clrBack, clrFore, clrBorder, clrIcon) Then
-			If m_IsDefault Then clrBorder = m_DefaultBorderColor
+			If FDefault Then clrBorder = m_DefaultBorderColor
 			Exit Sub
 		End If
 		Select Case mood
@@ -363,7 +363,7 @@
 			clrBorder = m_BorderColor
 			clrIcon = m_IconColor
 		End Select
-		If m_IsDefault Then clrBorder = m_DefaultBorderColor
+		If FDefault Then clrBorder = m_DefaultBorderColor
 	End Sub
 
 	'== Painting ============================================================================
@@ -625,13 +625,13 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 	Private Sub Button.tmrHotTrack_Timer(ByRef Sender As TimerComponent)
 		#ifdef __USE_WINAPI__
 			If FHandle = 0 Then Exit Sub
-			Dim pt As POINT
+			Dim pt As Point
 			GetCursorPos(@pt)
 			'the raw API: Control.ScreenToClient (MFF Point) shadows the name here
 			..ScreenToClient(FHandle, @pt)
-			Dim rc As RECT
+			Dim rc As Rect
 			GetClientRect(FHandle, @rc)
-			Dim bInside As Boolean = pt.x >= rc.Left AndAlso pt.x < rc.Right AndAlso pt.y >= rc.Top AndAlso pt.y < rc.Bottom
+			Dim bInside As Boolean = pt.X >= rc.Left AndAlso pt.X < rc.Right AndAlso pt.Y >= rc.Top AndAlso pt.Y < rc.Bottom
 			If bInside <> isHot Then
 				isHot = bInside
 				If isPressed AndAlso bInside = False Then CancelPress
@@ -646,7 +646,7 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 			If GTK_IS_WIDGET(widget) Then gtk_widget_queue_draw(widget)
 		#elseif defined(__USE_WINAPI__)
 			If FHandle Then
-				InvalidateRect(FHandle, NULL, TRUE)
+				InvalidateRect(FHandle, NULL, True)
 				UpdateWindow FHandle
 			End If
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__)
@@ -1024,14 +1024,14 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 		Refresh
 	End Property
 
-	Private Property Button.IsDefault As Boolean
-		Return m_IsDefault
+	Private Property Button.Default As Boolean
+		Return FDefault
 	End Property
 
-	Private Property Button.IsDefault(Value As Boolean)
+	Private Property Button.Default(Value As Boolean)
 		'SILENT and cheap: only the border colour changes, so it never
 		're-measures
-		m_IsDefault = Value
+		FDefault = Value
 		Refresh
 	End Property
 
@@ -1389,8 +1389,12 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 	#ifndef ReadProperty_Off
 		Private Function Button.ReadProperty(ByRef PropertyName As String) As Any Ptr
 			Select Case PropertyName
-			Case "IsDefault": Return @m_IsDefault
 			Case "ID": Return @m_ID
+			Case "caption": Return Cast(Any Ptr, This.FText)
+			Case "default": Return Cast(Any Ptr, @FDefault)
+			Case "style": Return @FStyle
+			Case "tabindex": Return @FTabIndex
+			Case "text": Return Cast(Any Ptr, This.FText)
 			End Select
 			Return Base.ReadProperty(PropertyName)
 		End Function
@@ -1399,13 +1403,40 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 	#ifndef WriteProperty_Off
 		Private Function Button.WriteProperty(ByRef PropertyName As String, Value As Any Ptr) As Boolean
 			Select Case PropertyName
-			Case "IsDefault": IsDefault = QBoolean(Value): Return True
+			Case "default": Default = QBoolean(Value): Return True
 			Case "ID": ID = QInteger(Value): Return True
+			Case "caption": If Value <> 0 Then This.Text = QWString(Value)
+			Case "tabindex": If Value <> 0 Then This.TabIndex = QInteger(Value)
+			Case "text": If Value <> 0 Then This.Text = QWString(Value)
 			End Select
 			Return Base.WriteProperty(PropertyName, Value)
 		End Function
 	#endif
 
+	Private Property Button.Caption ByRef As WString
+		Return This.Text
+	End Property
+	
+	Private Property Button.Caption(ByRef Value As WString)
+		This.Text = Value
+	End Property
+	
+	Private Property Button.TabIndex As Integer
+		Return FTabIndex
+	End Property
+	
+	Private Property Button.TabIndex(Value As Integer)
+		ChangeTabIndex Value
+	End Property
+	
+	Private Property Button.TabStop As Boolean
+		Return FTabStop
+	End Property
+	
+	Private Property Button.TabStop(Value As Boolean)
+		ChangeTabStop Value
+	End Property
+	
 	Private Operator Button.Cast As My.Sys.Forms.Control Ptr
 		Return Cast(My.Sys.Forms.Control Ptr, @This)
 	End Operator
