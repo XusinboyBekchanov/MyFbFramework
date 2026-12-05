@@ -3594,11 +3594,15 @@ Namespace My.Sys.Forms
 			' which the parent gave it, not with a larger allocation. The minimum size of a GtkBox is the sum of the
 			' size requests of its children, which the layout of the box sets from its own size: when the parent made
 			' the box smaller, the allocation of the same GTK layout pass still had the old minimum size, and the box
-			' gave its children the old sizes again, so it could never become smaller (#896)
+			' gave its children the old sizes again, so it could never become smaller (#896).
+			' The same for a box in a box (the VerticalBox of the theme list in the HorizontalBox of the colors of
+			' Options): the parent box sets the size of the child box before GTK allocates it again, and a draw of the
+			' child box with its old, larger allocation gave its children the old sizes again; their size requests
+			' were then the minimum size of the child box, which kept it larger after a fast resize
 			Private Sub BoxAllocatedSize(widget As GtkWidget Ptr, ByRef AllocatedWidth As Integer, ByRef AllocatedHeight As Integer)
 				If GTK_IS_BOX(widget) = 0 Then Exit Sub
 				Dim As GtkWidget Ptr ParentWidget = gtk_widget_get_parent(widget)
-				If ParentWidget = 0 OrElse (GTK_IS_LAYOUT(ParentWidget) = 0 AndAlso GTK_IS_FIXED(ParentWidget) = 0) Then Exit Sub
+				If ParentWidget = 0 OrElse (GTK_IS_LAYOUT(ParentWidget) = 0 AndAlso GTK_IS_FIXED(ParentWidget) = 0 AndAlso GTK_IS_BOX(ParentWidget) = 0) Then Exit Sub
 				Dim As gint iRequestWidth, iRequestHeight
 				gtk_widget_get_size_request(widget, @iRequestWidth, @iRequestHeight)
 				If iRequestWidth > 0 AndAlso AllocatedWidth > iRequestWidth Then AllocatedWidth = iRequestWidth

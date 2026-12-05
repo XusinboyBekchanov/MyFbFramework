@@ -459,16 +459,11 @@ Namespace My.Sys.Forms
 		Return FBorderStyle
 	End Property
 	
-	Private Property Form.BorderStyle(Value As FormBorderStyle)
-		FBorderStyle = Value
-		#ifdef __USE_JNI__
-			'None: without the action bar (the main form, a form in its own activity); a dialog form is shown by the next Show
-			ApplyAndroidStyle
-		#elseif defined(__USE_APPLE__)
-			If FHandle Then mffFormSetBorder(FHandle, Value)
-		#endif
-		#ifdef __USE_GTK__
-			Select Case Value
+	#ifdef __USE_GTK__
+		' A form with a fixed border cannot be resized on Windows. On GTK it can become larger, but not smaller than
+		'its size: the size is its minimum size
+		Private Sub Form.UpdateFixedSizeHints()
+			Select Case FBorderStyle
 			Case FormBorderStyle.None, FormBorderStyle.FixedToolWindow, FormBorderStyle.Fixed3D, FormBorderStyle.FixedSingle, FormBorderStyle.FixedDialog
 				Dim As GdkGeometry hints
 				hints.base_width = FWidth
@@ -484,9 +479,28 @@ Namespace My.Sys.Forms
 						gtk_window_set_geometry_hints(GTK_WINDOW(widget), NULL, @hints, GDK_HINT_RESIZE_INC Or GDK_HINT_MIN_SIZE Or GDK_HINT_BASE_SIZE)
 					#endif
 				End If
-			Case FormBorderStyle.SizableToolWindow, FormBorderStyle.Sizable
-				
 			End Select
+		End Sub
+
+		' The minimum size of a form with a fixed border follows the size given by the code: it was the size of the
+		'designer, and a form made larger in its OnCreate (Options on GTK, #896) could be made smaller than its
+		'controls need; a Wayland compositor then showed only a part of the window, its right side was cut
+		Private Sub Form.Move(cLeft As Integer, cTop As Integer, cWidth As Integer, cHeight As Integer)
+			Base.Move(cLeft, cTop, cWidth, cHeight)
+			UpdateFixedSizeHints
+		End Sub
+	#endif
+
+	Private Property Form.BorderStyle(Value As FormBorderStyle)
+		FBorderStyle = Value
+		#ifdef __USE_JNI__
+			'None: without the action bar (the main form, a form in its own activity); a dialog form is shown by the next Show
+			ApplyAndroidStyle
+		#elseif defined(__USE_APPLE__)
+			If FHandle Then mffFormSetBorder(FHandle, Value)
+		#endif
+		#ifdef __USE_GTK__
+			UpdateFixedSizeHints
 			Select Case Value
 			Case FormBorderStyle.None
 				If GTK_IS_WINDOW(widget) Then

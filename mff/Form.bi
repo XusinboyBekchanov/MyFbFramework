@@ -199,6 +199,8 @@ Namespace My.Sys.Forms
 			HeaderBarWidget As GtkWidget Ptr
 			Declare Property ParentWidget As GtkWidget Ptr
 			Declare Property ParentWidget(Value As GtkWidget Ptr)
+			Declare Sub UpdateFixedSizeHints()
+			Declare Virtual Sub Move(cLeft As Integer, cTop As Integer, cWidth As Integer, cHeight As Integer)
 		#elseif defined(__USE_WASM__)
 			Declare Virtual Function GetContent() As UString
 		#endif
