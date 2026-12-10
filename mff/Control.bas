@@ -3609,6 +3609,21 @@ Namespace My.Sys.Forms
 				If iRequestHeight > 0 AndAlso AllocatedHeight > iRequestHeight Then AllocatedHeight = iRequestHeight
 			End Sub
 
+			#ifndef __USE_GTK4__
+				' The children of a ScrollControl get their new sizes in the size-allocate of the scrolled window. Their
+				' resize, queued while GTK allocates the scrolled window and its parents, stops at these parents, which
+				' are still marked to be allocated, and is lost when their allocation ends: the children kept their old
+				' sizes until the window was resized again, and the right side of a page of Options was cut (#896).
+				' The resize is queued again when the allocation has ended
+				Private Function ScrolledWindowResizeIdle(user_data As gpointer) As gboolean
+					Dim As GtkWidget Ptr widget = user_data
+					Dim As GtkWidget Ptr ChildWidget = gtk_bin_get_child(GTK_BIN(widget))
+					gtk_widget_queue_resize(IIf(ChildWidget, ChildWidget, widget))
+					g_object_unref(widget)
+					Return False
+				End Function
+			#endif
+
 			Private Sub Control.Control_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 				Dim As Control Ptr Ctrl = Cast(Any Ptr, user_data)
 				If GTK_IS_LAYOUT(widget) OrElse GTK_IS_SCROLLED_WINDOW(widget) OrElse GTK_IS_BOX(widget) OrElse GTK_IS_DRAWING_AREA(widget) Then
@@ -3630,6 +3645,9 @@ Namespace My.Sys.Forms
 						Ctrl->AllocatedHeight = AllocatedHeight
 						Ctrl->RequestAlign Ctrl->UnScaleX(AllocatedWidth), Ctrl->UnScaleY(AllocatedHeight), True
 						If Ctrl->OnResize Then Ctrl->OnResize(*Ctrl->Designer, *Ctrl, Ctrl->UnScaleX(AllocatedWidth), Ctrl->UnScaleY(AllocatedHeight))
+						#ifndef __USE_GTK4__
+							If GTK_IS_SCROLLED_WINDOW(widget) Then g_idle_add(Cast(GSourceFunc, @ScrolledWindowResizeIdle), g_object_ref(widget))
+						#endif
 					End If
 				End If
 			End Sub
