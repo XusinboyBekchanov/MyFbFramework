@@ -610,17 +610,17 @@ Private Function MdpTryEmph(ByVal ctx As MdpCtx Ptr, ByRef s As Const String, By
 		MdpInlineRange ctx, s, i + n, k
 		MdpLeaveSpan ctx, nSpan
 	Else
-		Dim As Long m = n
-		If nL < m Then m = nL
-		If m > 3 Then m = 3
-		If n > m Then MdpText ctx, MD_TEXT_NORMAL, String(n - m, c)
+		Dim As Long nUse = n
+		If nL < nUse Then nUse = nL
+		If nUse > 3 Then nUse = 3
+		If n > nUse Then MdpText ctx, MD_TEXT_NORMAL, String(n - nUse, c)
 		Dim As Long nOne = IIf(c = 95 AndAlso (ctx->nFlags And MD_FLAG_UNDERLINE) <> 0, MD_SPAN_U, MD_SPAN_EM)
-		If m <> 2 Then MdpEnterSpan ctx, nOne
-		If m >= 2 Then MdpEnterSpan ctx, MD_SPAN_STRONG
+		If nUse <> 2 Then MdpEnterSpan ctx, nOne
+		If nUse >= 2 Then MdpEnterSpan ctx, MD_SPAN_STRONG
 		MdpInlineRange ctx, s, i + n, k
-		If m >= 2 Then MdpLeaveSpan ctx, MD_SPAN_STRONG
-		If m <> 2 Then MdpLeaveSpan ctx, nOne
-		If nL > m Then MdpText ctx, MD_TEXT_NORMAL, String(nL - m, c)
+		If nUse >= 2 Then MdpLeaveSpan ctx, MD_SPAN_STRONG
+		If nUse <> 2 Then MdpLeaveSpan ctx, nOne
+		If nL > nUse Then MdpText ctx, MD_TEXT_NORMAL, String(nL - nUse, c)
 	End If
 	iNext = k + nL
 	Return True
