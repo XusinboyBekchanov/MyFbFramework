@@ -2443,9 +2443,19 @@ Private Sub gtk4compat_menu_popup_at(ByVal menu As GtkWidget Ptr, ByVal parent A
 	If menu = 0 Then Exit Sub
 	If parent = 0 Then parent = gtk_widget_get_parent(menu)
 	If parent = 0 Then Exit Sub
+	'The CSS nodes of the children of a GtkTreeView (the buttons of the columns) are in its header node: a menu
+	'parented to it was put after a node of another parent (Gtk-CRITICAL gtk_css_node_insert_after). The menu is
+	'parented to the first other ancestor, the point is taken to it
+	While GTK_IS_TREE_VIEW(parent) AndAlso gtk_widget_get_parent(parent) <> 0
+		Dim As gdouble ax, ay
+		If gtk_widget_translate_coordinates(parent, gtk_widget_get_parent(parent), x, y, @ax, @ay) Then x = ax: y = ay
+		parent = gtk_widget_get_parent(parent)
+	Wend
 	If gtk_widget_get_parent(menu) <> parent Then
 		If gtk_widget_get_parent(menu) Then gtk_widget_unparent(menu)
-		gtk_widget_set_parent(menu, parent)
+		'Unparented when the parent is disposed: a parent like GtkTreeView or GtkScrolledWindow does not do it and
+		'was finalized with the menu as its child
+		gtk4compat_set_parent(menu, parent)
 	End If
 	Dim As GdkRectangle r
 	r.x = x: r.y = y: r.width = 1: r.height = 1
