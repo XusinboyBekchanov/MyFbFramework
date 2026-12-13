@@ -1553,8 +1553,32 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
+		#ifdef __USE_GTK4__
+			'The theme gives the tabs of the header a negative margin (they are over the border of the header): with no
+			'tab the height of the tabs was negative (Gtk-WARNING GtkGizmo (tabs) reported min height -3) when the last
+			'tab was closed. An empty notebook has the class mff-empty, its tabs have no margin
+			Private Sub TabControlEmptyClass(ByVal notebook As GtkWidget Ptr)
+				Dim As GdkDisplay Ptr display = gdk_display_get_default()
+				If display <> 0 AndAlso g_object_get_data(G_OBJECT(display), "mff-tabcontrol-css") = 0 Then
+					g_object_set_data(G_OBJECT(display), "mff-tabcontrol-css", Cast(gpointer, 1))
+					Dim As GtkCssProvider Ptr Provider = gtk_css_provider_new()
+					gtk4compat_css_provider_load_from_string(Provider, "notebook.mff-empty > header > tabs { margin: 0; }")
+					gtk_style_context_add_provider_for_display(display, GTK_STYLE_PROVIDER(Provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
+					g_object_unref(Provider)
+				End If
+				If gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)) = 0 Then
+					gtk_widget_add_css_class(notebook, "mff-empty")
+				Else
+					gtk_widget_remove_css_class(notebook, "mff-empty")
+				End If
+			End Sub
+			
+		#endif
 		Private Sub TabControl.TabControl_PageAdded(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
 			Dim As TabControl Ptr tc = user_data
+			#ifdef __USE_GTK4__
+				TabControlEmptyClass(GTK_WIDGET(notebook))
+			#endif
 			Dim As TabPage Ptr tp = Cast(Any Ptr, g_object_get_data(G_OBJECT(page), "MFFControl"))
 			If tc->IndexOfTab(tp) = -1 Then
 				tc->FTabCount += 1
@@ -1570,6 +1594,9 @@ Namespace My.Sys.Forms
 		
 		Private Sub TabControl.TabControl_PageRemoved(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
 			Dim As TabControl Ptr tc = user_data
+			#ifdef __USE_GTK4__
+				TabControlEmptyClass(GTK_WIDGET(notebook))
+			#endif
 			Dim As TabPage Ptr tp = Cast(Any Ptr, g_object_get_data(G_OBJECT(page), "MFFControl"))
 			If tc->IndexOfTab(tp) > 0 Then
 				Dim As TabPage Ptr It
@@ -1605,6 +1632,9 @@ Namespace My.Sys.Forms
 				g_signal_connect(GTK_NOTEBOOK(widget), "page-added", G_CALLBACK(@TabControl_PageAdded), @This)
 				g_signal_connect(GTK_NOTEBOOK(widget), "page-removed", G_CALLBACK(@TabControl_PageRemoved), @This)
 				g_signal_connect(GTK_NOTEBOOK(widget), "page-reordered", G_CALLBACK(@TabControl_PageReordered), @This)
+				#ifdef __USE_GTK4__
+					TabControlEmptyClass(widget)
+				#endif
 				.RegisterClass "TabControl", @This
 			#elseif defined(__USE_WINAPI__)
 				WLet(FClassAncestor, "SysTabControl32")
