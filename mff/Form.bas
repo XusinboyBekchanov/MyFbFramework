@@ -2277,6 +2277,11 @@ Namespace My.Sys.Forms
 					DeleteDC(memDC)
 				End If
 				EndPaint Handle, @Ps
+				'Painted: Control.ProcessMessage must not call OnPaint again, without the buffer and over
+				'the painted form (DoubleBuffered forms flickered), like Panel, Picture and UserControl
+				ApplyCornerRadiiRegion
+				msg.Result = 0
+				Return
 			Case WM_CLOSE
 				If OnClose Then
 					OnClose(*Designer, This, Action)
