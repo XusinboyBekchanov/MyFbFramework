@@ -118,8 +118,18 @@ Namespace My.Sys.ComponentModel
 				#ifdef __USE_GTK__
 					If FDesignMode AndAlso widget <> 0 AndAlso GTK_IS_WIDGET(widget) AndAlso Value <> 0 AndAlso Value->layoutwidget <> 0 Then
 						If gtk_widget_get_parent(widget) <> Value->layoutwidget Then
-							If gtk_widget_get_parent(widget) <> 0 Then gtk_widget_unparent(widget)
+							'The old parent holds the only reference: without g_object_ref the widget was freed when it was
+							'taken away, gtk_layout_put failed and the designer crashed on it (the dialogs and timers of a group box)
+							g_object_ref(widget)
+							If gtk_widget_get_parent(widget) <> 0 Then
+								#ifdef __USE_GTK4__
+									gtk_widget_unparent(widget)
+								#else
+									gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(widget)), widget)
+								#endif
+							End If
 							gtk_layout_put(GTK_LAYOUT(Value->layoutwidget), widget, ScaleX(FLeft), ScaleY(FTop))
+							g_object_unref(widget)
 						Else
 							gtk_layout_move(GTK_LAYOUT(Value->layoutwidget), widget, ScaleX(FLeft), ScaleY(FTop))
 						End If

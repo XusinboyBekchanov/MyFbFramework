@@ -345,7 +345,11 @@ Namespace My.Sys.Forms
 			Select Case FTickStyle
 			Case 0: gtk_scale_clear_marks(GTK_SCALE(widget))
 			Case 1: gtk_scale_clear_marks(GTK_SCALE(widget))
-				For i As Integer = FMinValue To FMaxValue Step FFrequency
+				'Each gtk_scale_add_mark is slower with more marks: a MaxValue of 3000000 made millions of them and the form
+				'did not open. More than 1000 marks are not seen apart, the step is made larger. Step 0 would never end
+				Dim As Integer TickStep = IIf(FFrequency > 0, FFrequency, 1)
+				If (FMaxValue - FMinValue) \ TickStep > 1000 Then TickStep = (FMaxValue - FMinValue + 999) \ 1000
+				For i As Integer = FMinValue To FMaxValue Step TickStep
 					If FTickMark = tmTopLeft Then
 						gtk_scale_add_mark(GTK_SCALE(widget), i, IIf(FStyle = tbHorizontal, GTK_POS_TOP, GTK_POS_LEFT), 0)
 					ElseIf FTickMark = tmBottomRight Then

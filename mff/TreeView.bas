@@ -1106,6 +1106,30 @@ Namespace My.Sys.Forms
 				Select Case Message.Event->type
 			#endif
 			Case GDK_BUTTON_RELEASE
+				#ifdef __USE_GTK4__
+					Dim As Boolean RightButton = gtk4compat_event_button(e) = 3
+				#else
+					Dim As Boolean RightButton = e->button.button = 3
+				#endif
+				If RightButton AndAlso ContextMenu <> 0 Then
+					'The node under the mouse is selected first, as on Windows: the menu is for it (the items of
+					'the menu are enabled for the selected node)
+					Dim As gint BinX, BinY
+					#ifdef __USE_GTK4__
+						gtk_tree_view_convert_widget_to_bin_window_coords(GTK_TREE_VIEW(widget), CInt(gtk4compat_event_x(e)), CInt(gtk4compat_event_y(e)), @BinX, @BinY)
+					#else
+						If e->button.window = gtk_tree_view_get_bin_window(GTK_TREE_VIEW(widget)) Then
+							BinX = CInt(e->button.x): BinY = CInt(e->button.y)
+						Else
+							gtk_tree_view_convert_widget_to_bin_window_coords(GTK_TREE_VIEW(widget), CInt(e->button.x), CInt(e->button.y), @BinX, @BinY)
+						End If
+					#endif
+					Dim As GtkTreePath Ptr ClickedPath
+					If gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(widget), BinX, BinY, @ClickedPath, NULL, NULL, NULL) Then
+						If gtk_tree_selection_path_is_selected(TreeSelection, ClickedPath) = 0 Then gtk_tree_view_set_cursor(GTK_TREE_VIEW(widget), ClickedPath, NULL, False)
+						gtk_tree_path_free(ClickedPath)
+					End If
+				End If
 				If SelectedNode <> 0 Then
 					If OnNodeClick Then OnNodeClick(*Designer, This, *SelectedNode)
 				End If
