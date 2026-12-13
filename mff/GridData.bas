@@ -2337,7 +2337,10 @@ Namespace My.Sys.Forms
 					
 				Case HDN_ENDTRACK    'OK
 					'Print "WM_NOTIFY HDN_ENDTRACK",lplvcd->iSubItem,lvpHeader->iItem
-					GridReDraw(mDrawRowStart, mDrawRowStart + mCountPerPage,mRow, mCol)
+					'Only invalidate: the ListView still has its track line drawn (XOR) and erases it after this notification.
+					'Painting now (UpdateWindow) covered the line, so erasing it drew it again, and it stayed over the cells.
+					'The new width is set after this notification too, so the cells are painted with it.
+					If FHandle Then InvalidateRect(FHandle, NULL, False)
 					If OnHeadColWidthAdjust Then OnHeadColWidthAdjust(*Designer, This, lvpHeader->iItem)
 				Case Else
 				End Select
