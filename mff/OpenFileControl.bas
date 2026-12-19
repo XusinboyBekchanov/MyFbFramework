@@ -263,7 +263,7 @@ Namespace My.Sys.Forms
 					FFilterCount += 1
 					filefilter(FFilterCount) = gtk_file_filter_new()
 					gtk_file_filter_set_name(filefilter(FFilterCount), ToUtf8(res(i - 1)))
-					gtk_file_filter_add_pattern(filefilter(FFilterCount), res(i))
+					AddFileFilterPatterns filefilter(FFilterCount), res(i)
 					gtk_file_chooser_add_filter(GTK_FILE_CHOOSER (widget), filefilter(FFilterCount))
 				Next
 				If FFilterIndex <= FFilterCount Then gtk_file_chooser_set_filter(GTK_FILE_CHOOSER (widget), filefilter(FFilterIndex))

@@ -239,6 +239,20 @@ End Property
 	End Function
 #endif
 
+#ifdef __USE_GTK__
+	'Adds the patterns of one filter as in Windows ("*.png;*.jpg") to a GtkFileFilter: one pattern for each part,
+	'in UTF-8 ("*.*" is all the files, as in Windows; in GTK it is only the names with a dot)
+	Sub AddFileFilterPatterns(ByVal pFilter As GtkFileFilter Ptr, ByRef Patterns As WString)
+		Dim As String Parts()
+		Split ToUtf8(Patterns), ";", Parts(), True, True
+		For i As Integer = 0 To UBound(Parts)
+			Dim As String Pattern = Trim(Parts(i))
+			If Pattern = "*.*" Then Pattern = "*"
+			If Pattern <> "" Then gtk_file_filter_add_pattern(pFilter, Pattern)
+		Next
+	End Sub
+#endif
+
 Private Function OpenFileDialog.Execute As Boolean
 	#ifndef __FB_JS__ 'WebAssembly has no computed gotos (fb_ErrorSetHandler)
 	On Error Goto ErrorHandler
@@ -267,7 +281,7 @@ Private Function OpenFileDialog.Execute As Boolean
 				j += 1
 				filefilter(j) = gtk_file_filter_new()
 				gtk_file_filter_set_name(filefilter(j), ToUtf8(res(i - 1)))
-				gtk_file_filter_add_pattern(filefilter(j), res(i))
+				AddFileFilterPatterns filefilter(j), res(i)
 				gtk_file_chooser_add_filter(GTK_FILE_CHOOSER (widget), filefilter(j))
 			Next
 			If FilterIndex <= j Then gtk_file_chooser_set_filter(GTK_FILE_CHOOSER (widget), filefilter(FilterIndex))
@@ -563,7 +577,7 @@ Private Function SaveFileDialog.Execute As Boolean
 				j += 1
 				filefilter(j) = gtk_file_filter_new()
 				gtk_file_filter_set_name(filefilter(j), ToUtf8(*res(i - 1)))
-				gtk_file_filter_add_pattern(filefilter(j), *res(i))
+				AddFileFilterPatterns filefilter(j), *res(i)
 				gtk_file_chooser_add_filter(GTK_FILE_CHOOSER (widget), filefilter(j))
 			Next
 			If FilterIndex <= j Then gtk_file_chooser_set_filter(GTK_FILE_CHOOSER (widget), filefilter(FilterIndex))

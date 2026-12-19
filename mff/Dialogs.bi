@@ -264,6 +264,10 @@ Public:
 	Declare Destructor
 End Type
 
+#ifdef __USE_GTK__
+	Declare Sub AddFileFilterPatterns(ByVal pFilter As GtkFileFilter Ptr, ByRef Patterns As WString)
+#endif
+
 #ifndef __USE_MAKE__
 	#include once "Dialogs.bas"
 #endif
