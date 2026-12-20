@@ -706,6 +706,16 @@ Namespace My.Sys.Forms
 				Dim As HWND cmbHandle = Cast(HWND, SendMessageW(FHandle, CBEM_GETCOMBOCONTROL, 0, 0))
 				SendMessageW(cmbHandle, WM_PRINTCLIENT, 0, 0)
 				UpdateWindow Message.hWnd
+				' With the brush of the control (the dark one): with the result 0 the class of ComboBoxEx32
+				'erased with white (COLOR_WINDOW), the control was white for a moment, or by its right edge,
+				'when a splitter moved it, until the combo box in it painted
+				If Brush.Handle Then
+					Dim As ..Rect R
+					GetClientRect Message.hWnd, @R
+					FillRect Cast(HDC, Message.wParam), @R, Brush.Handle
+					Message.Result = 1
+					Return
+				End If
 				Message.Result = 0
 				Return
 			Case WM_PAINT

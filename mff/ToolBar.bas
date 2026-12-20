@@ -480,7 +480,16 @@ Namespace My.Sys.Forms
 					'The rectangle of the item is realized with the scale of the toolbar
 					'(the child follows it): the getters of the child must divide by it
 					FChild->SetPhysicalDpi
-					MoveWindow FChild->Handle, R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, True
+					If AlignLock > 0 Then
+						' A layout pass (a splitter moves the toolbar): the old and the new place are repainted
+						'at its end. A repaint here and the copy of the old picture left the old picture of the
+						'control beside it for a moment
+						AlignAddWindow FChild->Handle
+						SetWindowPos FChild->Handle, 0, R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, SWP_NOZORDER Or SWP_NOACTIVATE Or SWP_NOREDRAW Or SWP_NOCOPYBITS
+						AlignAddWindow FChild->Handle
+					Else
+						MoveWindow FChild->Handle, R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, True
+					End If
 				End If
 			End If
 		#endif

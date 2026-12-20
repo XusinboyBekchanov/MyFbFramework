@@ -81,6 +81,80 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_WINAPI__
+		' The cover of a drag: a step of the splitter moves the windows and repaints them one by one, and the
+		'screen showed the steps between (a part of a window at its new place, a part still at the old one,
+		'an empty control). The cover is a layered window over the client area of the form with the last
+		'finished picture of it: the windows are repainted under it (the form has its own surface, the cover
+		'does not cut its painting), then the cover gets the new picture at once
+		Dim Shared As HWND SplitterCoverWnd, SplitterCoverRoot
+		Dim Shared As HDC SplitterCoverDC
+		Dim Shared As HBITMAP SplitterCoverBmp, SplitterCoverOldBmp
+		Dim Shared As Integer SplitterCoverLeft, SplitterCoverTop, SplitterCoverWidth, SplitterCoverHeight
+		
+		Private Sub SplitterCoverUpdate
+			If SplitterCoverWnd = 0 Then Exit Sub
+			Dim As HDC hdcRoot = GetDC(SplitterCoverRoot)
+			BitBlt SplitterCoverDC, 0, 0, SplitterCoverWidth, SplitterCoverHeight, hdcRoot, 0, 0, SRCCOPY
+			ReleaseDC SplitterCoverRoot, hdcRoot
+			Dim As ..Point ptDst = Type(SplitterCoverLeft, SplitterCoverTop), ptSrc
+			Dim As ..Size sz = Type(SplitterCoverWidth, SplitterCoverHeight)
+			Dim As BLENDFUNCTION bf = Type(AC_SRC_OVER, 0, 255, 0)
+			UpdateLayeredWindow SplitterCoverWnd, 0, @ptDst, @sz, SplitterCoverDC, @ptSrc, 0, @bf, ULW_OPAQUE
+		End Sub
+		
+		Private Sub SplitterCoverEnd
+			If SplitterCoverWnd Then
+				' The windows invalidated during the drag are painted before the cover goes away
+				RedrawWindow SplitterCoverRoot, 0, 0, RDW_UPDATENOW Or RDW_ALLCHILDREN
+				DestroyWindow SplitterCoverWnd
+				SplitterCoverWnd = 0
+			End If
+			If SplitterCoverDC Then
+				SelectObject SplitterCoverDC, SplitterCoverOldBmp
+				DeleteDC SplitterCoverDC
+				SplitterCoverDC = 0
+			End If
+			If SplitterCoverBmp Then DeleteObject SplitterCoverBmp: SplitterCoverBmp = 0
+			SplitterCoverRoot = 0
+		End Sub
+		
+		Private Sub SplitterCoverBegin(ByVal hSplitter As HWND)
+			If SplitterCoverWnd Then Exit Sub
+			SplitterCoverRoot = GetAncestor(hSplitter, GA_ROOT)
+			If SplitterCoverRoot = 0 Then Exit Sub
+			Dim As ..Rect R
+			Dim As ..Point P
+			GetClientRect SplitterCoverRoot, @R
+			..ClientToScreen SplitterCoverRoot, @P
+			SplitterCoverLeft = P.X: SplitterCoverTop = P.Y
+			SplitterCoverWidth = R.Right - R.Left: SplitterCoverHeight = R.Bottom - R.Top
+			If SplitterCoverWidth <= 0 OrElse SplitterCoverHeight <= 0 Then SplitterCoverRoot = 0: Exit Sub
+			Static As Boolean bRegistered
+			If Not bRegistered Then
+				bRegistered = True
+				Dim As WNDCLASSEX wc
+				wc.cbSize = SizeOf(wc)
+				wc.lpfnWndProc = @DefWindowProc
+				wc.hInstance = GetModuleHandle(NULL)
+				wc.lpszClassName = @"MFFSplitterCover"
+				'Another module of the program (a library of MyFbFramework) may have registered it already
+				RegisterClassEx @wc
+			End If
+			Dim As HDC hdcScreen = GetDC(0)
+			SplitterCoverDC = CreateCompatibleDC(hdcScreen)
+			SplitterCoverBmp = CreateCompatibleBitmap(hdcScreen, SplitterCoverWidth, SplitterCoverHeight)
+			ReleaseDC 0, hdcScreen
+			SplitterCoverOldBmp = SelectObject(SplitterCoverDC, SplitterCoverBmp)
+			' Layered and transparent for the mouse; owned by the form, so it stays over it
+			SplitterCoverWnd = CreateWindowEx(WS_EX_LAYERED Or WS_EX_TRANSPARENT Or WS_EX_TOOLWINDOW Or WS_EX_NOACTIVATE, "MFFSplitterCover", "", WS_POPUP, _
+				SplitterCoverLeft, SplitterCoverTop, SplitterCoverWidth, SplitterCoverHeight, SplitterCoverRoot, 0, GetModuleHandle(NULL), 0)
+			If SplitterCoverWnd = 0 Then SplitterCoverEnd: Exit Sub
+			' The picture is given before the cover is shown: it is shown with it
+			SplitterCoverUpdate
+			ShowWindow SplitterCoverWnd, SW_SHOWNOACTIVATE
+		End Sub
+	#endif
+	#ifdef __USE_WINAPI__
 		Private Sub Splitter.ParentWndProc(ByRef Message As Message)
 			Dim As Control Ptr Ctrl
 			Select Case Message.Msg
@@ -291,6 +365,7 @@ Namespace My.Sys.Forms
 							'only the places the moved windows left and took are painted (at once, so that
 							'the panels follow the mouse), not the whole parent with all its children
 							Dim As Integer iSavedAlignLock = AlignLock
+							If iSavedAlignLock = 0 Then SplitterCoverBegin Handle
 							AlignLock = iSavedAlignLock + 1
 							If iSavedAlignLock = 0 Then AlignClear
 						#else
@@ -325,7 +400,7 @@ Namespace My.Sys.Forms
 						#endif
 						#ifdef __USE_WINAPI__
 							AlignLock = iSavedAlignLock
-							If iSavedAlignLock = 0 Then AlignRedraw This.Parent->Handle, True
+							If iSavedAlignLock = 0 Then AlignRedraw This.Parent->Handle, True: SplitterCoverUpdate
 						#else
 							This.Parent->UpdateUnLock
 							This.Parent->Repaint
@@ -351,6 +426,11 @@ Namespace My.Sys.Forms
 			'             end if
 			'             x1 = loword(Message.lParam)
 			'             y1 = hiword(Message.lParam)
+			#ifdef __USE_WINAPI__
+			Case WM_CAPTURECHANGED
+				' The drag ended without the button up (another window took the mouse)
+				SplitterCoverEnd
+			#endif
 			#ifdef __USE_GTK__
 			Case GDK_BUTTON_RELEASE
 			#elseif defined(__USE_WINAPI__)
@@ -363,6 +443,7 @@ Namespace My.Sys.Forms
 			#ifdef __USE_WINAPI__
 				ClipCursor 0
 				releaseCapture
+				SplitterCoverEnd
 			#endif
 			'            dim as integer i
 			'            if Down then
