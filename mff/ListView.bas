@@ -306,6 +306,7 @@ Namespace My.Sys.Forms
 			If Parent AndAlso Parent->Handle Then
 				lvi.mask = LVIF_STATE
 				lvi.iItem = Index
+				lvi.iSubItem = 0 'Text(iColumn) leaves the column of the last text here
 				lvi.stateMask = LVIS_CHECKEDMASK
 				If Value Then
 					lvi.state = LVIS_CHECKED
