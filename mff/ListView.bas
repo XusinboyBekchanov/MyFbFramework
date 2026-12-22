@@ -1575,6 +1575,7 @@ Namespace My.Sys.Forms
 						Dim As ..Point P
 						P.X = GET_X_LPARAM(Message.lParam)
 						P.Y = GET_Y_LPARAM(Message.lParam)
+						ContextMenu->ParentWindow = @This
 						ContextMenu->Popup(P.X, P.Y)
 					End If
 				End If

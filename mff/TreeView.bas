@@ -1220,6 +1220,7 @@ Namespace My.Sys.Forms
 							If ContextMenu->Handle Then
 								Dim As ..Point P
 								GetCursorPos(@P)
+								ContextMenu->ParentWindow = @This
 								ContextMenu->Popup(P.X, P.Y)
 							End If
 						End If

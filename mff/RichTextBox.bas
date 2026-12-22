@@ -1213,6 +1213,7 @@ Namespace My.Sys.Forms
 						P.Y = GET_Y_LPARAM(message.lParam)
 						.ClientToScreen(FHandle, @P)
 						m_bMenuOpen = True
+						ContextMenu->ParentWindow = @This
 						ContextMenu->Popup(P.X, P.Y)
 						m_bMenuOpen = False
 						Return

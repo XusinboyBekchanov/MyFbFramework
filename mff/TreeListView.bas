@@ -1877,6 +1877,7 @@ Namespace My.Sys.Forms
 					If ContextMenu AndAlso ContextMenu->Handle Then
 						Dim As ..Point P
 						GetCursorPos(@P)
+						ContextMenu->ParentWindow = @This
 						ContextMenu->Popup(P.X, P.Y)
 					End If
 				Case NM_KEYDOWN:

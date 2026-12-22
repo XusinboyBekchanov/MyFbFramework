@@ -2814,6 +2814,8 @@ Namespace My.Sys.Forms
 							P.X = GET_X_LPARAM(Message.lParam)
 							P.Y = GET_Y_LPARAM(Message.lParam)
 							.ClientToScreen(This.Handle, @P)
+							'One menu can be the menu of several controls: its window is this one (the last one can be destroyed)
+							ContextMenu->ParentWindow = @This
 							ContextMenu->Popup(P.X, P.Y)
 						End If
 					End If
