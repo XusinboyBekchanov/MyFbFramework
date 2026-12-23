@@ -5033,6 +5033,12 @@ Namespace My.Sys.Forms
 			Dim As Any Ptr P
 			Dim As Integer i,x,Index
 			If Ctrl->FTabIndex <> -2 Then Ctrl->ChangeTabIndex -1
+			' The form must not point to a control that is not on it any more (it may be deleted next)
+			Dim As Control Ptr ParentCtrl = @This
+			While ParentCtrl
+				If ParentCtrl->FActiveControl = Ctrl Then ParentCtrl->FActiveControl = 0
+				ParentCtrl = Cast(Control Ptr, ParentCtrl->FParent)
+			Wend
 			Index = IndexOf(Ctrl)
 			If Index >= 0 And Index <= FControlCount -1 Then
 				For i = Index + 1 To FControlCount -1
