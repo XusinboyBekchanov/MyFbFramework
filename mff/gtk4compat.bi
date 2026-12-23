@@ -338,6 +338,7 @@ End Function
 ' Must be called from the main thread
 Private Sub gdk_threads_init()
 	Dim As Gtk4CompatLoops Ptr p = gtk4compat_loops()
+	g_dataset_set_data(g_main_context_default(), "mff-gtk4-main-thread", g_thread_self())
 	If p->ThreadsPollFunc Then Exit Sub
 	g_rec_mutex_init(@p->ThreadsMutex)
 	g_rec_mutex_lock(@p->ThreadsMutex)
@@ -345,14 +346,51 @@ Private Sub gdk_threads_init()
 	g_main_context_set_poll_func(NULL, @gtk4compat_threads_poll)
 End Sub
 
+' The number of gdk_threads_enter without gdk_threads_leave in the current thread
+Private Function gtk4compat_threads_count() As GPrivate Ptr
+	Static As GPrivate Count
+	Return @Count
+End Function
+
 Private Sub gdk_threads_enter()
 	Dim As Gtk4CompatLoops Ptr p = gtk4compat_loops()
-	If p->ThreadsPollFunc Then g_rec_mutex_lock(@p->ThreadsMutex)
+	If p->ThreadsPollFunc = 0 Then Exit Sub
+	g_rec_mutex_lock(@p->ThreadsMutex)
+	g_private_set(gtk4compat_threads_count(), Cast(gpointer, Cast(Integer, g_private_get(gtk4compat_threads_count())) + 1))
 End Sub
 
 Private Sub gdk_threads_leave()
 	Dim As Gtk4CompatLoops Ptr p = gtk4compat_loops()
-	If p->ThreadsPollFunc Then g_rec_mutex_unlock(@p->ThreadsMutex)
+	If p->ThreadsPollFunc = 0 Then Exit Sub
+	Dim As Integer Count = Cast(Integer, g_private_get(gtk4compat_threads_count()))
+	If Count > 0 Then g_private_set(gtk4compat_threads_count(), Cast(gpointer, Count - 1))
+	g_rec_mutex_unlock(@p->ThreadsMutex)
+End Sub
+
+Private Function gtk4compat_is_main_thread() As Boolean
+	Dim As Any Ptr MainThread = g_dataset_get_data(g_main_context_default(), "mff-gtk4-main-thread")
+	Return MainThread = 0 OrElse MainThread = g_thread_self()
+End Function
+
+' g_main_loop_run for a nested loop (e.g. a dialog), the loop is created with is_running = True.
+' In another thread the main thread handles the events: like gtk_dialog_run of GTK3 the lock is
+' released while waiting, otherwise the main thread waits for the lock and the dialog is never drawn
+Private Sub gtk4compat_loop_run(ByVal loop_ As GMainLoop Ptr)
+	If gtk4compat_is_main_thread() Then
+		g_main_loop_run(loop_)
+		Exit Sub
+	End If
+	Dim As Integer Count = Cast(Integer, g_private_get(gtk4compat_threads_count()))
+	For i As Integer = 1 To Count
+		gdk_threads_leave()
+	Next
+	' Not g_main_loop_run: it sets is_running again, a loop that was already quit would wait forever
+	While g_main_loop_is_running(loop_)
+		g_usleep(10000)
+	Wend
+	For i As Integer = 1 To Count
+		gdk_threads_enter()
+	Next
 End Sub
 
 ' -----------------------------------------------------------------------------
@@ -1409,13 +1447,34 @@ Private Function gtk4compat_popover_closed_hook CDecl(ByVal ihint As GSignalInvo
 	Return True
 End Function
 
-' A popover shown again before it was unrealized keeps its surface (closed and opened by the same item).
+' A press in the window: Windows has activated the window, the closed popovers can be unrealized. It comes before a
+' popover is opened with the mouse: the same popover (a combo box, a context menu) gets a new surface. With the old one
+' WSLg showed it under the window
+Private Function gtk4compat_root_event CDecl(ByVal controller As GtkEventController Ptr, ByVal event As GdkEvent Ptr, ByVal user_data As gpointer) As gboolean
+	If gdk_event_get_event_type(event) = GDK_BUTTON_PRESS Then gtk4compat_popover_unrealize_stale NULL
+	Return False
+End Function
+
+Private Sub gtk4compat_watch_root(ByVal popover As GtkWidget Ptr)
+	Dim As GtkWidget Ptr root = Cast(GtkWidget Ptr, gtk_widget_get_root(popover))
+	If root = 0 OrElse g_object_get_data(G_OBJECT(root), "mff-popover-press") <> 0 Then Exit Sub
+	g_object_set_data(G_OBJECT(root), "mff-popover-press", Cast(gpointer, 1))
+	Dim As GtkEventController Ptr controller = gtk_event_controller_legacy_new()
+	gtk_event_controller_set_propagation_phase(controller, GTK_PHASE_CAPTURE)
+	g_signal_connect(controller, "event", G_CALLBACK(@gtk4compat_root_event), NULL)
+	gtk_widget_add_controller(root, controller)
+End Sub
+
+' A popover shown again before it was unrealized keeps its surface (closed and opened with the keyboard).
 ' The other closed popovers are unrealized a moment after a popover was mapped, when Windows
 ' activated its window
 Private Function gtk4compat_popover_map_hook CDecl(ByVal ihint As GSignalInvocationHint Ptr, ByVal n_param_values As guint, ByVal param_values As Const GValue Ptr, ByVal user_data As gpointer) As gboolean
 	If n_param_values > 0 Then
 		Dim As GObject Ptr obj = g_value_get_object(@param_values[0])
-		If obj AndAlso GTK_IS_POPOVER(obj) Then g_timeout_add_full(G_PRIORITY_HIGH, 100, Cast(GSourceFunc, @gtk4compat_popover_unrealize_stale), g_object_ref(obj), Cast(GDestroyNotify, @g_object_unref))
+		If obj AndAlso GTK_IS_POPOVER(obj) Then
+			gtk4compat_watch_root Cast(GtkWidget Ptr, obj)
+			g_timeout_add_full(G_PRIORITY_HIGH, 100, Cast(GSourceFunc, @gtk4compat_popover_unrealize_stale), g_object_ref(obj), Cast(GDestroyNotify, @g_object_unref))
+		End If
 	End If
 	Return True
 End Function
@@ -1627,6 +1686,20 @@ Type Gtk4CompatRunInfo
 	destroyed As Boolean
 End Type
 
+' The loops of other threads are not in the list: gtk_main_quit is for the loops of the main thread
+Private Sub gtk4compat_run_nested(ByVal loop_ As GMainLoop Ptr)
+	If Not gtk4compat_is_main_thread() Then
+		gtk4compat_loop_run(loop_)
+		Exit Sub
+	End If
+	Dim As Gtk4CompatLoops Ptr p = gtk4compat_loops()
+	If p->Depth <= UBound(p->Loops) Then p->Loops(p->Depth) = loop_
+	p->Depth += 1
+	g_main_loop_run(loop_)
+	p->Depth -= 1
+	If p->Depth <= UBound(p->Loops) Then p->Loops(p->Depth) = 0
+End Sub
+
 Private Sub gtk4compat_run_response CDecl(ByVal dialog As gpointer, ByVal response_id As gint, ByVal user_data As gpointer)
 	Dim As Gtk4CompatRunInfo Ptr ri = user_data
 	ri->response_id = response_id
@@ -1650,19 +1723,14 @@ Private Function gtk_dialog_run(ByVal dialog As GtkDialog Ptr) As gint
 	If dialog = 0 Then Return GTK_RESPONSE_NONE
 	Dim As Gtk4CompatRunInfo ri
 	ri.response_id = GTK_RESPONSE_NONE
-	ri.loop_ = g_main_loop_new(NULL, False)
+	ri.loop_ = g_main_loop_new(NULL, True)
 	g_object_ref(dialog)
 	gtk_window_set_modal(GTK_WINDOW(dialog), True)
 	Dim As gulong h1 = g_signal_connect(dialog, "response", G_CALLBACK(@gtk4compat_run_response), @ri)
 	Dim As gulong h2 = g_signal_connect(dialog, "close-request", G_CALLBACK(@gtk4compat_run_close_request), @ri)
 	Dim As gulong h3 = g_signal_connect(dialog, "destroy", G_CALLBACK(@gtk4compat_run_destroy), @ri)
 	gtk_window_present(GTK_WINDOW(dialog))
-	Dim As Gtk4CompatLoops Ptr p = gtk4compat_loops()
-	If p->Depth <= UBound(p->Loops) Then p->Loops(p->Depth) = ri.loop_
-	p->Depth += 1
-	g_main_loop_run(ri.loop_)
-	p->Depth -= 1
-	If p->Depth <= UBound(p->Loops) Then p->Loops(p->Depth) = 0
+	gtk4compat_run_nested(ri.loop_)
 	If Not ri.destroyed Then
 		g_signal_handler_disconnect(dialog, h1)
 		g_signal_handler_disconnect(dialog, h2)
@@ -1680,17 +1748,12 @@ Private Function gtk_native_dialog_run(ByVal dialog As GtkNativeDialog Ptr) As g
 	If dialog = 0 Then Return GTK_RESPONSE_NONE
 	Dim As Gtk4CompatRunInfo ri
 	ri.response_id = GTK_RESPONSE_NONE
-	ri.loop_ = g_main_loop_new(NULL, False)
+	ri.loop_ = g_main_loop_new(NULL, True)
 	g_object_ref(dialog)
 	gtk_native_dialog_set_modal(dialog, True)
 	Dim As gulong h1 = g_signal_connect(dialog, "response", G_CALLBACK(@gtk4compat_run_response), @ri)
 	gtk_native_dialog_show(dialog)
-	Dim As Gtk4CompatLoops Ptr p = gtk4compat_loops()
-	If p->Depth <= UBound(p->Loops) Then p->Loops(p->Depth) = ri.loop_
-	p->Depth += 1
-	g_main_loop_run(ri.loop_)
-	p->Depth -= 1
-	If p->Depth <= UBound(p->Loops) Then p->Loops(p->Depth) = 0
+	gtk4compat_run_nested(ri.loop_)
 	g_signal_handler_disconnect(dialog, h1)
 	g_main_loop_unref(ri.loop_)
 	g_object_unref(dialog)
@@ -1802,9 +1865,9 @@ End Sub
 Private Function gtk_clipboard_wait_for_text(ByVal clipboard As GdkClipboard Ptr) As gchar Ptr
 	If clipboard = 0 Then Return NULL
 	Dim As Gtk4CompatReadInfo ri
-	ri.loop_ = g_main_loop_new(NULL, False)
+	ri.loop_ = g_main_loop_new(NULL, True)
 	gdk_clipboard_read_text_async(clipboard, NULL, @gtk4compat_read_text_ready, @ri)
-	g_main_loop_run(ri.loop_)
+	gtk4compat_loop_run(ri.loop_)
 	g_main_loop_unref(ri.loop_)
 	Return ri.text
 End Function
@@ -1822,9 +1885,9 @@ End Function
 Private Function gtk_clipboard_wait_for_image(ByVal clipboard As GdkClipboard Ptr) As GdkPixbuf Ptr
 	If clipboard = 0 Then Return NULL
 	Dim As Gtk4CompatReadInfo ri
-	ri.loop_ = g_main_loop_new(NULL, False)
+	ri.loop_ = g_main_loop_new(NULL, True)
 	gdk_clipboard_read_texture_async(clipboard, NULL, @gtk4compat_read_texture_ready, @ri)
-	g_main_loop_run(ri.loop_)
+	gtk4compat_loop_run(ri.loop_)
 	g_main_loop_unref(ri.loop_)
 	If ri.texture = 0 Then Return NULL
 	Dim As GdkPixbuf Ptr pixbuf = gdk_pixbuf_get_from_texture(ri.texture)
