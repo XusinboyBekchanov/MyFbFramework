@@ -172,7 +172,7 @@ Sub DoubleList.Sort(ByVal iDirection As Long = 1)
 End Sub
 
 Private Sub DoubleList.Clear
-	FSorted = False : FDirection = 1 : SortedDirection = 1
+	'Sorted and the direction are settings of the list: they are kept
 	If FCount = 0 Then Return
 	Dim As DoubleListItem Ptr ItemPtr
 	For i As Integer = FCount - 1 To 0 Step -1

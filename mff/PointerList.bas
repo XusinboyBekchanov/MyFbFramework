@@ -130,7 +130,7 @@ Sub PointerList.Sort(ByVal iDirection As Long = 1)
 End Sub
 
 Private Sub PointerList.Clear
-	FSorted = False : FDirection = 1 : SortedDirection = 1
+	'Sorted and the direction are settings of the list: they are kept
 	If FCount = 0 Then Return
 	Dim As PointerListItem Ptr ItemPtr
 	For i As Integer = FCount - 1 To 0 Step -1
@@ -169,8 +169,13 @@ Private Function PointerList.IndexOf(iValue As Any Ptr) As Integer
 		Wend
 		Return FoundIndex
 	Else
+		Dim As PointerListItem Ptr Ptr pItems = Cast(Any Ptr, FItems.Items)
 		For i As Integer = 0 To FCount - 1
-			If Item(i) = iValue Then Return i
+			If pItems[i] <> 0 Then
+				If pItems[i]->Value = iValue Then Return i
+			ElseIf iValue = 0 Then
+				Return i
+			End If
 		Next i
 		Return -1
 	End If

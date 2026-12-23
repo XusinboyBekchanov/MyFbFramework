@@ -1268,6 +1268,25 @@ End Function
 #endmacro
 
 Private Function StringsCompare(ByRef s1 As Const WString, ByRef s2 As Const WString, ByVal bMatchCase As Boolean = True, ByVal iDirection As Integer = 1, ByVal bNaturalSort As Boolean = False) As Integer
+	If Not bNaturalSort AndAlso @s1 <> 0 AndAlso @s2 <> 0 Then
+		'Without Len (it allows a null pointer): most of the strings differ in the first characters
+		Dim As Integer i
+		Dim As Long ch1, ch2
+		Do
+			ch1 = s1[i]
+			ch2 = s2[i]
+			If ch1 = 0 OrElse ch2 = 0 Then Exit Do
+			If Not bMatchCase Then
+				If ch1 >= 65 AndAlso ch1 <= 90 Then ch1 += 32 ' A-Z -> a-z
+				If ch2 >= 65 AndAlso ch2 <= 90 Then ch2 += 32
+			End If
+			If ch1 < ch2 Then Return -iDirection
+			If ch1 > ch2 Then Return iDirection
+			i += 1
+		Loop
+		If ch1 = ch2 Then Return 0
+		Return IIf(ch1 = 0, -iDirection, iDirection)
+	End If
 	Dim As Integer iLen1 = Len(s1)
 	Dim As Integer iLen2 = Len(s2)
 	Dim As Integer i1 = 0, i2 = 0

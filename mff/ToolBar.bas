@@ -867,6 +867,8 @@ Namespace My.Sys.Forms
 					End Select
 					If GTK_IS_TOOL_BUTTON(.Widget) Then gtk_tool_button_set_label(GTK_TOOL_BUTTON(.Widget), ToUtf8(FCaption))
 					gtk_tool_item_set_tooltip_text(GTK_TOOL_ITEM(.Widget), ToUtf8(FHint))
+					'The button is not on the toolbar yet: State below does not check the widget. Before the handler: OnClick is not raised
+					If CBool(FState And tstChecked) AndAlso CBool(GTK_IS_TOGGLE_TOOL_BUTTON(.Widget)) Then gtk_toggle_tool_button_set_active(GTK_TOGGLE_TOOL_BUTTON(.Widget), True)
 					g_signal_connect(.Widget, "clicked", G_CALLBACK(@ToolButtonClicked), PButton)
 				End Select
 				

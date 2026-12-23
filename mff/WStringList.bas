@@ -274,7 +274,8 @@ End Sub
 #endif
 
 Private Sub WStringList.Clear
-	FAutoSorted = False : FIsSorted = True : FMatchCase = False : FDirection = 1 : FNaturalSort = False : FMatchFullWords = False
+	'Sorted, MatchCase, the direction ... are settings of the list: they are kept. An empty list is sorted
+	FIsSorted = True
 	If FCount = 0 Then Return
 	For i As Integer = FCount - 1 To 0 Step -1
 		If FItems.Items[i] <> 0 Then _Delete(Cast(WStringListItem Ptr, FItems.Items[i]))
