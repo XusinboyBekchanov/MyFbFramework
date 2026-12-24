@@ -1777,6 +1777,9 @@ Namespace My.Sys.Forms
 						ListView_SetTextBkColor(Message.hWnd, GetSysColor(COLOR_WINDOW)) 'Color1)
 						ListView_SetBkColor(Message.hWnd, GetSysColor(COLOR_WINDOW)) 'Color1)
 					End If
+					'The list view of Windows gives its back color to the image lists: a tab control with the same image list drew the icons on a dark square after the dark mode was switched off
+					If Images AndAlso Images->Handle Then ImageList_SetBkColor(Images->Handle, CLR_NONE)
+					If StateImages AndAlso StateImages->Handle Then ImageList_SetBkColor(StateImages->Handle, CLR_NONE)
 					'	End If
 					'	CloseThemeData(hTheme)
 					'End If
@@ -2240,6 +2243,9 @@ Namespace My.Sys.Forms
 						.StateImages->ParentWindow = @Sender
 						If .StateImages->Handle Then ListView_SetImageList(.FHandle, CInt(.StateImages->Handle), LVSIL_STATE)
 					End If
+					'The list view of Windows gives its back color to the image lists: a tab control with the same image list drew the icons on a dark square after the dark mode was switched off
+					If .Images AndAlso .Images->Handle Then ImageList_SetBkColor(.Images->Handle, CLR_NONE)
+					If .StateImages AndAlso .StateImages->Handle Then ImageList_SetBkColor(.StateImages->Handle, CLR_NONE)
 					Dim lvStyle As Integer
 					lvStyle = SendMessage(.FHandle, LVM_GETEXTENDEDLISTVIEWSTYLE, 0, 0)
 					lvStyle = lvStyle Or .FLVExStyle
