@@ -129,6 +129,21 @@ Namespace My.Sys.Forms
 			Dim As TreeNode Ptr PrevNode
 			TreeStore As GtkTreeStore Ptr
 			TreeSelection As GtkTreeSelection Ptr
+			'The drag of a node (OnNodeBeginDrag): the point of the press and the text which is given to the target
+			FDragPressed As Boolean
+			FDragActive As Boolean
+			FDragX As gint
+			FDragY As gint
+			FDragText As UString
+			Declare Sub BeginNodeDrag(e As GdkEvent Ptr)
+			Declare Sub EndNodeDrag()
+			#ifdef __USE_GTK4__
+				Declare Static Sub TreeView_DragFinished(drag As GdkDrag Ptr, user_data As Any Ptr)
+				Declare Static Sub TreeView_DragCancel(drag As GdkDrag Ptr, reason As Long, user_data As Any Ptr)
+			#else
+				Declare Static Sub TreeView_DragDataGet(widget As GtkWidget Ptr, context As GdkDragContext Ptr, seldata As GtkSelectionData Ptr, info As guint, time_ As guint, user_data As Any Ptr)
+				Declare Static Sub TreeView_DragEnd(widget As GtkWidget Ptr, context As GdkDragContext Ptr, user_data As Any Ptr)
+			#endif
 			Declare Static Sub TreeView_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
 			Declare Static Sub TreeView_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 			Declare Static Function TreeView_ButtonRelease(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As Boolean
@@ -237,6 +252,10 @@ Namespace My.Sys.Forms
 		OnBeforeLabelEdit As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As TreeView, ByRef Item As TreeNode, ByRef NodeLabel As WString, ByRef Cancel As Boolean)
 		'Raised after node text editing completes
 		OnAfterLabelEdit  As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As TreeView, ByRef Item As TreeNode, ByRef NodeLabel As WString, ByRef Cancel As Boolean)
+		'Raised when the user starts to drag a node: the drag begins when DragText is set, the target gets this text (Windows, Linux)
+		OnNodeBeginDrag   As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As TreeView, ByRef Item As TreeNode, ByRef DragText As UString)
+		'Raised after the drag of a node is dropped or cancelled
+		OnNodeEndDrag     As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As TreeView)
 	End Type
 End Namespace
 

@@ -1105,7 +1105,25 @@ Namespace My.Sys.Forms
 			#else
 				Select Case Message.Event->type
 			#endif
+			Case GDK_BUTTON_PRESS
+				FDragPressed = False
+				If OnNodeBeginDrag Then
+					#ifdef __USE_GTK4__
+						If gtk4compat_event_button(e) = 1 Then
+							gtk_tree_view_convert_widget_to_bin_window_coords(GTK_TREE_VIEW(widget), CInt(gtk4compat_event_x(e)), CInt(gtk4compat_event_y(e)), @FDragX, @FDragY)
+							FDragPressed = True
+						End If
+					#else
+						If e->button.button = 1 AndAlso e->button.window = gtk_tree_view_get_bin_window(GTK_TREE_VIEW(widget)) Then
+							FDragX = CInt(e->button.x): FDragY = CInt(e->button.y)
+							FDragPressed = True
+						End If
+					#endif
+				End If
+			Case GDK_MOTION_NOTIFY
+				If FDragPressed Then BeginNodeDrag(e)
 			Case GDK_BUTTON_RELEASE
+				FDragPressed = False
 				#ifdef __USE_GTK4__
 					Dim As Boolean RightButton = gtk4compat_event_button(e) = 3
 				#else
@@ -1261,6 +1279,17 @@ Namespace My.Sys.Forms
 						Case TVE_EXPAND: If OnNodeExpanded AndAlso sn <> 0 Then OnNodeExpanded(*Designer, This, *sn)
 						End Select
 					Case TVN_BEGINDRAG
+						sn = Nodes.FindByHandle(tvp->itemNew.hItem)
+						If OnNodeBeginDrag AndAlso sn <> 0 Then
+							Dim As UString DragText
+							OnNodeBeginDrag(*Designer, This, *sn, DragText)
+							If Len(DragText) > 0 Then
+								Dim As DataObject oData
+								oData.SetData(dfUnicodeText, DragText.vptr)
+								DoDragDrop(oData, deCopy)
+								If OnNodeEndDrag Then OnNodeEndDrag(*Designer, This)
+							End If
+						End If
 					Case TVN_BEGINRDRAG
 					Case TVN_DELETEITEM
 					Case TVN_BEGINLABELEDIT
@@ -1420,6 +1449,84 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
+		'Starts the drag of the pressed node when the mouse is moved far enough
+		Private Sub TreeView.BeginNodeDrag(e As GdkEvent Ptr)
+			Dim As gint BinX, BinY
+			#ifdef __USE_GTK4__
+				gtk_tree_view_convert_widget_to_bin_window_coords(GTK_TREE_VIEW(widget), CInt(gtk4compat_event_x(e)), CInt(gtk4compat_event_y(e)), @BinX, @BinY)
+			#else
+				If e->motion.window <> gtk_tree_view_get_bin_window(GTK_TREE_VIEW(widget)) Then Return
+				BinX = CInt(e->motion.x): BinY = CInt(e->motion.y)
+			#endif
+			If gtk_drag_check_threshold(widget, FDragX, FDragY, BinX, BinY) = 0 Then Return
+			FDragPressed = False
+			Dim As GtkTreePath Ptr PressedPath
+			Dim As GtkTreeIter iter
+			Dim As TreeNode Ptr PNode
+			If gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(widget), FDragX, FDragY, @PressedPath, NULL, NULL, NULL) = 0 Then Return
+			If gtk_tree_model_get_iter(gtk_tree_view_get_model(GTK_TREE_VIEW(widget)), @iter, PressedPath) Then PNode = Nodes.FindByIterUser_Data(iter.user_data)
+			gtk_tree_path_free(PressedPath)
+			If PNode = 0 Then Return
+			FDragText = ""
+			OnNodeBeginDrag(*Designer, This, *PNode, FDragText)
+			If Len(FDragText) = 0 Then Return
+			FDragActive = True
+			#ifdef __USE_GTK4__
+				Dim As String TextUtf8 = ToUtf8(FDragText)
+				Dim As GValue TextValue
+				g_value_init(@TextValue, G_TYPE_STRING)
+				g_value_set_string(@TextValue, StrPtr(TextUtf8))
+				Dim As GdkContentProvider Ptr content = gdk_content_provider_new_for_value(@TextValue)
+				g_value_unset(@TextValue)
+				Dim As GdkDrag Ptr drag = gdk_drag_begin(gtk_native_get_surface(gtk_widget_get_native(widget)), gdk_event_get_device(e), content, GDK_ACTION_COPY, 0, 0)
+				g_object_unref(content)
+				If drag Then
+					g_signal_connect(drag, "dnd-finished", G_CALLBACK(@TreeView_DragFinished), @This)
+					g_signal_connect(drag, "cancel", G_CALLBACK(@TreeView_DragCancel), @This)
+					g_object_unref(drag)
+				Else
+					EndNodeDrag()
+				End If
+			#else
+				'The name stays: GTK keeps the pointer
+				Static As ZString * 12 UTF8Target = "UTF8_STRING"
+				Dim As GtkTargetEntry DragTarget
+				DragTarget.target = Cast(gchar Ptr, @UTF8Target)
+				Dim As GtkTargetList Ptr tlist = gtk_target_list_new(@DragTarget, 1)
+				#ifndef __USE_GTK2__
+					gtk_drag_begin_with_coordinates(widget, tlist, GDK_ACTION_COPY, 1, e, -1, -1)
+				#else
+					gtk_drag_begin(widget, tlist, GDK_ACTION_COPY, 1, e)
+				#endif
+				gtk_target_list_unref(tlist)
+			#endif
+		End Sub
+
+		Private Sub TreeView.EndNodeDrag()
+			If Not FDragActive Then Return
+			FDragActive = False
+			If OnNodeEndDrag Then OnNodeEndDrag(*Designer, This)
+		End Sub
+
+		#ifdef __USE_GTK4__
+			Private Sub TreeView.TreeView_DragFinished(drag As GdkDrag Ptr, user_data As Any Ptr)
+				Cast(TreeView Ptr, user_data)->EndNodeDrag()
+			End Sub
+
+			Private Sub TreeView.TreeView_DragCancel(drag As GdkDrag Ptr, reason As Long, user_data As Any Ptr)
+				Cast(TreeView Ptr, user_data)->EndNodeDrag()
+			End Sub
+		#else
+			Private Sub TreeView.TreeView_DragDataGet(widget As GtkWidget Ptr, context As GdkDragContext Ptr, seldata As GtkSelectionData Ptr, info As guint, time_ As guint, user_data As Any Ptr)
+				Dim As String TextUtf8 = ToUtf8(Cast(TreeView Ptr, user_data)->FDragText)
+				gtk_selection_data_set_text(seldata, StrPtr(TextUtf8), Len(TextUtf8))
+			End Sub
+
+			Private Sub TreeView.TreeView_DragEnd(widget As GtkWidget Ptr, context As GdkDragContext Ptr, user_data As Any Ptr)
+				Cast(TreeView Ptr, user_data)->EndNodeDrag()
+			End Sub
+		#endif
+
 		Private Function TreeView.TreeView_ButtonRelease(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As Boolean
 			Dim As TreeView Ptr tv = user_data
 			Dim Message As Message
@@ -1565,6 +1672,10 @@ Namespace My.Sys.Forms
 					gtk4compat_signal_connect(GTK_TREE_VIEW(widget), "button-release-event", G_CALLBACK(@TreeView_ButtonRelease), @This)
 				#else
 					g_signal_connect(GTK_TREE_VIEW(widget), "button-release-event", G_CALLBACK(@TreeView_ButtonRelease), @This)
+				#endif
+				#ifndef __USE_GTK4__
+					g_signal_connect(widget, "drag-data-get", G_CALLBACK(@TreeView_DragDataGet), @This)
+					g_signal_connect(widget, "drag-end", G_CALLBACK(@TreeView_DragEnd), @This)
 				#endif
 				g_signal_connect(widget, "row-activated", G_CALLBACK(@TreeView_RowActivated), @This)
 				g_signal_connect(widget, "query-tooltip", G_CALLBACK(@TreeView_QueryTooltip), @This)
