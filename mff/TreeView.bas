@@ -1230,7 +1230,7 @@ Namespace My.Sys.Forms
 					Case NM_DBLCLK:
 						sn = Nodes.FindByHandle(tvp->itemNew.hItem): If sn = 0 Then sn = SelectedNode
 						If OnNodeDblClick AndAlso sn Then OnNodeDblClick(*Designer, This, *sn)
-						If OnNodeActivate Then OnNodeActivate(*Designer, This, *sn)
+						If OnNodeActivate AndAlso sn Then OnNodeActivate(*Designer, This, *sn)
 					Case NM_KILLFOCUS
 					Case NM_RCLICK
 						If OnMouseUp Then OnMouseUp(*Designer, This, 1, Message.lParamLo, Message.lParamHi, Message.wParam And &HFFFF)
@@ -1407,7 +1407,8 @@ Namespace My.Sys.Forms
 				Dim As GtkTreeIter iter
 				model = gtk_tree_view_get_model(tree_view)
 				If gtk_tree_model_get_iter(model, @iter, path) Then
-					If tv->OnNodeActivate Then tv->OnNodeActivate(*tv->Designer, *tv, *tv->Nodes.FindByIterUser_Data(iter.user_data))
+					Dim As TreeNode Ptr ActNode = tv->Nodes.FindByIterUser_Data(iter.user_data)
+					If tv->OnNodeActivate AndAlso ActNode Then tv->OnNodeActivate(*tv->Designer, *tv, *ActNode)
 				End If
 			End If
 		End Sub
