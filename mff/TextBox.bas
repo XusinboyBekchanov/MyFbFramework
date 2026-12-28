@@ -359,40 +359,15 @@ Namespace My.Sys.Forms
 					If iStart >= 0 Then
 						*sLine = wsLine + WChr(13) & WChr(10)
 					Else
-						'append past the last line: EM_LINEINDEX(-1) is the first
-						'char of the last line, even when the box is still empty
-						iStart = SendMessage(FHandle, EM_LINEINDEX, -1, 0)
-						If iStart < 0 Then
-							_Deallocate(sLine)
-							Exit Sub
-						End If
-						LineLen = SendMessage(FHandle, EM_LINELENGTH, iStart, 0)
+						iStart = SendMessage(FHandle, EM_LINEINDEX, Index - 1, 0)
+						If iStart < 0 Then Exit Sub
+						LineLen = SendMessage(FHandle, EM_LINELENGTH, SelStart,0)
+						If LineLen = 0 Then Exit Sub
 						iStart += LineLen
-						If iStart = 0 Then
-							* sLine = wsLine + WChr(13) & WChr(10)
-						Else
-							* sLine = WChr(13) & WChr(10) + wsLine
-						End If
+						*sLine = WChr(13) & WChr(10) + wsLine
 					End If
-					Dim nLenBefore As Long = SendMessage(FHandle, WM_GETTEXTLENGTH, 0, 0)
 					SendMessage(FHandle, EM_SETSEL, iStart, iStart)
 					SendMessage(FHandle, EM_REPLACESEL, 1, Cast(LPARAM, sLine))
-					If SendMessage(FHandle, WM_GETTEXTLENGTH, 0, 0) <= nLenBefore Then
-						'Some hosted controls leave the edit control in a state where
-						'EM_REPLACESEL is accepted but does not insert; set the whole text.
-						Dim As WString Ptr sAll = _CAllocate((nLenBefore + Len(wsLine) + 8) * SizeOf(WString))
-						If iStart = 0 Then
-							* sAll = wsLine + WChr(13) & WChr(10)
-						Else
-							GetWindowText(FHandle, sAll, nLenBefore + 1)
-							sAll[nLenBefore] = WChr(13)
-							sAll[nLenBefore + 1] = WChr(10)
-							sAll[nLenBefore + 2] = 0
-							* sAll &= wsLine
-						End If
-						SendMessage(FHandle, WM_SETTEXT, 0, Cast(LPARAM, sAll))
-						_Deallocate(sAll)
-					End If
 					_Deallocate(sLine)
 				End If
 			#endif

@@ -56,26 +56,19 @@ Namespace My.Sys
 		Return @This = 0
 	End Function
 	
-	Private Function Object.FullTypeName(ByVal baseIndex As Integer = 0) ByRef As WString
-		'ByRef As WString 结果必须是持久左值（同 ToString）：写入 FTemp 后返回解引用
+	Private Function Object.FullTypeName(ByVal baseIndex As Integer = 0) As UString
 		If IsEmpty Then Return WStr("")
 		Dim As String s
 		Dim As ZString Ptr pz
 		Dim As Any Ptr p = CPtr(Any Ptr Ptr Ptr, @This)[0][-1]     ' Ptr to RTTI info
 		For I As Integer = baseIndex - 1 To 0
 			p = CPtr(Any Ptr Ptr, p)[2]                            ' Ptr to Base RTTI info of previous RTTI info
-			If p = 0 Then
-				WLet(FTemp, s)
-				Return *FTemp
-			End If
+			If p = 0 Then Return s
 		Next I
 		pz = CPtr(Any Ptr Ptr, p)[1]                               ' Ptr to mangled-typename
 		Do
 			Do While (*pz)[0] > Asc("9") OrElse (*pz)[0] < Asc("0")
-				If (*pz)[0] = 0 Then
-					WLet(FTemp, s)
-					Return *FTemp
-				End If
+				If (*pz)[0] = 0 Then Return s
 				pz += 1
 			Loop
 			Dim As Integer N = Val(*pz)
@@ -83,11 +76,9 @@ Namespace My.Sys
 				pz += 1
 			Loop Until (*pz)[0] > Asc("9") OrElse (*pz)[0] < Asc("0")
 			If s <> "" Then s &= "."
-			s &= Mid(*pz, 1, N)
+			s &= Left(*pz, N)
 			pz += N
 		Loop
-		WLet(FTemp, s)
-		Return *FTemp
 	End Function
 	
 	Private Function Object.ToString ByRef As WString
