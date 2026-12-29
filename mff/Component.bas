@@ -343,6 +343,12 @@ Namespace My.Sys.ComponentModel
 							' A page of a GtkStack (PagePanel) gets the size of the stack: the size request would be its minimum
 							' size, the stack and the window could not become smaller (a ScrollControl page did not scroll)
 							If GTK_IS_STACK(gtk_widget_get_parent(CtrlWidget)) Then gtk_widget_set_size_request(CtrlWidget, -1, -1)
+						#elseif Not defined(__USE_GTK2__)
+							' The same for the overlay in GTK3: a panel put into an overlay (the side panels of the IDE) could not
+							' become narrower than it was before that
+							If CtrlWidget <> widget AndAlso CtrlWidget = overlaywidget AndAlso GTK_IS_WIDGET(widget) Then
+								gtk_widget_set_size_request(widget, -1, -1)
+							End If
 						#endif
 						'gtk_widget_set_size_request(widget, Max(0, iWidth), Max(0, iHeight))
 						'gtk_widget_size_allocate(IIF(scrolledwidget, scrolledwidget, widget), @allocation)
