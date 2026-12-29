@@ -1626,6 +1626,9 @@ Namespace My.Sys.Forms
 						If GetClassInfoEx(Instance, @WindowClassName, @WcPrefixed) <> 0 Then pWinClass = @WindowClassName
 					#endif
 					If InStr(*FClassAncestor, "AtlAxWin") Then pWinClass = FClassAncestor
+					'The last parameter: AtlAxWin takes it as the data for the control, a WORD with
+					'the size and the bytes after it. With @This it copied up to 64 KB from the
+					'address of the object and the program crashed, depending on the build
 					FHandle = CreateWindowExW(dExStyle, _
 					pWinClass, _
 					IIf((CInt(*FClassName = "WebBrowser") OrElse CInt(*FClassName = "ComControl")) AndAlso CInt(FParent <> 0) AndAlso CInt(FParent->FDesignMode), 0, IIf(InStr(*FClassAncestor, "AtlAxWin"), FProgID, FText)), _
@@ -1637,7 +1640,7 @@ Namespace My.Sys.Forms
 					HParent, _
 					Cast(HMENU, ControlID), _
 					Instance, _
-					@This) ' '
+					IIf(InStr(*FClassAncestor, "AtlAxWin"), Cast(Any Ptr, 0), Cast(Any Ptr, @This))) ' '
 					'End If
 					'The designer sets radii before the HWND exists: apply the
 					'four-corner clip as soon as it is real. Cached and a no-op
