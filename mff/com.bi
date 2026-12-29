@@ -1,6 +1,6 @@
 ﻿'################################################################################
 '# com.bi                                                                       #
-'#  This file is part of MyFBFramework，Windows only.                           #
+'#  This file is part of MyFBFramework, Windows only.                           #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                     #
 '# built on windows.bi + com.bi only.                                           # 
 '################################################################################
@@ -2285,12 +2285,21 @@ End Function
 ' Supports: integers (VT_I4, longint becomes VT_I8), single/double (VT_R4/VT_R8),
 '       boolean (VT_BOOL), string (VT_BSTR), VARIANT (passed through),
 '       IDispatch ptr (VT_DISPATCH, AddRef'd automatically).
-' Note: ComArg has no destructor and transfers no ownership; passing a VARIANT does not transfer ownership.
 ' Ownership: a ComArg owns its VARIANT (vval) and, when psaOwned is set, its SAFEARRAY
 ' (parray); copies are deep and the destructor frees them. An IDispatch pointer (kind 8)
 ' and the pointers of ComRef/ComArgOut are borrowed.
+Type ComVal_ As ComVal
+Type ComObject_ As ComObject
+Type ComChain_ As ComChain
 Type ComArg
 	Declare Constructor()
+	' an object is passed as the object: without these the compiler takes the String of it
+	Declare Constructor(ByRef o As ComObject_)
+	Declare Operator let(ByRef o As ComObject_)
+	Declare Constructor(ByRef cv As ComVal_)
+	Declare Operator let(ByRef cv As ComVal_)
+	Declare Constructor(ByRef ch As ComChain_)
+	Declare Operator let(ByRef ch As ComChain_)
 	Declare Constructor(ByRef rhs As ComArg)
 	Declare Destructor()
 	Declare Operator let(ByRef rhs As ComArg)
@@ -3218,6 +3227,13 @@ end operator
 Private operator ComVal.cast() as ComArg
 	return arg
 end operator
+Private constructor ComArg(byref cv as ComVal_)
+	VariantInit(@vval)
+	this = cv.arg
+end constructor
+Private operator ComArg.let(byref cv as ComVal_)
+	this = cv.arg
+end operator
 
 ' ============================================================================
 ' Pointer bridge: hand a native FB variable or buffer straight to COM.
@@ -3731,11 +3747,24 @@ type ComObject
 
 	' object reference argument: kind = 8 (marshalled as VT_BYREF|VT_VARIANT)
 	Private operator ComObject.cast() as ComArg
-		dim a as ComArg
-		if (disp = NULL) then return a
-		a.kind = 8
-		a.oval = disp
-		return a
+		return ComArg(this)
+	end operator
+	Private constructor ComArg(byref o as ComObject_)
+		VariantInit(@vval)
+		if (o.Handle = NULL) then return
+		kind = 8
+		oval = o.Handle
+	end constructor
+	Private operator ComArg.let(byref o as ComObject_)
+		this = ComArg(o)
+	end operator
+	Private constructor ComArg(byref ch as ComChain_)
+		VariantInit(@vval)
+		dim v as ComVal = ch.Value()
+		this = v.arg
+	end constructor
+	Private operator ComArg.let(byref ch as ComChain_)
+		this = ComArg(ch)
 	end operator
 
 ' ============================================================================

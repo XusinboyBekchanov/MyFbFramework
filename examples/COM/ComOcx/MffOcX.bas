@@ -1,20 +1,20 @@
 '###############################################################################
-'#  MffOcX.bas - 一个用 FreeBASIC 手写的 32 位 OCX (ActiveX 控件) 示例         #
-'#  供 VB6 的"工程->部件"加载、拖放到窗体、代码里读写属性/调用方法。           #
+'#  MffOcX.bas - a 32-bit OCX (ActiveX control) written by hand in FreeBASIC   #
+'#  VB6 loads it (Project > Components), puts it on a form and uses it in code.#
 '#                                                                             #
-'#  编译 (32 位! VB6 只能用 32 位 OCX):                                        #
+'#  Compile (32-bit! VB6 can use only a 32-bit OCX):                           #
 '#    fbc32 -dll MffOcX.bas   ->  MffOcX.ocx                                   #
 '#                                                                             #
-'#  注册/反注册 (标准 OCX 自注册):                                             #
+'#  Register / unregister (self-registering, as any OCX):                      #
 '#    regsvr32 MffOcX.ocx      /   regsvr32 /u MffcX.ocx                       #
 '#                                                                             #
-'#  控件能力:                                                                  #
-'#    - 有窗口绘制 (边框 + Caption 文本 + Value 数值), VB6 设计视图可见        #
-'#    - 属性 Caption(String)/Value(Long), 方法 Refresh()/AboutBox()            #
-'#      (经 IDispatch 晚绑定: VB6 代码 MffOcX1.Caption = "x" 直接可用)         #
-'#    - 持久化 IPersistPropertyBag (VB6 .frm 主通道) + IPersistStreamInit      #
-'#    - 自注册 DllRegisterServer / DllUnregisterServer                         #
-'#    - 无事件源 (VB6 WithEvents 需 typelib, 见 README 的 v2 路线)             #
+'#  The control has:                                                           #
+'#    - drawing (border + Caption + Value), visible in the VB6 designer        #
+'#    - properties Caption(String)/Value(Long), methods Refresh()/AboutBox()   #
+'#      (late bound through IDispatch: MffOcX1.Caption = "x" works in VB6)     #
+'#    - persistence: IPersistPropertyBag (the VB6 .frm) + IPersistStreamInit   #
+'#    - self registration: DllRegisterServer / DllUnregisterServer             #
+'#    - no events (WithEvents needs a typelib, see "v2" in the README)         #
 '###############################################################################
 #ifdef __FB_64BIT__
 	#cmdline "-dll -x mffocx64.ocx"
@@ -26,32 +26,32 @@
 #include once "win/ocidl.bi"
 
 ' ============================================================================
-' 常量
+' Constants
 ' ============================================================================
 Dim Shared CLSID_MffOcX As GUID = (&h8F4B1A90, &h6C2E, &h4F1D, {&h9A, &h55, &h3C, &h7E, &h8D, &h2B, &h10, &h01})
 Const CLSID_MffOcX_Text As String = "{8F4B1A90-6C2E-4F1D-9A55-3C7E8D2B1001}"
 Const PROGID_MffOcX As String = "MffOcX.Control"
 Const VERPROGID_MffOcX As String = "MffOcX.Control"
 
-' 控件的自定义 dispid 表 (VB6 晚绑定按名解析)
+' The dispids of the control (VB6 late binding resolves them by name)
 Const DISPID_CAPTION As Long = 1
 Const DISPID_VALUE_X As Long = 2
 Const DISPID_REFRESH As Long = 3
 Const DISPID_ABOUTBOX As Long = 4
 
 ' ============================================================================
-' 控件对象 (主接口 IDispatch 在对象首; 其余接口为内嵌容器 + 父指针)
+' The object of the control (the main interface IDispatch is first; the others are embedded)
 ' ============================================================================
 Type CtrlObj
-	lpDisp As IDispatchVtbl Ptr          '对象首 = IUnknown/IDispatch
+	lpDisp As IDispatchVtbl Ptr          ' the start of the object = IUnknown/IDispatch
 	refs As Long
-	'--- 次接口容器 (地址即接口指针, 方法经 pThis->pParent 转回对象) ---
+	'--- the other interfaces (the address is the interface pointer, the methods go back to the object) ---
 	oleVtbl As IOleObjectVtbl Ptr
 	inplVtbl As IOleInPlaceObjectVtbl Ptr
 	viewVtbl As IViewObject2Vtbl Ptr
 	pbagVtbl As IPersistPropertyBagVtbl Ptr
 	sinitVtbl As IPersistStreamInitVtbl Ptr
-	'--- 状态 ---
+	'--- state ---
 	pSite As IOleClientSite Ptr
 	pIPS As IOleInPlaceSite Ptr
 	hWndCtrl As HWND
@@ -75,7 +75,7 @@ Dim Shared gObjectsAlive As Long = 0
 
 Declare Function Ctrl_EnsureWindow(ByVal pThis As CtrlObj Ptr, ByVal hParent As HWND) As HWND
 
-' --- WString 字段赋值 (SysAllocStringLen 体系, 与 SysFreeString 配对) ---
+' --- assignment of a WString field (SysAllocStringLen, freed with SysFreeString) ---
 Sub OcXSetWStr(ByRef dst As WString Ptr, ByRef s As String)
 	SysFreeString(Cast(BSTR, dst))
 	dst = NULL
@@ -90,7 +90,7 @@ Sub OcXSetWStr(ByRef dst As WString Ptr, ByRef s As String)
 End Sub
 
 ' ============================================================================
-' 窗口过程与绘制
+' Window procedure and drawing
 ' ============================================================================
 Function Ctrl_WndProc(ByVal hWin As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
 	Select Case uMsg
@@ -149,7 +149,7 @@ Function Ctrl_EnsureWindow(ByVal pThis As CtrlObj Ptr, ByVal hParent As HWND) As
 End Function
 
 ' ============================================================================
-' IUnknown / IDispatch (主接口, 对象首)
+' IUnknown / IDispatch (the main interface, at the start of the object)
 ' ============================================================================
 Function Ctrl_QueryInterface(ByVal pThis As IDispatch Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, pThis)
@@ -247,7 +247,7 @@ Function Ctrl_Invoke(ByVal pThis As IDispatch Ptr, ByVal dispid As Long, ByVal r
 		End If
 		If (wFlags And (DISPATCH_PROPERTYPUT Or DISPATCH_PROPERTYPUTREF)) Then
 			If (pDispParams <> NULL) AndAlso (pDispParams->cArgs >= 1) Then
-				Dim v As VARIANT Ptr = @pDispParams->rgvarg[0]      ' 倒序: 第 0 参数在最后
+				Dim v As VARIANT Ptr = @pDispParams->rgvarg[0]      ' reverse order: argument 0 is the last one
 				OcXSetWStr(p->sCaption, *Cast(WString Ptr, v->bstrVal))
 				p->bDirty = True
 				If p->hWndCtrl <> NULL Then InvalidateRect(p->hWndCtrl, NULL, False)
@@ -506,7 +506,7 @@ Function CtrlView_GetAdvise(ByVal pThis As IViewObject2 Ptr, ByVal pAspects As D
 End Function
 
 ' ============================================================================
-' IPersistPropertyBag (VB6 的 .frm 持久化主通道)
+' IPersistPropertyBag (the main persistence of a VB6 .frm)
 ' ============================================================================
 Function CtrlPBag_QueryInterface(ByVal pThis As IPersistPropertyBag Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->pbagVtbl))
@@ -569,7 +569,7 @@ Function CtrlPBag_Save(ByVal pThis As IPersistPropertyBag Ptr, ByVal pPropBag As
 End Function
 
 ' ============================================================================
-' IPersistStreamInit (备用持久化通道)
+' IPersistStreamInit (the other persistence)
 ' ============================================================================
 Function CtrlSInit_QueryInterface(ByVal pThis As IPersistStreamInit Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->sinitVtbl))
@@ -767,7 +767,7 @@ Sub MffOcX_InitVtbls()
 End Sub
 
 ' ============================================================================
-' DLL 导出
+' DLL exports
 ' ============================================================================
 Const SELFREG_E_CLASS As HRESULT = &H80040201
 Const SELFREG_E_TYPELIB As HRESULT = &H80040202
@@ -790,8 +790,8 @@ Function DllCanUnloadNow stdcall Alias "DllCanUnloadNow"() As HRESULT Export
 End Function
 
 Dim Shared OcX_HKCU_Classes As HKEY = Cast(HKEY, &h80000001)   'HKEY_CURRENT_USER
-' per-user 注册: HKCU\Software\Classes (COM 的合并视图对 VB6/CoCreateInstance
-' 完全有效, 且不需要管理员权限; regsvr32 全局注册在无权限环境会被拒)
+' Per-user registration: HKCU\Software\Classes (the merged view of COM makes it valid for
+' VB6/CoCreateInstance and needs no administrator; a global one is refused without rights)
 
 Function MffOcX_RegWriteSz(ByRef keyPath As String, ByVal valueName As LPCWSTR, ByRef sData As String) As Boolean
 	Dim hKey As HKEY = NULL
@@ -811,7 +811,7 @@ End Function
 
 Function DllRegisterServer stdcall Alias "DllRegisterServer"() As HRESULT Export
 	Dim nStep As Long = 0
-	' regsvr32 把本 OCX LoadLibrary 进自身进程: 用模块句柄取自身完整路径
+	' regsvr32 loads this OCX into its own process: the full path comes from the module handle
 	nStep = 1
 	Dim selfPath As WString * 1024 = ""
 	Dim hSelf As HMODULE = GetModuleHandle("MffOcX.ocx")
@@ -853,7 +853,7 @@ Function DllRegisterServer stdcall Alias "DllRegisterServer"() As HRESULT Export
 	bOK = bOK AndAlso MffOcX_RegWriteSz(VERPROGID_MffOcX & "\CurVer", NULL, PROGID_MffOcX)
 	nStep = 18
 	If bOK Then Return S_OK
-	' 未全成: 把最后一步号放低字返回 (诊断用)
+	' Not everything succeeded: the number of the last step is in the low word (for diagnostics)
 	Return &hE0000000 Or (nStep And &hFFFF)
 End Function
 

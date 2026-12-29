@@ -31,10 +31,10 @@
 '#    grid.TextMatrix(r, c) = s       grid.TextMatrix(r, c) = s                 #
 '#                                       (two or more indexes: ComVB6PropRef)   #
 '#    obj.Method a, b                 obj.Method a, b  (Sub: parentheses off)  #
-'#    obj.Method x:=1, y:=2           ComVB6CallNamed(...)  (自动回退位置参数)   #
+'#    obj.Method x:=1, y:=2           ComVB6CallNamed(...)  (or by position)   #
 '#    obj.Method(a, , c)              obj.Method(a, ComVB6Missing(), c)        #
 '#    For Each ws In wb.Worksheets    wb.Sheets.GetIterator() (MoveNext / Value)#
-'#    (服务器枚举器有缺陷时)          ComVB6UseEnumerator = False                #
+'#    (the server has a bad enumerator) ComVB6UseEnumerator = False            #
 '#    coll.Count / coll(i)            coll.Count / coll.Item(i)                #
 '#    arr = rng.Value                 ComVB6GetArr2D(rng.Handle, "Value", arr())#
 '#    rng.Value = arr                 ComVB6PutArr(rng.Handle, "Value", arr())  #

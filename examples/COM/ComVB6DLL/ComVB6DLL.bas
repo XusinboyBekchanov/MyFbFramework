@@ -1,32 +1,32 @@
 ﻿'################################################################################
-'#  ComVB6DLL.bas - 一个供 VB6 直接 Declare 调用的自动化 DLL                    #
-'#  (MyFBFramework + mff/com.bi + mff/tlb.bi，Windows，零 Afx/WinFBX 依赖)      #
+'#  ComVB6DLL.bas - an automation DLL for the Declare statement of VB6          #
+'#  (MyFBFramework + mff/com.bi + mff/tlb.bi, Windows, no Afx/WinFBX)           #
 '#                                                                              #
-'#  编译 (32 位给 VB6 用！VB6 是 32 位 IDE/进程):                               #
+'#  Compile (32-bit for VB6! VB6 is a 32-bit IDE/process):                      #
 '#    fbc32 -dll ComVB6DLL.bas   ->  ComVB6DLL.dll                              #
-'#    fbc64 -dll ComVB6DLL.bas   ->  64 位 (供 64 位宿主/测试)                  #
+'#    fbc64 -dll ComVB6DLL.bas   ->  64-bit (for 64-bit hosts/tests)            #
 '#                                                                              #
-'#  VB6 调用方式 (普通扁平 DLL，无需 Regsvr32 注册):                            #
+'#  Calls from VB6 (a plain DLL, no Regsvr32):                                  #
 '#    Private Declare Function XlSessionNew Lib "ComVB6DLL.dll" () As Long      #
 '#    Private Declare Function XlCellSetText Lib "ComVB6DLL.dll" _              #
 '#        (ByVal h As Long, ByVal sheet As String, ByVal addr As String, _      #
 '#         ByVal sVal As String) As Long                                        #
-'#    ...见同目录 VB6Sample\modComVB6.bas                                       #
+'#    ... see VB6Sample\modComVB6.bas                                           #
 '#                                                                              #
-'#  约定:                                                                       #
-'#    - 所有句柄 h 是 1 基的会话号，0 = 失败/无效                               #
-'#    - 返回 BSTR 的函数在 VB6 里声明为 As String，VB6 自动接收并释放           #
-'#    - Excel/Word 会话各自独立；会话关闭时自动 Quit 后台 Office 进程           #
-'#    - 出错细节随时可调 XXLastErrorText() 查询                                 #
+'#  Rules:                                                                      #
+'#    - every handle h is the number of a session from 1, 0 = failed/invalid    #
+'#    - a function with a BSTR result is As String in VB6, which frees it       #
+'#    - Excel and Word sessions are separate; closing one quits its process     #
+'#    - XXLastErrorText() gives the details of an error                         #
 '################################################################################
 #ifdef __FB_64BIT__
 	#cmdline "-dll -x comvb6dll64.dll"
 #else
 	#cmdline "-dll -x comvb6dll32.dll"
 #endif
-#include once "mff/tlb.bi"          ' 顺带引入 com.bi 全部能力
+#include once "mff/tlb.bi"          ' brings the whole com.bi too
 ' ---------------------------------------------------------------------------
-' 会话池
+' The pool of sessions
 ' ---------------------------------------------------------------------------
 Const XW_MAX_SESSIONS As Long = 32
 Const XW_KIND_EXCEL As Long = 1
@@ -43,7 +43,7 @@ Dim Shared gSessions(1 To XW_MAX_SESSIONS) As XwSession
 Dim Shared gComStarted As Long = 0
 Dim Shared gLastError As String
 
-' COM 初始化 (VB6 是 STA；已初始化则跳过)
+' COM initialization (VB6 is STA; skipped when it is done already)
 Sub XwEnsureCom()
 	If gComStarted = 0 Then
 		Dim hrInit As HRESULT = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)
@@ -55,10 +55,10 @@ Sub XwSetErr(ByVal sMsg As String)
 	gLastError = sMsg
 End Sub
 
-' --- STA 消息泵 --------------------------------------------------------------
-' Word/Excel 是进程外 COM 服务器：所有调用走跨套间 RPC，STA 线程必须处理消息
-' 才能可靠完成调用。VB6 窗体线程自己有泵，但导出函数调用的间隙里滞留的 RPC
-' 消息也要清掉 —— 每个导出函数开头调用 XwPump() 清空队列。
+' --- STA message pump --------------------------------------------------------
+' Word/Excel are out-of-process COM servers: every call is an RPC between apartments and
+' an STA thread must handle messages for it. The form thread of VB6 has a pump, but the RPC
+' messages left between the exported calls must go too: each export calls XwPump() first.
 Sub XwPump()
 	Dim msg As MSG
 	While (PeekMessage(@msg, NULL, 0, 0, PM_REMOVE))
@@ -85,20 +85,20 @@ Function XwValid(ByVal hSess As Long, ByVal kindVal As Long) As Boolean
 	Return True
 End Function
 
-' --- BSTR 互操作辅助 ---
-' 输入: VB6 的 ByVal String 传进来就是 BSTR (OLECHAR ptr = UTF-16 指针)，只读
+' --- BSTR helpers ---
+' In: ByVal String of VB6 arrives as a BSTR (OLECHAR ptr = UTF-16), read only
 Function XwInStr(ByVal b As BSTR) As String
 	If b = NULL Then Return ""
 	Return *Cast(WString Ptr, b)
 End Function
 
-' 输出: 返回真 BSTR，VB6 的 Declare ... As String 会自动接收并 SysFreeString
+' Out: a real BSTR, Declare ... As String of VB6 takes it and calls SysFreeString
 Function XwOutBstr(ByRef sOut As String) As BSTR
 	If Len(sOut) = 0 Then Return SysAllocStringLen(NULL, 0)
 	Return ComImpl.ComToBstr(sOut)
 End Function
 
-' 把 Invoke 返回的对象结果移交给会话槽 (AddRef 补偿: temp 析构会 Release 一次)
+' Gives the object returned by Invoke to the slot of the session (AddRef: the temporary releases once)
 Sub XwAdopt(ByRef dst As ComObject, ByRef src As ComObject)
 	If src.IsNull Then Exit Sub
 	src.Handle->lpVtbl->AddRef(src.Handle)
@@ -106,7 +106,7 @@ Sub XwAdopt(ByRef dst As ComObject, ByRef src As ComObject)
 End Sub
 
 ' ===========================================================================
-' 通用
+' General
 ' ===========================================================================
 Function VBComVersion stdcall  Alias "VBComVersion"() As BSTR Export
 	XwEnsureCom()
@@ -118,9 +118,9 @@ Function VBComLastErrorText stdcall  Alias "VBComLastErrorText"() As BSTR Export
 End Function
 
 ' ===========================================================================
-' Excel 会话
+' Excel session
 ' ===========================================================================
-' 新建: Excel + 空工作簿 (隐藏)。返回会话号。
+' New: Excel + an empty workbook (hidden). Returns the number of the session.
 Function XlSessionNew stdcall  Alias "XlSessionNew"() As Long Export
 	XwEnsureCom()
 	XwSetErr("")
@@ -147,7 +147,7 @@ Function XlSessionNew stdcall  Alias "XlSessionNew"() As Long Export
 	Return hSess
 End Function
 
-' 打开已有文件: Excel + 工作簿。返回会话号。
+' Open a file: Excel + the workbook. Returns the number of the session.
 Function XlSessionOpenFile stdcall  Alias "XlSessionOpenFile"(ByVal path As BSTR) As Long Export
 	XwEnsureCom()
 	XwSetErr("")
@@ -175,7 +175,7 @@ Function XlSessionOpenFile stdcall  Alias "XlSessionOpenFile"(ByVal path As BSTR
 	Return hSess
 End Function
 
-' 关闭会话 (bDoSave<>0 先保存)。总是 Quit Excel。
+' Close the session (bDoSave<>0 saves first). Always quits Excel.
 Function XlSessionClose stdcall  Alias "XlSessionClose"(ByVal hSess As Long, ByVal bDoSave As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then XwSetErr("invalid session"): Return 0
@@ -197,7 +197,7 @@ Function XlVisible stdcall  Alias "XlVisible"(ByVal hSess As Long, ByVal bShow A
 	Return 1
 End Function
 
-' 新建工作表并命名，返回 1/0
+' Add a worksheet with a name, returns 1/0
 Function XlSheetAdd stdcall  Alias "XlSheetAdd"(ByVal hSess As Long, ByVal sheetName As BSTR) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -214,7 +214,7 @@ Function XlSheetCount stdcall  Alias "XlSheetCount"(ByVal hSess As Long) As Long
 	Return Cast(Long, shs.Get("Count"))
 End Function
 
-' 写文本/数字 (字符串形如 "123" 会由 Excel 自动转数字)
+' Write text/number (Excel turns a string like "123" into a number)
 Function XlCellSetText stdcall  Alias "XlCellSetText"(ByVal hSess As Long, ByVal sheetName As BSTR, ByVal addr As BSTR, ByVal sVal As BSTR) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -226,7 +226,7 @@ Function XlCellSetText stdcall  Alias "XlCellSetText"(ByVal hSess As Long, ByVal
 	Return 1
 End Function
 
-' 写数值 (保证为数字)
+' Write a number (always a number)
 Function XlCellSetNum stdcall  Alias "XlCellSetNum"(ByVal hSess As Long, ByVal sheetName As BSTR, ByVal addr As BSTR, ByVal numVal As Double) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -238,7 +238,7 @@ Function XlCellSetNum stdcall  Alias "XlCellSetNum"(ByVal hSess As Long, ByVal s
 	Return 1
 End Function
 
-' 写公式 (如 "=SUM(B2:B5)")
+' Write a formula (like "=SUM(B2:B5)")
 Function XlCellSetFormula stdcall  Alias "XlCellSetFormula"(ByVal hSess As Long, ByVal sheetName As BSTR, ByVal addr As BSTR, ByVal formula As BSTR) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -250,7 +250,7 @@ Function XlCellSetFormula stdcall  Alias "XlCellSetFormula"(ByVal hSess As Long,
 	Return 1
 End Function
 
-' 读单元格文本 (数字会转成文本)
+' Read the text of a cell (a number becomes text)
 Function XlCellGetText stdcall  Alias "XlCellGetText"(ByVal hSess As Long, ByVal sheetName As BSTR, ByVal addr As BSTR) As BSTR Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return XwOutBstr("")
@@ -262,7 +262,7 @@ Function XlCellGetText stdcall  Alias "XlCellGetText"(ByVal hSess As Long, ByVal
 	Return XwOutBstr(Cast(String, vCell))
 End Function
 
-' 读单元格数值
+' Read the number of a cell
 Function XlCellGetNum stdcall  Alias "XlCellGetNum"(ByVal hSess As Long, ByVal sheetName As BSTR, ByVal addr As BSTR) As Double Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -274,7 +274,7 @@ Function XlCellGetNum stdcall  Alias "XlCellGetNum"(ByVal hSess As Long, ByVal s
 	Return Cast(Double, vCell)
 End Function
 
-' 区域格式: bBold<>0 加粗；backColor 为 OLE 颜色 (&h00BBGGRR)，-1 跳过
+' Format of a range: bBold<>0 is bold; backColor is an OLE color (&h00BBGGRR), -1 = leave
 Function XlRangeFormat stdcall  Alias "XlRangeFormat"(ByVal hSess As Long, ByVal sheetName As BSTR, ByVal addr As BSTR, ByVal bBold As Long, ByVal backColor As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -293,7 +293,7 @@ Function XlRangeFormat stdcall  Alias "XlRangeFormat"(ByVal hSess As Long, ByVal
 	Return 1
 End Function
 
-' 加图表: chartType = 51 柱形 4 折线 -4100 3D 柱形 ... (xlChartType 常量)
+' Add a chart: chartType = 51 columns, 4 line, -4100 3D columns ... (the xlChartType constants)
 Function XlChartAdd stdcall  Alias "XlChartAdd"(ByVal hSess As Long, ByVal sheetName As BSTR, ByVal srcRange As BSTR, ByVal title As BSTR, ByVal chartType As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -313,7 +313,7 @@ Function XlChartAdd stdcall  Alias "XlChartAdd"(ByVal hSess As Long, ByVal sheet
 	Return 1
 End Function
 
-' 保存/另存为
+' Save / save as
 Function XlSaveBook stdcall  Alias "XlSaveBook"(ByVal hSess As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_EXCEL) = False Then Return 0
@@ -330,7 +330,7 @@ Function XlSaveBookAs stdcall  Alias "XlSaveBookAs"(ByVal hSess As Long, ByVal p
 End Function
 
 ' ===========================================================================
-' Word 会话
+' Word session
 ' ===========================================================================
 Function WdSessionNew stdcall  Alias "WdSessionNew"() As Long Export
 	XwEnsureCom()
@@ -406,8 +406,8 @@ Function WdVisible StdCall  Alias "WdVisible"(ByVal hSess As Long, ByVal bShow A
 	Return 1
 End Function
 
-' 追加段落。styleId 为 Word 内置样式常量: -1=Normal -2=Heading1 -3=Heading2 ...
-' (传 0 表示 Normal)
+' Add a paragraph. styleId is a built-in style of Word: -1=Normal -2=Heading1 -3=Heading2 ...
+' (0 is Normal)
 Function WdParaAddStyle StdCall  Alias "WdParaAddStyle"(ByVal hSess As Long, ByVal sText As BSTR, ByVal styleId As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0
@@ -425,7 +425,7 @@ Function WdParaCount StdCall  Alias "WdParaCount"(ByVal hSess As Long) As Long E
 	Return Cast(Long, prs.Get("Count"))
 End Function
 
-' 读第 idx 段文本 (1 基，去尾部段落标记)
+' Read the text of paragraph idx (from 1, without the paragraph mark)
 Function WdParaText StdCall  Alias "WdParaText"(ByVal hSess As Long, ByVal idx As Long) As BSTR Export
 	XwPump()
 	XwSetErr("")
@@ -444,7 +444,7 @@ Function WdParaText StdCall  Alias "WdParaText"(ByVal hSess As Long, ByVal idx A
 	Return XwOutBstr(sText)
 End Function
 
-' 全文查找替换 (wdReplaceAll = 2)。返回 1/0
+' Replace in the whole text (wdReplaceAll = 2). Returns 1/0
 Function WdReplaceAll StdCall  Alias "WdReplaceAll"(ByVal hSess As Long, ByVal sFind As BSTR, ByVal sRepl As BSTR) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0
@@ -464,12 +464,12 @@ Function WdReplaceAll StdCall  Alias "WdReplaceAll"(ByVal hSess As Long, ByVal s
 	Return 1
 End Function
 
-' 建表格。返回表序号 (1 基, 可用于 WdTableCellSet)，0 = 失败
+' Add a table. Returns its number (from 1, for WdTableCellSet), 0 = failed
 Function WdTableAdd StdCall  Alias "WdTableAdd"(ByVal hSess As Long, ByVal nRows As Long, ByVal nCols As Long) As Long Export
 	XwPump()
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0
-	' 插入点 = 最后一段段末 (Word 拒绝在故事末尾直接建表)
+	' The place = the end of the last paragraph (Word refuses a table at the end of the story)
 	Dim prs As ComObject = gSessions(hSess).doc.Get("Paragraphs")
 	Dim cnt As ComVal = prs.Get("Count")
 	Dim pLast As ComObject = prs.Invoke("Item", Cast(Long, cnt))
@@ -483,7 +483,7 @@ Function WdTableAdd StdCall  Alias "WdTableAdd"(ByVal hSess As Long, ByVal nRows
 	Return nRet
 End Function
 
-' 填单元格 (tbl = WdTableAdd 的返回值)
+' Fill a cell (tbl = the result of WdTableAdd)
 Function WdTableCellSet StdCall  Alias "WdTableCellSet"(ByVal hSess As Long, ByVal tbl As Long, ByVal iRow As Long, ByVal iCol As Long, ByVal sVal As BSTR) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0
@@ -496,7 +496,7 @@ Function WdTableCellSet StdCall  Alias "WdTableCellSet"(ByVal hSess As Long, ByV
 	Return 1
 End Function
 
-' 表格底色 (OLE 颜色)
+' Back color of a table (OLE color)
 Function WdTableCellColor StdCall  Alias "WdTableCellColor"(ByVal hSess As Long, ByVal tbl As Long, ByVal iRow As Long, ByVal iCol As Long, ByVal backColor As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0
@@ -510,7 +510,7 @@ Function WdTableCellColor StdCall  Alias "WdTableCellColor"(ByVal hSess As Long,
 	Return 1
 End Function
 
-' 表格边框开关
+' Borders of a table on/off
 Function WdTableBorders StdCall  Alias "WdTableBorders"(ByVal hSess As Long, ByVal tbl As Long, ByVal bOn As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0
@@ -522,15 +522,15 @@ Function WdTableBorders StdCall  Alias "WdTableBorders"(ByVal hSess As Long, ByV
 	Return 1
 End Function
 
-' 加图表并填数据 (需要本机 Excel 供图表数据网格)
-' chartType: 51=柱形 4=折线 -4100=3D柱形 ...
-' cats:      类目，竖线分隔  "Q1|Q2|Q3"
-' series:    系列，分号分隔；每个系列 "名称|v1|v2|v3"
-'            例 "销售额|10|20|30;成本|5|8|6"
+' Add a chart with data (the data grid of the chart needs Excel)
+' chartType: 51=columns 4=line -4100=3D columns ...
+' cats:      categories, separated by |  "Q1|Q2|Q3"
+' series:    series, separated by ; and each one is "Name|v1|v2|v3"
+'            for example "Sales|10|20|30;Cost|5|8|6"
 Function WdChartAdd StdCall  Alias "WdChartAdd"(ByVal hSess As Long, ByVal chartType As Long, ByVal cats As BSTR, ByVal series As BSTR) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0
-	' 插入点 = 最后一段段末
+	' The place = the end of the last paragraph
 	Dim prs As ComObject = gSessions(hSess).doc.Get("Paragraphs")
 	Dim cnt As ComVal = prs.Get("Count")
 	Dim pLast As ComObject = prs.Get("Item", Cast(Long, cnt))
@@ -548,7 +548,7 @@ Function WdChartAdd StdCall  Alias "WdChartAdd"(ByVal hSess As Long, ByVal chart
 	Dim wss As ComObject = wb.Get("Worksheets")
 	Dim ws As ComObject = wss.Get("Item", 1)
 
-	' 解析数据
+	' Parse the data (the arrays start from 0)
 	Dim catArr() As String
 	Dim nCats As Long = TlbSplitComma(XwInStr(cats), catArr())
 	Dim serArr() As String
@@ -557,7 +557,7 @@ Function WdChartAdd StdCall  Alias "WdChartAdd"(ByVal hSess As Long, ByVal chart
 		XwSetErr("bad cats/series")
 		Return 0
 	End If
-	' 网格是 ListObject "Table1": Resize 到 (类目数+1) 行 x (系列数+1) 列
+	' The grid is ListObject 1 (its name depends on the language of Office): Resize to (categories+1) rows x (series+1) columns
 	Dim nGridRows As Long = nCats + 1
 	Dim nGridCols As Long = nSeriesAll + 1
 	Dim colLetter As String = ""
@@ -568,39 +568,39 @@ Function WdChartAdd StdCall  Alias "WdChartAdd"(ByVal hSess As Long, ByVal chart
 		nTmp = (nTmp - 1) \ 26
 	Wend
 	Dim los As ComObject = ws.Get("ListObjects")
-	Dim lo As ComObject = los.Get("Item", "Table1")
+	Dim lo As ComObject = los.Get("Item", 1)
 	Dim newRng As ComObject = ws.Get("Range", "A1:" & colLetter & nGridRows)
 	lo.Invoke("Resize", newRng)
 
 	Dim grid As ComObject = ws.Get("Cells")
-	' 系列名在第 1 行 + 数值在下方
+	' The names of the series are in row 1, the values below
 	For sIdx As Long = 1 To nSeriesAll
 		Dim serParts() As String
-		Dim nParts As Long = TlbSplitComma(serArr(sIdx), serParts(), "|")
+		Dim nParts As Long = TlbSplitComma(serArr(sIdx - 1), serParts(), "|")
 		Dim nameCell As ComObject = grid.Get("Item", 1, sIdx + 1)
-		If nParts > 0 Then nameCell.Put("Value", serParts(1))
-		For iPt As Long = 2 To nParts
-			Dim vCell As ComObject = grid.Get("Item", iPt, sIdx + 1)
+		If nParts > 0 Then nameCell.Put("Value", serParts(0))
+		For iPt As Long = 1 To nParts - 1
+			Dim vCell As ComObject = grid.Get("Item", iPt + 1, sIdx + 1)
 			vCell.Put("Value", Val(serParts(iPt)))
 		Next
 	Next
-	' 类目在 A 列
+	' The categories are in column A
 	For iCat As Long = 1 To nCats
 		Dim catCell As ComObject = grid.Get("Item", iCat + 1, 1)
-		catCell.Put("Value", catArr(iCat))
+		catCell.Put("Value", catArr(iCat - 1))
 	Next
 
-	' 数据网格 (ChartData.Activate 拉起的隐藏 Excel) 保持打开: 立即 Quit/Close
-	' 会在网格进程退出时间窗内使 Word 图表引用悬空, 导致随后的 SaveAs 崩溃。
-	' 网格随 WdSessionClose 的 doc.Close/Quit 自然收尾。
+	' The data grid (the hidden Excel of ChartData.Activate) stays open: with Quit/Close now
+	' the chart of Word loses its reference while the process ends and the next SaveAs crashes.
+	' The grid ends with doc.Close/Quit of WdSessionClose.
 
 	ch.Put("HasTitle", True)
 	Dim ti As ComObject = ch.Get("ChartTitle")
-	ti.Put("Text", "图表")
+	ti.Put("Text", "Chart")
 	Return 1
 End Function
 
-' 保存/另存为 (默认格式即 .docx)
+' Save / save as (.docx is the default format)
 Function WdSaveDoc StdCall  Alias "WdSaveDoc"(ByVal hSess As Long) As Long Export
 	XwSetErr("")
 	If XwValid(hSess, XW_KIND_WORD) = False Then Return 0

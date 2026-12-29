@@ -1,29 +1,29 @@
 ﻿'##################################################################################
-'#  ComWord Example.bas - Word 自动化完整示例 (MyFBFramework + mff/ComWord.bi)    #
+'#  ComWord Example.bas - Word automation example (mff/ComWord.bi)                #
 '#                                                                                #
-'#  用接近 VB6 / VBA 的语法操作 Word：                                            #
-'#    1. 启动 Word、新建文档                                                      #
-'#    2. 段落：标题样式 (wdStyleHeading1/Heading2/Normal)、正文、加粗字体         #
-'#    3. 表格：4x3、边框、表头底色、逐格填写                                      #
-'#    4. 查找替换 (Find.Execute / ReplaceAll) 并**读回验证替换结果**              #
-'#    5. 读取：段落总数与逐段文本 (For Each)                                      #
-'#    6. 插入 Chart 图表 (AddChart2 + ChartData 数据网格填充)                     #
-'#    7. 另存为 .docx、关闭                                                       #
-'#    8. 重新打开 -> 读取 -> 修改 -> 保存 (读取/修改/保存完整闭环)                #
+'#  Works with Word in a syntax close to VB6 / VBA:                               #
+'#    1. start Word, add a document                                               #
+'#    2. paragraphs: title styles (wdStyleHeading1/Heading2/Normal), text, bold   #
+'#    3. a 4x3 table: borders, back color of the header, the cells                #
+'#    4. replace (Find.Execute / ReplaceAll) and check the result in the text     #
+'#    5. read: the count and the text of the paragraphs (For Each)                #
+'#    6. insert a chart (AddChart2 + the data grid of ChartData)                  #
+'#    7. save as .docx, close                                                     #
+'#    8. open again -> read -> change -> save                                     #
 '#                                                                                #
-'#  写法对照（旧的通用晚绑定 API          ->            本示例新写法）：          #
+'#  The general late-bound API            ->            this example:             #
 '#    wdApp.Put("Visible", False)         ->  wdApp.Visible = False               #
 '#    Dim d As ComObject = a.Get("Documents") -> Dim d As WordDocuments = a.Documents
 '#    d.Invoke("Add")                     ->  a.Documents.Add()                   #
 '#    para.Put("Style", -2)               ->  para.Style = wdStyleHeading1        #
 '#    rng.Invoke("InsertAfter", s)        ->  para.Range.InsertAfter s            #
 '#    tbl.Get("Cell", 1, 1).Get("Range") ->  tbl.Cell(1, 1).Range                 #
-'#    ex.InvokeNamed("Execute", na())     ->  find.ReplaceAll(a, b)（可靠位置参数）#
+'#    ex.InvokeNamed("Execute", na())     ->  find.ReplaceAll(a, b) (by position) #
 '#                                                                                #
-'#  包装层：mff/ComVB6.bi（通用）+ mff/ComWord.bi（Word）                         #
-'#  + mff/ComExcel.bi（ChartData 的数据网格本身就是 Excel 工作簿）。              #
-'#  With 块、无括号 Sub 调用、For Each、IsNothing/TypeName 等 VBA 写法同样可用。  #
-'#  零 Afx/WinFBX 依赖。运行需要本机安装 Word（图表数据网格还需要 Excel）。       #
+'#  Wrappers: mff/ComVB6.bi (general) + mff/ComWord.bi (Word)                     #
+'#  + mff/ComExcel.bi (the data grid of ChartData is an Excel workbook).          #
+'#  With blocks, calls without parentheses, IsNothing/TypeName work as in VBA.    #
+'#  No Afx/WinFBX. Word must be installed (and Excel for the data of the chart).  #
 '##################################################################################
 
 #include once "mff/ComWord.bi"
@@ -43,7 +43,7 @@ Sub CheckIt(ByVal cond As Boolean, ByVal what As String)
 	End If
 End Sub
 
-' 段落文本去掉 Word 的段落标记 Chr(13)
+' The text of a paragraph without the paragraph mark Chr(13)
 Function CleanParaText(ByVal srcText As String) As String
 	If Len(srcText) > 0 Then
 		If Asc(srcText, Len(srcText)) = 13 Then Return Mid(srcText, 1, Len(srcText) - 1)
@@ -51,12 +51,12 @@ Function CleanParaText(ByVal srcText As String) As String
 	Return srcText
 End Function
 
-' --- 段落写入：在文档末尾追加一段并套内置样式（VBA 风格）----------------------
-' 用 InsertAfter 写文本：para.Range 覆盖段落标记，直接 Put("Text") 不带段落标记
-' 会把段落合并回上一段
+' --- Add a paragraph with a built-in style at the end of the document (as in VBA) ---
+' The text goes in with InsertAfter: para.Range has the paragraph mark, and Put("Text")
+' without the mark would join the paragraph to the previous one
 Sub ParaAddStyle(ByRef doc As WordDocument, ByRef sText As String, ByVal styleId As Long)
-	' VBA 标准写法：doc.Content.InsertParagraphAfter，再写最后一段。
-	' 不依赖 Paragraphs.Add 的返回值（晚绑定下该返回值不稳定）。
+	' As in VBA: doc.Content.InsertParagraphAfter, then write the last paragraph.
+	' The result of Paragraphs.Add is not used (it is not reliable with late binding).
 	doc.Content.InsertParagraphAfter()
 	Dim allParas As WordParagraphs = doc.Paragraphs
 	Dim lastPara As WordParagraph = allParas.Item(allParas.Count)
@@ -64,7 +64,7 @@ Sub ParaAddStyle(ByRef doc As WordDocument, ByRef sText As String, ByVal styleId
 	lastPara.Style = styleId
 End Sub
 
-' --- 取最后一段的 Range 并 collapse 到段末（Word 建表/插图的合法插入点）--------
+' --- The Range of the last paragraph collapsed to its end (a valid place for a table/chart) ---
 Function LastParaEndRange(ByRef doc As WordDocument) As WordRange
 	Dim allParas As WordParagraphs = doc.Paragraphs
 	Dim lastRng As WordRange = allParas.Item(allParas.Count).Range
@@ -78,7 +78,7 @@ Open "ComWord_out.txt" For Output As #gLog
 LogIt "=== ComWord Example (VB6 style) ==="
 
 ' ---------------------------------------------------------------------------
-' 1. 启动 Word，新建文档
+' 1. Start Word, add a document
 ' ---------------------------------------------------------------------------
 Dim wdApp As WordApplication = CreateWordApplication()
 CheckIt(Not wdApp.IsNothing, "CreateWordApplication / IsNothing")
@@ -89,46 +89,46 @@ If wdApp.IsNothing Then
 End If
 LogIt "  TypeName(wdApp) = " & wdApp.TypeName
 
-wdApp.DisplayAlerts = False   ' 自动化期间不弹对话框
-wdApp.Visible = False         ' 想看到 Word 窗口就置 True
+wdApp.DisplayAlerts = False   ' no message boxes during the automation
+wdApp.Visible = False         ' True shows the Word window
 
 Dim wdDoc As WordDocument = wdApp.Documents.Add()
 CheckIt(Not wdDoc.IsNothing, "Documents.Add")
 
 ' ---------------------------------------------------------------------------
-' 2. 段落：标题 + 正文 + 加粗强调
+' 2. Paragraphs: titles + text + bold
 ' ---------------------------------------------------------------------------
-ParaAddStyle(wdDoc, "季度销售报告", wdStyleHeading1)
-ParaAddStyle(wdDoc, "一、摘要", wdStyleHeading2)
-ParaAddStyle(wdDoc, "本报告由 MyFBFramework 通过 COM 自动化生成。", wdStyleNormal)
-ParaAddStyle(wdDoc, "二、明细", wdStyleHeading2)
-ParaAddStyle(wdDoc, "下表列出各季度销售额与成本。", wdStyleNormal)
-ParaAddStyle(wdDoc, "重点：下半年增长率显著提升。", wdStyleNormal)
+ParaAddStyle(wdDoc, "Quarterly sales report", wdStyleHeading1)
+ParaAddStyle(wdDoc, "1. Summary", wdStyleHeading2)
+ParaAddStyle(wdDoc, "This report was made by MyFBFramework through COM automation.", wdStyleNormal)
+ParaAddStyle(wdDoc, "2. Details", wdStyleHeading2)
+ParaAddStyle(wdDoc, "The table shows the sales and the cost of every quarter.", wdStyleNormal)
+ParaAddStyle(wdDoc, "Important: the growth was much higher in the second half of the year.", wdStyleNormal)
 
-' 正文中的加粗字体：With 块设置最后一段的 Font.Bold
+' Bold text: a With block sets Font.Bold of the last paragraph
 Dim parasAll As WordParagraphs = wdDoc.Paragraphs
 With parasAll.Item(parasAll.Count).Range
 	.Font.Bold = True
 End With
-CheckIt(ComLastHResult() = 0, "段落 + 内置样式 + 加粗 (With 块)")
+CheckIt(ComLastHResult() = 0, "Paragraphs + built-in styles + bold (With block)")
 
 ' ---------------------------------------------------------------------------
-' 3. 表格：4x3，边框，表头底色，逐格填写
+' 3. Table: 4x3, borders, back color of the header, the cells
 ' ---------------------------------------------------------------------------
-ParaAddStyle(wdDoc, "数据表：", wdStyleNormal)
+ParaAddStyle(wdDoc, "Data:", wdStyleNormal)
 Dim bodyRng As WordRange = LastParaEndRange(wdDoc)
 Dim wdTables As WordTables = wdDoc.Tables
 wdTables.Add bodyRng, 4, 3
 Dim nTables As Long = wdTables.Count
-LogIt "  表格数 = " & nTables
+LogIt "  Tables = " & nTables
 CheckIt(nTables >= 1, "Tables.Add(4, 3)")
-' Tables.Add 的返回值在部分 Word 版本晚绑定下拿不到，用 Count / Item 兜底
+' Some versions of Word do not return the table from Tables.Add with late binding: Count / Item give it
 Dim wdTbl As WordTable = wdTables.Item(nTables)
 wdTbl.Borders.Enable = True
 
-' 表头行 (底色) —— Cell(行, 列) 从 1 起
+' The header row (back color): Cell(row, column) starts from 1
 Dim hdrFill As Long = RGB(200, 220, 255)
-Dim hdrTxt(1 To 3) As String = {"季度", "销售额", "成本"}
+Dim hdrTxt(1 To 3) As String = {"Quarter", "Sales", "Cost"}
 For iCol As Long = 1 To 3
 	With wdTbl.Cell(1, iCol).Range
 		.Text = hdrTxt(iCol)
@@ -136,7 +136,7 @@ For iCol As Long = 1 To 3
 	End With
 Next
 
-Dim qtrs(1 To 3) As String = {"一季度", "二季度", "三季度"}
+Dim qtrs(1 To 3) As String = {"Quarter 1", "Quarter 2", "Quarter 3"}
 Dim sales(1 To 3) As Double = {120.5, 158.2, 201.8}
 Dim costs(1 To 3) As Double = {80.1, 96.4, 118.9}
 For iRow As Long = 2 To 4
@@ -144,26 +144,26 @@ For iRow As Long = 2 To 4
 	wdTbl.Cell(iRow, 2).Range.Text = Str(sales(iRow - 1))
 	wdTbl.Cell(iRow, 3).Range.Text = Str(costs(iRow - 1))
 Next
-CheckIt(ComLastHResult() = 0, "表格逐格填写 + 表头底色")
+CheckIt(ComLastHResult() = 0, "Table cells + back color of the header")
 
 ' ---------------------------------------------------------------------------
-' 4. 查找替换 (修改) —— VBA: Find.Execute ..., Replace:=wdReplaceAll
-'    Word 的 IDispatch 不解析参数名，包装层按 Execute 的位置顺序传可选参数，
-'    并读回文档文本**验证替换真的发生**（旧示例只检查 hr=0）
+' 4. Replace - VBA: Find.Execute ..., Replace:=wdReplaceAll
+'    IDispatch of Word does not resolve the argument names: the wrapper passes them by
+'    position, and the text is read back to **check that it was really replaced**
 ' ---------------------------------------------------------------------------
 Dim docFind As WordFind = wdDoc.Content.Find
 docFind.ClearFormatting()
 Dim replacedOk As Boolean = docFind.ReplaceAll("MyFBFramework", "MyFBFramework(MFF)")
 Dim replacedText As String = wdDoc.Content.Text
-CheckIt(replacedOk AndAlso InStr(replacedText, "MyFBFramework(MFF)") > 0, "查找替换: MyFBFramework -> MyFBFramework(MFF)")
+CheckIt(replacedOk AndAlso InStr(replacedText, "MyFBFramework(MFF)") > 0, "Replace: MyFBFramework -> MyFBFramework(MFF)")
 
 ' ---------------------------------------------------------------------------
-' 5. 读取：段落总数与逐段文本 (VBA For Each)
+' 5. Read: the count and the text of the paragraphs (VBA For Each)
 ' ---------------------------------------------------------------------------
 Dim prsRead As WordParagraphs = wdDoc.Paragraphs
 Dim nParas As Long = prsRead.Count
-LogIt "  段落总数 = " & nParas
-CheckIt(nParas >= 6, "段落总数 >= 6")
+LogIt "  Paragraphs = " & nParas
+CheckIt(nParas >= 6, "Paragraphs >= 6")
 Dim paraIdx As Long = 0
 Dim paraIter As ComVB6Iterator = prsRead.GetIterator()
 While paraIter.MoveNext()
@@ -171,85 +171,85 @@ While paraIter.MoveNext()
 	paraIdx += 1
 	LogIt "    [" & paraIdx & "] " & CleanParaText(Cast(String, onePara.Range.Text))
 Wend
-CheckIt(paraIdx = nParas, "For Each 遍历段落数 = Count")
+CheckIt(paraIdx = nParas, "For Each over the paragraphs = Count")
 
 ' ---------------------------------------------------------------------------
-' 6. 插入 Chart 图表并用 ChartData 填充数据
+' 6. Insert a chart and fill it with ChartData
 ' ---------------------------------------------------------------------------
-ParaAddStyle(wdDoc, "趋势图：", wdStyleNormal)
-Dim chRng As WordRange = LastParaEndRange(wdDoc)   ' 引导段 collapse 到段末，确定插入点
+ParaAddStyle(wdDoc, "Trend:", wdStyleNormal)
+Dim chRng As WordRange = LastParaEndRange(wdDoc)   ' the place: the paragraph collapsed to its end
 Dim wdIsh As WordInlineShape = wdDoc.InlineShapes.AddChart2(-1, xlColumnClustered)
-CheckIt(Not wdIsh.IsNothing, "InlineShapes.AddChart2(柱形图)")
+CheckIt(Not wdIsh.IsNothing, "InlineShapes.AddChart2(columns)")
 
 Dim wdChart As WordChart = wdIsh.Chart
-' 先设标题再打开数据网格：ChartTitle 在 HasTitle 打开后需要一次访问才建立
+' The title goes before the data grid: ChartTitle is made at the first access after HasTitle
 wdChart.HasTitle = True
-wdChart.ChartTitle.Text = "季度销售对比图"
-' Word 内嵌图表的 ChartTitle 对象读回不稳定，用 HasTitle 状态验证标题已启用
-CheckIt(Cast(Boolean, wdChart.HasTitle), "图表标题 (HasTitle + ChartTitle.Text)")
+wdChart.ChartTitle.Text = "Sales per quarter"
+' ChartTitle of a chart in Word is not reliable to read back: HasTitle shows that it is on
+CheckIt(Cast(Boolean, wdChart.HasTitle), "Chart title (HasTitle + ChartTitle.Text)")
 Dim chartData As WordChartData = wdChart.ChartData
-chartData.Activate()                                ' 打开数据网格 (需要 Excel)
+chartData.Activate()                                ' open the data grid (needs Excel)
 Dim gridBook As ExcelWorkbook = chartData.Workbook
 Dim gridSheet As ExcelWorksheet = gridBook.Sheets(1)
 
-' 数据网格是第 1 个 ListObject (名称随 Office 语言而变)：先 Resize 到 4 行 3 列
+' The data grid is ListObject 1 (its name depends on the language of Office): resize to 4 rows, 3 columns
 gridSheet.ListObjects.Item(1).Resize(gridSheet.Range("A1:C4"))
-gridSheet.Range("B1").Value = "销售额"
-gridSheet.Range("C1").Value = "成本"
+gridSheet.Range("B1").Value = "Sales"
+gridSheet.Range("C1").Value = "Cost"
 For i As Long = 1 To 3
 	gridSheet.Range("A" & (i + 1)).Value = qtrs(i)
 	gridSheet.Range("B" & (i + 1)).Value = sales(i)
 	gridSheet.Range("C" & (i + 1)).Value = costs(i)
 Next
-' 关闭数据网格 (图表数据已嵌入文档)：取一次 Application 引用，保存并退出网格 Excel 实例
+' Close the data grid (the document has the data now): get its Application once, save and quit that Excel
 Dim gridApp As ExcelApplication = chartData.GridApplication
 gridApp.DisplayAlerts = False
 gridBook.Save
 gridApp.Quit
-CheckIt(ComLastHResult() = 0, "ChartData 填充 3x2 数据并关闭网格")
+CheckIt(ComLastHResult() = 0, "ChartData filled with 3x2 values, grid closed")
 
 ' ---------------------------------------------------------------------------
-' 7. 另存为 / 关闭 (VBA 无括号 Sub 调用)
+' 7. Save as / close (Sub calls without parentheses)
 ' ---------------------------------------------------------------------------
 Dim sFile As String = ExePath & "\ComWord_demo.docx"
 If Len(Dir(sFile)) > 0 Then Kill sFile
-wdDoc.SaveAs sFile                                  ' 默认格式 .docx
+wdDoc.SaveAs sFile                                  ' .docx is the default format
 CheckIt(Len(Dir(sFile)) > 0, "SaveAs " & sFile)
 wdDoc.Close False
 wdApp.Quit
 wdDoc.SetNothing()                                  ' VBA: Set doc = Nothing
 CheckIt(wdDoc.IsNothing, "Set doc = Nothing / IsNothing")
-LogIt "  文档已关闭, Word 已退出"
+LogIt "  Document closed, Word quit"
 
 ' ---------------------------------------------------------------------------
-' 8. 重新打开 -> 读取 -> 修改 -> 保存 (读取/修改/保存闭环)
+' 8. Open again -> read -> change -> save
 ' ---------------------------------------------------------------------------
 Dim wdApp2 As WordApplication = CreateWordApplication()
 wdApp2.Visible = False
 wdApp2.DisplayAlerts = False
 Dim wdDoc2 As WordDocument = wdApp2.Documents.Open(sFile)
-CheckIt(Not wdDoc2.IsNothing, "重新打开已存文档")
+CheckIt(Not wdDoc2.IsNothing, "Saved document opened again")
 
-' 读取：标题在第 2 段 (Word 文档总以一个空首段起步)
+' Read: the title is paragraph 2 (a Word document always starts with an empty one)
 Dim prs2 As WordParagraphs = wdDoc2.Paragraphs
-LogIt "  重开段落总数 = " & prs2.Count
+LogIt "  Paragraphs after opening = " & prs2.Count
 Dim sTitle As String = CleanParaText(Cast(String, prs2.Item(2).Range.Text))
-LogIt "  第 2 段(标题) = " & sTitle
-CheckIt(InStr(sTitle, "季度销售报告") > 0, "读回标题段")
-CheckIt(wdDoc2.Tables.Count >= 1, "重开后表格仍在 (Tables=" & wdDoc2.Tables.Count & ")")
-CheckIt(wdDoc2.InlineShapes.Count >= 1, "重开后图表仍在 (InlineShapes=" & wdDoc2.InlineShapes.Count & ")")
+LogIt "  Paragraph 2 (title) = " & sTitle
+CheckIt(InStr(sTitle, "Quarterly sales report") > 0, "Title read back")
+CheckIt(wdDoc2.Tables.Count >= 1, "Table is still there (Tables=" & wdDoc2.Tables.Count & ")")
+CheckIt(wdDoc2.InlineShapes.Count >= 1, "Chart is still there (InlineShapes=" & wdDoc2.InlineShapes.Count & ")")
 
-' 修改: 追加结论段
-ParaAddStyle(wdDoc2, "三、结论", wdStyleHeading2)
-ParaAddStyle(wdDoc2, "数据链路读取/修改/保存闭环验证通过。", wdStyleNormal)
-CheckIt(ComLastHResult() = 0, "修改: 追加结论段")
+' Change: add the conclusion
+ParaAddStyle(wdDoc2, "3. Conclusion", wdStyleHeading2)
+ParaAddStyle(wdDoc2, "Checked: write, read, change and save work.", wdStyleNormal)
+CheckIt(ComLastHResult() = 0, "Change: conclusion added")
 
-' 保存并退出
+' Save and quit
 wdDoc2.Save
 wdDoc2.Close False
 wdApp2.Quit
-CheckIt(Len(Dir(sFile)) > 0, "保存后文件仍在: " & sFile)
+CheckIt(Len(Dir(sFile)) > 0, "File exists after saving: " & sFile)
 
-LogIt "=== 完成 (输出文件: " & sFile & ") ==="
+LogIt "=== Done (output file: " & sFile & ") ==="
 Close #gLog
 ComUninit()

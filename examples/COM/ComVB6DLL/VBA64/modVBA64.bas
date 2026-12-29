@@ -1,19 +1,19 @@
 Attribute VB_Name = "modVBA64"
 '==============================================================================
-' modVBA64.bas - 64 位 Office VBA 调用 ComVB6DLL64.dll 的示例模块
+' modVBA64.bas - a sample module: 64-bit Office VBA calls ComVB6DLL64.dll
 '
-' 适用: 64 位 Excel/Word 的 VBA (Office 2010+ 64 位)。
-' 关键: Declare 必须带 **PtrSafe**; 指针/句柄用 LongPtr。
+' For the VBA of 64-bit Excel/Word (Office 2010+ 64-bit).
+' Important: Declare must have **PtrSafe**; pointers/handles are LongPtr.
 '
-' 使用: 把 ComVB6DLL64.dll 放到 System32 或本工作簿目录,
-'       将本模块导入 VBA 工程 (文件->导入文件), 运行 Demo_Excel64 / Demo_Word64。
+' Use: put ComVB6DLL64.dll into System32 or the folder of this workbook,
+'       import this module (File->Import File), run Demo_Excel64 / Demo_Word64.
 '
-' 注意: Excel 的 VBA 里驱动的是**另一个** Word 实例 (反之亦然) ——
-'       同一进程内嵌套自动化自身是不必要的。
+' Note: the VBA of Excel drives **another** process, Word (and the other way round):
+'       an application does not need this to automate itself.
 '==============================================================================
 Option Explicit
 
-' ---- 通用 ----
+' ---- General ----
 Private Declare PtrSafe Function VBComVersion Lib "ComVB6DLL64.dll" () As String
 Private Declare PtrSafe Function VBComLastErrorText Lib "ComVB6DLL64.dll" () As String
 
@@ -57,60 +57,60 @@ Public Const wdStyleHeading2 As Long = -3
 Public Const xlColumnClustered As Long = 51
 
 '==============================================================================
-' Excel VBA 驱动 Word: 生成一份报告文档 (段落+表格+保存)
+' Excel VBA drives Word: makes a report (paragraphs + table + save)
 '==============================================================================
 Public Sub Demo_Excel64_MakeWordReport()
     Dim h As LongPtr
     h = WdSessionNew()
-    If h = 0 Then MsgBox "启动 Word 失败: " & VBComLastErrorText: Exit Sub
+    If h = 0 Then MsgBox "Could not start Word: " & VBComLastErrorText: Exit Sub
 
-    WdParaAddStyle h, "销售报告 (由 Excel VBA 生成)", wdStyleHeading1
-    WdParaAddStyle h, "数据来源: 当前工作簿", wdStyleNormal
+    WdParaAddStyle h, "Sales report (made by Excel VBA)", wdStyleHeading1
+    WdParaAddStyle h, "Data source: the current workbook", wdStyleNormal
 
     Dim tbl As Long
     tbl = WdTableAdd(h, 3, 2)
     If tbl > 0 Then
         WdTableBorders h, tbl, 1
         WdTableCellColor h, tbl, 1, 1, RGB(200, 220, 255)
-        WdTableCellSet h, tbl, 1, 1, "项目"
-        WdTableCellSet h, tbl, 1, 2, "金额"
-        WdTableCellSet h, tbl, 2, 1, "一季度"
+        WdTableCellSet h, tbl, 1, 1, "Item"
+        WdTableCellSet h, tbl, 1, 2, "Amount"
+        WdTableCellSet h, tbl, 2, 1, "Quarter 1"
         WdTableCellSet h, tbl, 2, 2, ThisWorkbook.Sheets(1).Range("B2").Text
-        WdTableCellSet h, tbl, 3, 1, "二季度"
+        WdTableCellSet h, tbl, 3, 1, "Quarter 2"
         WdTableCellSet h, tbl, 3, 2, ThisWorkbook.Sheets(1).Range("B3").Text
     End If
 
     WdSaveDocAs h, ThisWorkbook.Path & "\VBA64_report.docx"
     WdSessionClose h, 0
-    MsgBox "报告已生成: " & ThisWorkbook.Path & "\VBA64_report.docx"
+    MsgBox "Report created: " & ThisWorkbook.Path & "\VBA64_report.docx"
 End Sub
 
 '==============================================================================
-' Word VBA 驱动 Excel: 建簿写数据+公式+图表+保存
+' Word VBA drives Excel: a workbook with data + formula + chart + save
 '==============================================================================
 Public Sub Demo_Word64_MakeExcelBook()
     Dim h As LongPtr
     h = XlSessionNew()
-    If h = 0 Then MsgBox "启动 Excel 失败: " & VBComLastErrorText: Exit Sub
+    If h = 0 Then MsgBox "Could not start Excel: " & VBComLastErrorText: Exit Sub
 
-    XlSheetAdd h, "报表"
-    XlCellSetText h, "报表", "A1", "项目"
-    XlCellSetText h, "报表", "B1", "金额"
-    XlRangeFormat h, "报表", "A1:B1", 1, RGB(200, 220, 255)
-    XlCellSetText h, "报表", "A2", "一季度"
-    XlCellSetNum h, "报表", "B2", 120.5
-    XlCellSetText h, "报表", "A3", "二季度"
-    XlCellSetNum h, "报表", "B3", 158.2
-    XlCellSetFormula h, "报表", "B4", "=SUM(B2:B3)"
-    XlChartAdd h, "报表", "A1:B3", "季度金额图", xlColumnClustered
+    XlSheetAdd h, "Report"
+    XlCellSetText h, "Report", "A1", "Item"
+    XlCellSetText h, "Report", "B1", "Amount"
+    XlRangeFormat h, "Report", "A1:B1", 1, RGB(200, 220, 255)
+    XlCellSetText h, "Report", "A2", "Quarter 1"
+    XlCellSetNum h, "Report", "B2", 120.5
+    XlCellSetText h, "Report", "A3", "Quarter 2"
+    XlCellSetNum h, "Report", "B3", 158.2
+    XlCellSetFormula h, "Report", "B4", "=SUM(B2:B3)"
+    XlChartAdd h, "Report", "A1:B3", "Amount per quarter", xlColumnClustered
 
     XlSaveBookAs h, ActiveDocument.Path & "\VBA64_book.xlsx"
     XlSessionClose h, 0
-    MsgBox "工作簿已生成: " & ActiveDocument.Path & "\VBA64_book.xlsx"
+    MsgBox "Workbook created: " & ActiveDocument.Path & "\VBA64_book.xlsx"
 End Sub
 
 '==============================================================================
-' 版本查询
+' Version
 '==============================================================================
 Public Sub Demo_Version64()
     MsgBox VBComVersion

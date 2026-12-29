@@ -1,9 +1,9 @@
 ﻿'##################################################################################
-'#  ComVB6 Example.bas - 用 ComVB6.bi 为任意 COM 组件写 VB6 风格包装              #
+'#  ComVB6 Example.bas - VB6 style wrappers for any COM component                 #
 '#                                                                                #
-'#  演示对象：Scripting.FileSystemObject / Scripting.Dictionary（系统自带，       #
-'#  无需 Office）。包装类型就在本文件里用 ComVB6Decl/Impl 宏定义，说明这套通用    #
-'#  层不是 Office 专用：任何 IDispatch 组件都能照此写几行包装后按 VB6 语法调用。  #
+'#  Shown with Scripting.FileSystemObject / Scripting.Dictionary (part of         #
+'#  Windows, no Office). The wrappers are defined here with ComVB6Decl/Impl: the  #
+'#  layer is not only for Office, any IDispatch component can be wrapped this way.#
 '#                                                                                #
 '#  VBA                                 FreeBASIC                                 #
 '#  ---------------------------------------------------------------------------   #
@@ -15,13 +15,13 @@
 '#  dict.Add "k", v / dict("k")        dict.Add "k", v / dict.Item("k")           #
 '#  Set f = Nothing                    fso.SetNothing()                           #
 '#                                                                                #
-'#  For Each 走的是 VBA 的 _NewEnum / IEnumVARIANT（由 ComVB6Iterator       #
-'#  实现），因此也能遍历没有数字 Item(i) 的 COM 集合。                            #
+'#  For Each uses _NewEnum / IEnumVARIANT as VBA does (ComVB6Iterator),           #
+'#  so collections without a numeric Item(i) work too.                            #
 '##################################################################################
 
 #include once "mff/ComVB6.bi"
 
-' ==================== Scripting.File 包装 ====================
+' ==================== Scripting.File wrapper ====================
 Type FsoFile
 	ComVB6Decl(FsoFile)
 	Declare Property Name() As ComVal
@@ -35,7 +35,7 @@ Property FsoFile.Size() As ComVal
 	Return ComVB6Get(disp, "Size")
 End Property
 
-' ==================== Scripting.Files 集合 ====================
+' ==================== Scripting.Files collection ====================
 Type FsoFiles
 	ComVB6Decl(FsoFiles)
 	ComVB6CollectionDecl(FsoFile)
@@ -127,7 +127,7 @@ Sub ScriptingDictionary.RemoveAll()
 	Dim unused As ComVal = ComVB6Call0(disp, "RemoveAll")
 End Sub
 
-' VB6 CreateObject 等价物
+' The same as CreateObject of VB6
 Function CreateFso() As FileSystemObject
 	Return FileSystemObject(ComVB6Create("Scripting.FileSystemObject"))
 End Function
@@ -135,7 +135,7 @@ Function CreateDict() As ScriptingDictionary
 	Return ScriptingDictionary(ComVB6Create("Scripting.Dictionary"))
 End Function
 
-' ==================== 示例主流程 ====================
+' ==================== Main program ====================
 Dim Shared gLog As Long = 0
 
 Sub LogIt(ByVal s As String)
@@ -195,24 +195,26 @@ While fileIter.MoveNext()
 		foundName = oneName
 	End If
 Wend
-LogIt "  For Each 找到: " & foundName
-CheckIt(foundFile, "For Each 遍历 Folder.Files (_NewEnum / IEnumVARIANT)")
+LogIt "  For Each found: " & foundName
+CheckIt(foundFile, "For Each over Folder.Files (_NewEnum / IEnumVARIANT)")
 
 ' VB6: dict.Add "k", v / dict.Exists("k") / dict("k")
 Dim dict As ScriptingDictionary = CreateDict()
 dict.Add "Excel", "Spreadsheet"
 dict.Add "Word", "Document"
 CheckIt(dict.Count = 2 AndAlso dict.Exists("Word"), "Dictionary.Add / Count / Exists")
-CheckIt(Cast(String, dict.Item("Word")) = "Document", "Dictionary.Item 读取")
+CheckIt(Cast(String, dict.Item("Word")) = "Document", "Dictionary.Item read")
 dict.SetItem "Word", "Document(MFF)"
-CheckIt(Cast(String, dict.Item("Word")) = "Document(MFF)", "Dictionary.Item 写入")
+CheckIt(Cast(String, dict.Item("Word")) = "Document(MFF)", "Dictionary.Item written")
 
-' 清理
+' Clean up
 fso.DeleteFile sFile
-CheckIt(Not fso.FileExists(sFile), "DeleteFile 清理")
+CheckIt(Not fso.FileExists(sFile), "DeleteFile")
 fso.SetNothing()
 CheckIt(fso.IsNothing, "Set fso = Nothing / IsNothing")
 
-LogIt "=== 完成 ==="
+LogIt "=== Done ==="
 Close #gLog
 ComUninit()
+
+Sleep

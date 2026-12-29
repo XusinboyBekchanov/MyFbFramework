@@ -1,6 +1,6 @@
 ﻿'################################################################################
 '# tlb.bas - implementation of the type library introspection module (tlb.bi)   #
-'#  This file is part of MyFBFramework，Windows only.                           #
+'#  This file is part of MyFBFramework, Windows only.                           #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                     #
 '# built on windows.bi + com.bi only.                                           # 
 '# NOTE: never compile/include this file on its own - tlb.bi includes it at its #

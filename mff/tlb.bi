@@ -1,7 +1,7 @@
 ﻿'################################################################################
 '# tlb.bi - Type library introspection + correct event resolution,              #  
 '#           the companion module of com.bi.                                    #  
-'#  This file is part of MyFBFramework，Windows only.                           #
+'#  This file is part of MyFBFramework, Windows only.                           #
 '#  Authors: Xusinboy Bekchanov, Liu XiaLin                                     #
 '#  - no external helper library is required (Afx/WinFBX is NOT used):          #  
 '#    everything is built on windows.bi / win\oaidl.bi (through com.bi) and     #  

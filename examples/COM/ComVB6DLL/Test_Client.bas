@@ -1,10 +1,10 @@
 '###############################################################################
-'#  Test_Client.bas - ComVB6DLL.dll 冒烟测试客户端                              #
-'#  用 DyLibLoad/DyLibSymbol 动态解析导出函数 —— 与 VB6 Declare 的运行时机制     #
-'#  (LoadLibrary/GetProcAddress) 完全等价，验证效力相同。                        #
-'#  VB6 端真正的调用写法见同目录 VB6Sample\modComVB6.bas (Declare 形式)。        #
-'#  编译: fbc64 -d TEST64 Test_Client.bas   -> 配 ComVB6DLL64.dll               #
-'#        fbc32 Test_Client.bas            -> 配 ComVB6DLL.dll (VB6 同款 32 位)  #
+'#  Test_Client.bas - smoke test of ComVB6DLL.dll                              #
+'#  Finds the exports with DyLibLoad/DyLibSymbol, the same as Declare of VB6   #
+'#  at run time (LoadLibrary/GetProcAddress), so the test is worth the same.   #
+'#  The real VB6 calls are in VB6Sample\modComVB6.bas (Declare).               #
+'#  Compile: fbc64 -d TEST64 Test_Client.bas   -> with ComVB6DLL64.dll         #
+'#           fbc32 Test_Client.bas            -> with ComVB6DLL.dll (as VB6)   #
 '###############################################################################
 
 Type BSTR As WString Ptr
@@ -14,7 +14,7 @@ Declare Function SysAllocStringLen Lib "oleaut32" Alias "SysAllocStringLen" (ByV
 
 #define RGBm(rC, gC, bC) ((bC) * 65536 + (gC) * 256 + (rC))
 
-' --- 动态加载 ---
+' --- load the DLL ---
 Dim Shared gDll As Any Ptr = 0
 
 Function DllFn(ByVal fname As String) As Any Ptr
@@ -32,7 +32,7 @@ Function DllFn(ByVal fname As String) As Any Ptr
 	Return DyLibSymbol(gDll, fname)
 End Function
 
-' --- 导出函数指针类型 ---
+' --- types of the exported functions ---
 Dim Shared pVBComLastErrorText As Function() As BSTR
 Dim Shared pXlSessionNew As Function() As Long
 Dim Shared pXlSessionOpenFile As Function(ByVal path As BSTR) As Long
@@ -95,7 +95,7 @@ Sub LoadAllFns()
 	pWdSaveDocAs = DllFn("WdSaveDocAs")
 End Sub
 
-' --- 测试骨架 ---
+' --- test helpers ---
 Dim Shared gLog As Long = 0
 Dim Shared gFails As Long = 0
 
@@ -116,7 +116,7 @@ Sub CheckIt(ByVal cond As Boolean, ByVal what As String)
 	End If
 End Sub
 
-' BSTR -> String (拷贝) + 释放
+' BSTR -> String (a copy) + free
 Function TakeBstr(ByVal b As BSTR) As String
 	If b = 0 Then Return ""
 	Dim s As String = *Cast(WString Ptr, b)
@@ -134,7 +134,7 @@ LogIt "=== Test_Client (VB6-equivalent dynamic calls) ==="
 LoadAllFns()
 
 ' ===========================================================================
-' Excel 流程
+' Excel
 ' ===========================================================================
 LogIt ""
 LogIt "--- Excel ---"
@@ -166,7 +166,7 @@ CheckIt(pXlSaveBookAs(hXl, bXlPath) = 1, "XlSaveBookAs")
 CheckIt(pXlSessionClose(hXl, 0) = 1, "XlSessionClose")
 CheckIt(Len(Dir(sXlFile)) > 0, "xlsx file exists")
 
-' 重开读取修改保存
+' Open again, read, change, save
 Dim hXl2 As Long = pXlSessionOpenFile(bXlPath)
 CheckIt(hXl2 <> 0, "XlSessionOpenFile")
 Dim sA2 As String = TakeBstr(pXlCellGetText(hXl2, bSheet, ToB("A2")))
@@ -176,7 +176,7 @@ CheckIt(pXlSaveBook(hXl2) = 1, "reopen XlSaveBook")
 CheckIt(pXlSessionClose(hXl2, 0) = 1, "reopen XlSessionClose")
 
 ' ===========================================================================
-' Word 流程
+' Word
 ' ===========================================================================
 LogIt ""
 LogIt "--- Word ---"
@@ -201,7 +201,7 @@ CheckIt(pWdReplaceAll(hWd, ToB("OldWord"), ToB("NewWord")) = 1, "WdReplaceAll Ol
 Dim nParas As Long = pWdParaCount(hWd)
 LogIt "  paragraphs = " & nParas
 CheckIt(nParas >= 3, "WdParaCount >= 3")
-' Word 新文档以一个空首段起步：标题在第 2 段；表格插入后段落计数包含单元格段落
+' A new Word document starts with an empty paragraph: the title is paragraph 2; the count includes the cells of a table
 Dim sT As String = TakeBstr(pWdParaText(hWd, 2))
 LogIt "  para(2) = " & sT
 CheckIt(InStr(sT, "Quarterly Report") > 0, "WdParaText(2) title")
@@ -213,7 +213,7 @@ CheckIt(pWdSaveDocAs(hWd, bWdPath) = 1, "WdSaveDocAs")
 CheckIt(pWdSessionClose(hWd, 0) = 1, "WdSessionClose")
 CheckIt(Len(Dir(sWdFile)) > 0, "docx file exists")
 
-' 重开读取修改保存
+' Open again, read, change, save
 Dim hWd2 As Long = pWdSessionOpenFile(bWdPath)
 CheckIt(hWd2 <> 0, "WdSessionOpenFile")
 Dim nParas2 As Long = pWdParaCount(hWd2)
@@ -224,8 +224,8 @@ CheckIt(pWdParaAddStyle(hWd2, ToB("Closing line."), -1) = 1, "reopen append para
 CheckIt(pWdSaveDoc(hWd2) = 1, "reopen WdSaveDoc")
 CheckIt(pWdSessionClose(hWd2, 0) = 1, "reopen WdSessionClose")
 
-' 图表独立会话（ChartData 数据网格最重，隔离崩溃面）
-' 注：Word 32 位下 ChartData 网格有崩溃问题（Office 侧），64 位已验证通过
+' The chart has its own session (the ChartData grid is the heaviest part, a crash stays apart)
+' Note: in 32-bit Word the ChartData grid can crash (on the side of Office), 64-bit is tested
 #ifdef TEST64
 	Dim hWd3 As Long = pWdSessionNew()
 	CheckIt(hWd3 <> 0, "WdSessionNew (chart)")

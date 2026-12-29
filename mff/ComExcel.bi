@@ -16,8 +16,8 @@
 '#  ws.Range("A1").Value = "name"      ws.Range("A1").Value = "name"              #
 '#  n = ws.Range("B6").Value           Dim n As Double = ws.Range("B6").Value     #
 '#  ws.Range("A1").Font.Bold = True    ws.Range("A1").Font.Bold = True            #
-'#  wb.SaveAs path, 51                 wb.SaveAs path, 51  (无括号 Sub 调用)      #
-'#  wb.SaveAs Filename:=f, _          wb.SaveAsNamed f, 51 (命名参数自动回退)     #
+'#  wb.SaveAs path, 51                 wb.SaveAs path, 51  (no parentheses)       #
+'#  wb.SaveAs Filename:=f, _          wb.SaveAsNamed f, 51 (or by position)       #
 '#      FileFormat:=51                                                            #
 '#  wb.Close False : xl.Quit           wb.Close False : xl.Quit                   #
 '#  With ws.Range("A1") ... End With  With ws.Range("A1") ... End With            #

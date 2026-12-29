@@ -1,44 +1,44 @@
 ﻿'####################################################################################
-'#  ComOffice Example.bas - 用通用 COM 晚绑定 API 调用 Excel / Word / 其它 COM      #
+'#  ComOffice Example.bas - Excel / Word / other COM with the general API           #
 '#                                                                                  #
-'#  只用 mff/com.bi（windows.bi + ole32/oleaut32 + IDispatch::Invoke），            #
-'#  不引用 Excel/Word 类型库，不需要 mff64.dll，不依赖 MFF 窗体控件，               #
-'#  因此 console 模式编译时也不需要 mff/NoInterface.bi。                            #
+'#  Uses only mff/com.bi (windows.bi + ole32/oleaut32 + IDispatch::Invoke):         #
+'#  no Excel/Word type library, no mff64.dll, no MFF forms or controls,             #
+'#  so a console program does not need mff/NoInterface.bi either.                   #
 '#                                                                                  #
-'#  全部 COM 组件都是同一套写法（等价于 VB6 的 CreateObject）：                     #  
+'#  Every COM component is used in the same way (as with CreateObject of VB6):      #
 '#    Dim obj As ComObject = CreateObject("ProgID")                                 #
-'#    obj.Put "Prop", 值                 写属性                                     #
-'#    obj.Get("Prop"[, 索引])            读属性 -> ComVal，自动转 String/Double/    #
+'#    obj.Put "Prop", value              write a property                           #
+'#    obj.Get("Prop"[, index])           read a property -> ComVal (String/Double/  #
 '#                                      Long/LongInt/Boolean/ComObject              #
-'#    obj.Invoke("Method"[, 参数...])    调方法（无返回值的方法也可用）             #
-'#    obj.IsNull / obj.Release()         判空 / 提前释放引用（析构也会自动释放）    #
-'#    ComLastHResult()                   最近一次调用的 HRESULT（0 = 成功）         #
-'#    ComLastError.hr / .description     错误码与服务器错误文本                     #
-'#    ComInit() / ComUninit()            进入 / 退出 COM（STA）                     #
+'#    obj.Invoke("Method"[, args...])    call a method (with or without a result)   #
+'#    obj.IsNull / obj.Release()         is empty / release (the destructor too)    #
+'#    ComLastHResult()                   HRESULT of the last call (0 = success)     #
+'#    ComLastError.hr / .description     error code and the text of the server      #
+'#    ComInit() / ComUninit()            enter / leave COM (STA)                    #
 '#                                                                                  #
-'#  本例流程：                                                                      #
-'#    1. Excel：新建工作簿 -> 写表头和成绩 -> 写公式 -> 读回结果 -> 存 .xlsx        #
-'#    2. Word ：新建文档 -> 标题/正文 -> 3x2 表格（填入 Excel 读回的统计值）        #
-'#              -> 存 .docx                                                         #
-'#    3. 其它 COM：Scripting.FileSystemObject / Scripting.Dictionary /              #
-'#                 WScript.Shell（系统自带，不需要 Office）                         #
-'#    4. 统一的错误处理与释放顺序：Close/Quit -> Release -> ComUninit               #
+'#  The example:                                                                    #
+'#    1. Excel: new workbook -> scores -> formulas -> read the results -> .xlsx     #
+'#    2. Word: new document -> title/text -> 3x2 table (with the results of Excel)  #
+'#              -> .docx                                                            #
+'#    3. Other COM: Scripting.FileSystemObject / Scripting.Dictionary /             #
+'#                 WScript.Shell (part of Windows, no Office needed)                #
+'#    4. Error handling and the order of release: Close/Quit -> Release -> ComUninit#
 '#                                                                                  #
-'#  未安装 Excel / Word 时对应的段落会打印 SKIP 并自动跳过，其余部分照常运行。      #
-'#  想附加到已经运行的 Excel（而不是新开实例）可用：                                #
+'#  Without Excel / Word their part prints SKIP and the rest runs as usual.         #
+'#  To attach to a running Excel (instead of a new one):                            #
 '#    Dim runningExcel As ComObject = ComGetObject("", "Excel.Application")         #
 '#                                                                                  #
-'#  另有两种更接近 VBA 语法的写法（同一底层，按需选用）：                           #
-'#    mff/ComExcel.bi + mff/ComWord.bi：xlApp.Workbooks.Add() 这样的强类型包装      #
-'#    com.bi 的 ComChain：xlApp["Workbooks"].Invoke("Add")["Sheets"][1]             #
-'#  对应的完整示例见 examples/ComExcel、examples/ComWord、examples/ComVB6。         #
+'#  Two other ways, closer to VBA (over the same layer):                            #
+'#    mff/ComExcel.bi + mff/ComWord.bi: typed wrappers, xlApp.Workbooks.Add()       #
+'#    ComChain of com.bi: xlApp["Workbooks"].Invoke("Add")["Sheets"][1]             #
+'#  Examples: examples/COM/ComExcel, ComWord and ComVB6.                            #
 '#                                                                                  #
-'#  编译（64 位控制台程序，在本框架根目录执行）：                                   #
+'#  Compile (64-bit console program, in the root folder of the framework):          #
 '#    "xxx\compiler\fbc64.exe"                                ^                     #
 '#        "examples\ComOffice\ComOffice Example.bas" -s console -i     . ^          #
 '#        -x "examples\ComOffice\ComOffice Example.exe"                             #
-'#  运行：需本机安装 Microsoft Excel / Word；输出到 exe 同目录的                    #
-'#        ComOffice_demo.xlsx、ComOffice_demo.docx、ComOffice_out.txt               #
+'#  Run: Microsoft Excel / Word must be installed; the output is next to the exe:   #
+'#        ComOffice_demo.xlsx, ComOffice_demo.docx, ComOffice_out.txt               #
 '####################################################################################
 
 #include once "mff/com.bi"
@@ -58,16 +58,16 @@ Sub CheckIt(ByVal passed As Boolean, ByRef whatText As String)
 	End If
 End Sub
 
-' 统一创建：CreateObject(ProgID)，创建失败只记录、不终止程序
+' Creation: CreateObject(ProgID); a failure is only logged, the program goes on
 Function NewComObject(ByRef progId As String) As ComObject
 	Dim newObj As ComObject = CreateObject(progId)
 	If newObj.IsNull Then
-		LogIt "SKIP: 无法创建 " & progId & "（未安装或未注册，hr=0x" & Hex(ComLastError.hr) & "）"
+		LogIt "SKIP: cannot create " & progId & " (not installed or not registered, hr=0x" & Hex(ComLastError.hr) & ")"
 	End If
 	Return newObj
 End Function
 
-' ---------------------------- Excel 辅助 ----------------------------
+' ---------------------------- Excel helpers ----------------------------
 Sub SheetSet(ByRef sheetObj As ComObject, ByRef addrText As String, ByVal cellVal As ComArg)
 	Dim cellObj As ComObject = sheetObj.Get("Range", addrText)
 	cellObj.Put("Value", cellVal)
@@ -78,8 +78,8 @@ Function SheetNumber(ByRef sheetObj As ComObject, ByRef addrText As String) As D
 	Return Cast(Double, cellObj.Get("Value"))
 End Function
 
-' ---------------------------- Word 辅助 ----------------------------
-' 追加一段文字并套内置样式：wdStyleNormal=-1 / wdStyleHeading1=-2
+' ---------------------------- Word helpers ----------------------------
+' Add a line with a built-in style: wdStyleNormal=-1 / wdStyleHeading1=-2
 Sub DocAddLine(ByRef docObj As ComObject, ByRef lineText As String, ByVal styleId As Long)
 	Dim allText As ComObject = docObj.Get("Content")
 	allText.Invoke("InsertParagraphAfter")
@@ -98,8 +98,8 @@ Sub TableSet(ByRef tableObj As ComObject, ByVal rowIdx As Long, ByVal colIdx As 
 End Sub
 
 ' ===========================================================================
-' 1. Excel：写数据、写公式、读回计算结果、另存为 .xlsx
-'    返回 B6 的总分，平均分由 avgOut 带回给 Word 用
+' 1. Excel: write data and formulas, read the results, save as .xlsx
+'    Returns the total of B6; avgOut gives the average for Word
 ' ===========================================================================
 Function ExcelDemo(ByRef xlsxPath As String, ByRef avgOut As Double) As Double
 	avgOut = 0
@@ -119,13 +119,13 @@ Function ExcelDemo(ByRef xlsxPath As String, ByRef avgOut As Double) As Double
 	CheckIt(ComLastHResult() = 0, "CreateObject(""Excel.Application"") + Workbooks.Add")
 
 	Dim xlSheets As ComObject = xlBook.Get("Sheets")
-	Dim xlSheet As ComObject = xlBook.Get("Sheets", 1)   ' 带索引的属性：Sheets(1)
-	xlSheet.Put("Name", "成绩")
+	Dim xlSheet As ComObject = xlBook.Get("Sheets", 1)   ' an indexed property: Sheets(1)
+	xlSheet.Put("Name", "Scores")
 
-	SheetSet(xlSheet, "A1", "姓名")
-	SheetSet(xlSheet, "B1", "语文")
-	SheetSet(xlSheet, "C1", "数学")
-	Dim nameArr(1 To 4) As String = {"张三", "李四", "王五", "赵六"}
+	SheetSet(xlSheet, "A1", "Name")
+	SheetSet(xlSheet, "B1", "Language")
+	SheetSet(xlSheet, "C1", "Math")
+	Dim nameArr(1 To 4) As String = {"Alice", "Bob", "Carol", "David"}
 	Dim chinArr(1 To 4) As Double = {88, 92, 75, 64}
 	Dim mathArr(1 To 4) As Double = {79, 85, 90, 71}
 	For rowIdx As Long = 1 To 4
@@ -134,29 +134,29 @@ Function ExcelDemo(ByRef xlsxPath As String, ByRef avgOut As Double) As Double
 		SheetSet(xlSheet, "C" & (rowIdx + 1), mathArr(rowIdx))
 	Next
 
-	' 表头加粗 + 底色：子对象同样用 Get 取得
+	' Bold headers + color: child objects come from Get too
 	Dim hdrRng As ComObject = xlSheet.Get("Range", "A1:C1")
 	Dim hdrFont As ComObject = hdrRng.Get("Font")
 	hdrFont.Put("Bold", True)
 	Dim hdrFill As ComObject = hdrRng.Get("Interior")
-	hdrFill.Put("Color", RGB(200, 220, 255))   ' OLE 颜色 = &h00BBGGRR
+	hdrFill.Put("Color", RGB(200, 220, 255))   ' OLE color = &h00BBGGRR
 	Dim colRng As ComObject = xlSheet.Get("Range", "A:A")
 	colRng.Put("ColumnWidth", 12)
 
-	' 公式写入 Formula，读回 Value 拿到计算结果
-	SheetSet(xlSheet, "A6", "总分")
+	' Write Formula, read Value for the result
+	SheetSet(xlSheet, "A6", "Total")
 	Dim sumRng As ComObject = xlSheet.Get("Range", "B6")
 	sumRng.Put("Formula", "=SUM(B2:B5)")
-	SheetSet(xlSheet, "A7", "平均分")
+	SheetSet(xlSheet, "A7", "Average")
 	Dim avgRng As ComObject = xlSheet.Get("Range", "B7")
 	avgRng.Put("Formula", "=AVERAGE(B2:B5)")
 	Dim sumVal As Double = SheetNumber(xlSheet, "B6")
 	avgOut = SheetNumber(xlSheet, "B7")
-	LogIt "  Excel 公式读回: SUM=" & sumVal & "  AVERAGE=" & avgOut
-	CheckIt(ComLastHResult() = 0 AndAlso sumVal = 319, "Excel 写公式 + 读回结果")
+	LogIt "  Excel formulas read back: SUM=" & sumVal & "  AVERAGE=" & avgOut
+	CheckIt(ComLastHResult() = 0 AndAlso sumVal = 319, "Excel formulas written + results read back")
 
 	Dim sheetCount As Long = Cast(Long, xlSheets.Get("Count"))
-	LogIt "  工作表数 = " & sheetCount
+	LogIt "  Worksheets = " & sheetCount
 
 	xlBook.Invoke("SaveAs", xlsxPath, 51)   ' 51 = xlOpenXMLWorkbook (.xlsx)
 	CheckIt(Len(Dir(xlsxPath)) > 0, "Excel SaveAs " & xlsxPath)
@@ -168,7 +168,7 @@ Function ExcelDemo(ByRef xlsxPath As String, ByRef avgOut As Double) As Double
 End Function
 
 ' ===========================================================================
-' 2. Word：把 Excel 的统计结果写成带标题和表格的 .docx 报告
+' 2. Word: a .docx report with a title and a table from the results of Excel
 ' ===========================================================================
 Sub WordDemo(ByRef docxPath As String, ByVal sumVal As Double, ByVal avgVal As Double, ByRef xlsxPath As String)
 	Dim wdApp As ComObject = NewComObject("Word.Application")
@@ -186,13 +186,13 @@ Sub WordDemo(ByRef docxPath As String, ByVal sumVal As Double, ByVal avgVal As D
 	End If
 	CheckIt(ComLastHResult() = 0, "CreateObject(""Word.Application"") + Documents.Add")
 
-	DocAddLine(wdDoc, "季度成绩汇总报告", -2)   ' wdStyleHeading1
-	DocAddLine(wdDoc, "本报告由 FreeBASIC 经 COM 自动化生成。", -1)
-	DocAddLine(wdDoc, "数据源：" & xlsxPath, -1)
-	DocAddLine(wdDoc, "语文总分 " & Trim(Str(sumVal)) & "，平均分 " & Trim(Str(avgVal)) & "。", -1)
-	DocAddLine(wdDoc, "统计明细：", -1)
+	DocAddLine(wdDoc, "Quarterly score report", -2)   ' wdStyleHeading1
+	DocAddLine(wdDoc, "This report was made by FreeBASIC through COM automation.", -1)
+	DocAddLine(wdDoc, "Data source: " & xlsxPath, -1)
+	DocAddLine(wdDoc, "Language total " & Trim(Str(sumVal)) & ", average " & Trim(Str(avgVal)) & ".", -1)
+	DocAddLine(wdDoc, "Details:", -1)
 
-	' 在文档末尾段落 collapse 到段末，作为合法的插表位置
+	' Collapse the last paragraph to its end: a valid place for the table
 	Dim parasObj As ComObject = wdDoc.Get("Paragraphs")
 	Dim paraCount As Long = Cast(Long, parasObj.Get("Count"))
 	Dim lastPara As ComObject = parasObj.Get("Item", paraCount)
@@ -200,21 +200,21 @@ Sub WordDemo(ByRef docxPath As String, ByVal sumVal As Double, ByVal avgVal As D
 	insRng.Invoke("Collapse", 0)   ' wdCollapseEnd
 
 	Dim tblsObj As ComObject = wdDoc.Get("Tables")
-	' 对象参数要用 ComArg(对象.Handle)：按 VT_BYREF|VT_VARIANT 传给 Word
+	' An object argument is ComArg(object.Handle): goes to Word as VT_BYREF|VT_VARIANT
 	tblsObj.Invoke("Add", ComArg(insRng.Handle), 3, 2)
 	Dim tableCount As Long = Cast(Long, tblsObj.Get("Count"))
 	If tableCount >= 1 Then
 		Dim tblObj As ComObject = tblsObj.Get("Item", tableCount)
 		Dim bordersObj As ComObject = tblObj.Get("Borders")
 		bordersObj.Put("Enable", True)
-		TableSet(tblObj, 1, 1, "项目")
-		TableSet(tblObj, 1, 2, "数值")
-		TableSet(tblObj, 2, 1, "总分")
+		TableSet(tblObj, 1, 1, "Item")
+		TableSet(tblObj, 1, 2, "Value")
+		TableSet(tblObj, 2, 1, "Total")
 		TableSet(tblObj, 2, 2, Trim(Str(sumVal)))
-		TableSet(tblObj, 3, 1, "平均分")
+		TableSet(tblObj, 3, 1, "Average")
 		TableSet(tblObj, 3, 2, Trim(Str(avgVal)))
 	End If
-	CheckIt(ComLastHResult() = 0 AndAlso tableCount >= 1, "Word 段落 + 内置样式 + 3x2 表格")
+	CheckIt(ComLastHResult() = 0 AndAlso tableCount >= 1, "Word paragraphs + built-in styles + 3x2 table")
 
 	wdDoc.Invoke("SaveAs", docxPath)
 	CheckIt(Len(Dir(docxPath)) > 0, "Word SaveAs " & docxPath)
@@ -225,26 +225,26 @@ Sub WordDemo(ByRef docxPath As String, ByVal sumVal As Double, ByVal avgVal As D
 End Sub
 
 ' ===========================================================================
-' 3. 其它 COM：换个 ProgID，调用方式完全一样
+' 3. Other COM: another ProgID, the calls are the same
 ' ===========================================================================
 Sub OtherComDemo(ByRef logPath As String, ByRef xlsxPath As String)
-	' Scripting.FileSystemObject：方法调用 + 返回子对象 + 读属性
+	' Scripting.FileSystemObject: method calls + a returned object + properties
 	Dim fsoObj As ComObject = NewComObject("Scripting.FileSystemObject")
 	If Not fsoObj.IsNull Then
 		Dim logExists As Boolean = Cast(Boolean, fsoObj.Invoke("FileExists", logPath))
-		CheckIt(logExists, "FSO.FileExists(日志文件)")
+		CheckIt(logExists, "FSO.FileExists(log file)")
 		Dim xlsxExists As Boolean = Cast(Boolean, fsoObj.Invoke("FileExists", xlsxPath))
-		LogIt "  FSO 检查 Excel 输出文件: " & IIf(xlsxExists, "已生成", "未生成（可能未安装 Excel）")
+		LogIt "  FSO: output file of Excel: " & IIf(xlsxExists, "exists", "does not exist (Excel may not be installed)")
 		If xlsxExists Then
-			' Invoke 返回子对象：GetFile -> File.Size
+			' Invoke returns an object: GetFile -> File.Size
 			Dim xlsxFile As ComObject = fsoObj.Invoke("GetFile", xlsxPath)
 			Dim xlsxSize As LongInt = Cast(LongInt, xlsxFile.Get("Size"))
-			LogIt "  FSO.GetFile(xlsx).Size = " & xlsxSize & " 字节"
+			LogIt "  FSO.GetFile(xlsx).Size = " & xlsxSize & " bytes"
 		End If
 		fsoObj.Release()
 	End If
 
-	' Scripting.Dictionary：Add / Count / 索引属性 Item
+	' Scripting.Dictionary: Add / Count / the indexed property Item
 	Dim dictObj As ComObject = NewComObject("Scripting.Dictionary")
 	If Not dictObj.IsNull Then
 		dictObj.Invoke("Add", "Excel", "xlsx")
@@ -255,7 +255,7 @@ Sub OtherComDemo(ByRef logPath As String, ByRef xlsxPath As String)
 		dictObj.Release()
 	End If
 
-	' WScript.Shell：带字符串参数的方法，返回字符串
+	' WScript.Shell: a method with a string argument which returns a string
 	Dim shellObj As ComObject = NewComObject("WScript.Shell")
 	If Not shellObj.IsNull Then
 		Dim userName As String = Cast(String, shellObj.Invoke("ExpandEnvironmentStrings", "%USERNAME%"))
@@ -265,11 +265,11 @@ Sub OtherComDemo(ByRef logPath As String, ByRef xlsxPath As String)
 	End If
 End Sub
 
-' ============================== 主流程 ==============================
+' ============================== Main program ==============================
 ComInit()
 gLog = FreeFile()
 Open "ComOffice_out.txt" For Output As #gLog
-LogIt "=== ComOffice Example (通用 COM 晚绑定: Excel / Word / 其它 COM) ==="
+LogIt "=== ComOffice Example (late-bound COM: Excel / Word / other COM) ==="
 
 Dim xlsxPath As String = ExePath & "\ComOffice_demo.xlsx"
 Dim docxPath As String = ExePath & "\ComOffice_demo.docx"
@@ -282,6 +282,6 @@ Dim sumVal As Double = ExcelDemo(xlsxPath, avgVal)
 WordDemo(docxPath, sumVal, avgVal, xlsxPath)
 OtherComDemo(logPath, xlsxPath)
 
-LogIt "=== 完成 ==="
+LogIt "=== Done ==="
 Close #gLog
 ComUninit()
