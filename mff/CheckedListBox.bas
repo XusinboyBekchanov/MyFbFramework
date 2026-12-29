@@ -50,12 +50,20 @@ Namespace My.Sys.Forms
 			gtk_list_store_append (ListStore, @iter)
 			gtk_list_store_set(ListStore, @iter, 1, ToUtf8(FItem), -1)
 		#elseif defined(__USE_WINAPI__)
-			If Handle Then Perform(LB_ADDSTRING, 0, CInt(@FItem))
+			'LB_INSERTSTRING does not re-sort a list with LBS_SORT, so the native
+			'row order always matches Items (and ItemData/Checked indices).
+			If Handle Then
+				If FSort Then
+					Perform(LB_INSERTSTRING, FNewIndex, CInt(@FItem))
+				Else
+					Perform(LB_ADDSTRING, 0, CInt(@FItem))
+				End If
+			End If
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			If FHandle Then InsertSelectItem(FHandle, FNewIndex, ToUtf8(FItem))
 		#endif
 	End Sub
-	
+
 	Private Sub CheckedListBox.InsertItem(FIndex As Integer, ByRef FItem As WString, Obj As Any Ptr = 0)
 		If FSort Then
 			AddItem FItem, Obj
@@ -140,7 +148,7 @@ Namespace My.Sys.Forms
 					For i As Integer = 0 To .Items.Count -1
 						Dim As WString Ptr s = _CAllocate((Len(.Items.Item(i)) + 1) * SizeOf(WString))
 						*s = .Items.Item(i)
-						.Perform(LB_ADDSTRING, 0, CInt(s))
+						.Perform(LB_INSERTSTRING, i, CInt(s))
 						_Deallocate(s)
 					Next i
 					'.Perform(LB_SETITEMHEIGHT, 0, MAKELPARAM(ScaleY(.ItemHeight), 0))

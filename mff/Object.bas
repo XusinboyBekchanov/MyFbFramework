@@ -31,7 +31,12 @@ Namespace My.Sys
 	#endif
 
 	Private Operator Object.Cast ByRef As WString
-		Return This.ClassName
+		If IsEmpty Then Return ""
+		If FClassName = 0 OrElse FClassName = 24 Then
+			Return ""
+		Else
+			Return *FClassName
+		End If
 	End Operator
 	
 	Private Operator Object.Cast As Any Ptr
