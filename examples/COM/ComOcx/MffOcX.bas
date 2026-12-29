@@ -1,0 +1,861 @@
+'###############################################################################
+'#  MffOcX.bas - 一个用 FreeBASIC 手写的 32 位 OCX (ActiveX 控件) 示例         #
+'#  供 VB6 的"工程->部件"加载、拖放到窗体、代码里读写属性/调用方法。           #
+'#                                                                             #
+'#  编译 (32 位! VB6 只能用 32 位 OCX):                                        #
+'#    fbc32 -dll MffOcX.bas   ->  MffOcX.ocx                                   #
+'#                                                                             #
+'#  注册/反注册 (标准 OCX 自注册):                                             #
+'#    regsvr32 MffOcX.ocx      /   regsvr32 /u MffcX.ocx                       #
+'#                                                                             #
+'#  控件能力:                                                                  #
+'#    - 有窗口绘制 (边框 + Caption 文本 + Value 数值), VB6 设计视图可见        #
+'#    - 属性 Caption(String)/Value(Long), 方法 Refresh()/AboutBox()            #
+'#      (经 IDispatch 晚绑定: VB6 代码 MffOcX1.Caption = "x" 直接可用)         #
+'#    - 持久化 IPersistPropertyBag (VB6 .frm 主通道) + IPersistStreamInit      #
+'#    - 自注册 DllRegisterServer / DllUnregisterServer                         #
+'#    - 无事件源 (VB6 WithEvents 需 typelib, 见 README 的 v2 路线)             #
+'###############################################################################
+#ifdef __FB_64BIT__
+	#cmdline "-dll -x mffocx64.ocx"
+#else
+	#cmdline "-dll -x mffocx32.ocx"
+#endif
+#include once "windows.bi"
+#include once "win/ole2.bi"
+#include once "win/ocidl.bi"
+
+' ============================================================================
+' 常量
+' ============================================================================
+Dim Shared CLSID_MffOcX As GUID = (&h8F4B1A90, &h6C2E, &h4F1D, {&h9A, &h55, &h3C, &h7E, &h8D, &h2B, &h10, &h01})
+Const CLSID_MffOcX_Text As String = "{8F4B1A90-6C2E-4F1D-9A55-3C7E8D2B1001}"
+Const PROGID_MffOcX As String = "MffOcX.Control"
+Const VERPROGID_MffOcX As String = "MffOcX.Control"
+
+' 控件的自定义 dispid 表 (VB6 晚绑定按名解析)
+Const DISPID_CAPTION As Long = 1
+Const DISPID_VALUE_X As Long = 2
+Const DISPID_REFRESH As Long = 3
+Const DISPID_ABOUTBOX As Long = 4
+
+' ============================================================================
+' 控件对象 (主接口 IDispatch 在对象首; 其余接口为内嵌容器 + 父指针)
+' ============================================================================
+Type CtrlObj
+	lpDisp As IDispatch Ptr              '对象首 = IUnknown/IDispatch
+	refs As Long
+	'--- 次接口容器 (地址即接口指针, 方法经 pThis->pParent 转回对象) ---
+	oleVtbl As IOleObjectVtbl Ptr
+	inplVtbl As IOleInPlaceObjectVtbl Ptr
+	viewVtbl As IViewObject2Vtbl Ptr
+	pbagVtbl As IPersistPropertyBagVtbl Ptr
+	sinitVtbl As IPersistStreamInitVtbl Ptr
+	'--- 状态 ---
+	pSite As IOleClientSite Ptr
+	pIPS As IOleInPlaceSite Ptr
+	hWndCtrl As HWND
+	hLibInst As HMODULE
+	sCaption As WString Ptr
+	nValue As Long
+	bDirty As Boolean
+End Type
+
+Dim Shared gCtrlVtblDisp As IDispatchVtbl
+Dim Shared gCtrlVtblOle As IOleObjectVtbl
+Dim Shared gCtrlVtblInPl As IOleInPlaceObjectVtbl
+Dim Shared gCtrlVtblView As IViewObject2Vtbl
+Dim Shared gCtrlVtblPBag As IPersistPropertyBagVtbl
+Dim Shared gCtrlVtblSInit As IPersistStreamInitVtbl
+Dim Shared gClassFactoryVtbl As IClassFactoryVtbl
+Dim Shared gVtblInit As Long = 0
+Dim Shared gWndClassRegistered As Long = 0
+Dim Shared gLockCount As Long = 0
+Dim Shared gObjectsAlive As Long = 0
+
+Declare Function Ctrl_EnsureWindow(ByVal pThis As CtrlObj Ptr, ByVal hParent As HWND) As HWND
+
+' --- WString 字段赋值 (SysAllocStringLen 体系, 与 SysFreeString 配对) ---
+Sub OcXSetWStr(ByRef dst As WString Ptr, ByRef s As String)
+	SysFreeString(Cast(BSTR, dst))
+	dst = NULL
+	Dim n As Long = MultiByteToWideChar(CP_ACP, 0, StrPtr(s), Len(s), NULL, 0)
+	If n <= 0 Then
+		dst = Cast(WString Ptr, SysAllocStringLen(NULL, 0))
+	Else
+		Dim b As BSTR = SysAllocStringLen(NULL, n)
+		MultiByteToWideChar(CP_ACP, 0, StrPtr(s), Len(s), b, n)
+		dst = Cast(WString Ptr, b)
+	End If
+End Sub
+
+' ============================================================================
+' 窗口过程与绘制
+' ============================================================================
+Function Ctrl_WndProc(ByVal hWin As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
+	Select Case uMsg
+	Case WM_PAINT
+		Dim ps As PAINTSTRUCT
+		Dim hdc As HDC = BeginPaint(hWin, @ps)
+		Dim pThis As CtrlObj Ptr = Cast(CtrlObj Ptr, GetWindowLongPtr(hWin, GWLP_USERDATA))
+		If pThis <> NULL Then
+			SetBkMode(hdc, TRANSPARENT)
+			FillRect(hdc, @ps.rcPaint, Cast(HBRUSH, COLOR_WINDOW + 1))
+			Dim hPen As HPEN = CreatePen(PS_SOLID, 2, RGB(60, 110, 200))
+			Dim hOldPen As HPEN = SelectObject(hdc, hPen)
+			Rectangle(hdc, 0, 0, ps.rcPaint.right, ps.rcPaint.bottom)
+			SelectObject(hdc, hOldPen)
+			DeleteObject(hPen)
+			SetTextColor(hdc, RGB(20, 40, 90))
+			Dim hFont As HFONT = CreateFont(-16, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI")
+			Dim hOldFont As HFONT = SelectObject(hdc, hFont)
+			Dim sLine1 As String = *pThis->sCaption
+			TextOut(hdc, 10, 8, sLine1, Len(sLine1))
+			SetTextColor(hdc, RGB(90, 90, 90))
+			Dim sLine2 As String = "Value = " & pThis->nValue
+			TextOut(hdc, 10, 30, sLine2, Len(sLine2))
+			SelectObject(hdc, hOldFont)
+			DeleteObject(hFont)
+		End If
+		EndPaint(hWin, @ps)
+		Return 0
+	End Select
+	Return DefWindowProc(hWin, uMsg, wParam, lParam)
+End Function
+
+Sub Ctrl_RegisterWndClass(ByVal hInst As HMODULE)
+	If gWndClassRegistered <> 0 Then Exit Sub
+	Dim wc As WNDCLASS
+	wc.style = CS_HREDRAW Or CS_VREDRAW
+	wc.lpfnWndProc = @Ctrl_WndProc
+	wc.hInstance = hInst
+	wc.hCursor = LoadCursor(NULL, IDC_ARROW)
+	wc.hbrBackground = Cast(HBRUSH, COLOR_WINDOW + 1)
+	wc.lpszClassName = @"MFFOCXCTRL"
+	RegisterClass(@wc)
+	gWndClassRegistered = 1
+End Sub
+
+Function Ctrl_EnsureWindow(ByVal pThis As CtrlObj Ptr, ByVal hParent As HWND) As HWND
+	If pThis->hWndCtrl <> NULL Then Return pThis->hWndCtrl
+	Ctrl_RegisterWndClass(pThis->hLibInst)
+	pThis->hWndCtrl = CreateWindowExW(0, "MFFOCXCTRL", "", WS_CHILD Or WS_VISIBLE Or WS_CLIPSIBLINGS, _
+	0, 0, 140, 64, hParent, NULL, pThis->hLibInst, NULL)
+	If pThis->hWndCtrl <> NULL Then
+		SetWindowLongPtr(pThis->hWndCtrl, GWLP_USERDATA, Cast(LONG_PTR, pThis))
+		InvalidateRect(pThis->hWndCtrl, NULL, False)
+	End If
+	Return pThis->hWndCtrl
+End Function
+
+' ============================================================================
+' IUnknown / IDispatch (主接口, 对象首)
+' ============================================================================
+Function Ctrl_QueryInterface(ByVal pThis As IDispatch Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, pThis)
+	*ppv = NULL
+	If (memcmp(riid, @IID_IUnknown, Len(GUID)) = 0) OrElse (memcmp(riid, @IID_IDispatch, Len(GUID)) = 0) Then
+		p->lpDisp->lpVtbl->AddRef(pThis)
+		*ppv = pThis
+		Return S_OK
+	ElseIf (memcmp(riid, @IID_IOleObject, Len(GUID)) = 0) Then
+		p->lpDisp->lpVtbl->AddRef(pThis)
+		*ppv = @p->oleVtbl
+		Return S_OK
+	ElseIf (memcmp(riid, @IID_IOleInPlaceObject, Len(GUID)) = 0) Then
+		p->lpDisp->lpVtbl->AddRef(pThis)
+		*ppv = @p->inplVtbl
+		Return S_OK
+	ElseIf (memcmp(riid, @IID_IViewObject, Len(GUID)) = 0) OrElse (memcmp(riid, @IID_IViewObject2, Len(GUID)) = 0) Then
+		p->lpDisp->lpVtbl->AddRef(pThis)
+		*ppv = @p->viewVtbl
+		Return S_OK
+	ElseIf (memcmp(riid, @IID_IPersistPropertyBag, Len(GUID)) = 0) Then
+		p->lpDisp->lpVtbl->AddRef(pThis)
+		*ppv = @p->pbagVtbl
+		Return S_OK
+	ElseIf (memcmp(riid, @IID_IPersistStreamInit, Len(GUID)) = 0) Then
+		p->lpDisp->lpVtbl->AddRef(pThis)
+		*ppv = @p->sinitVtbl
+		Return S_OK
+	End If
+	Return E_NOINTERFACE
+End Function
+
+Function Ctrl_AddRef(ByVal pThis As IDispatch Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, pThis)
+	p->refs += 1
+	Return p->refs
+End Function
+
+Function Ctrl_Release(ByVal pThis As IDispatch Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, pThis)
+	p->refs -= 1
+	If p->refs <= 0 Then
+		If p->hWndCtrl <> NULL Then
+			DestroyWindow(p->hWndCtrl)
+			p->hWndCtrl = NULL
+		End If
+		If p->pSite <> NULL Then p->pSite->lpVtbl->Release(p->pSite)
+		If p->pIPS <> NULL Then p->pIPS->lpVtbl->Release(p->pIPS)
+		SysFreeString(Cast(BSTR, p->sCaption))
+		Delete(p)
+		gObjectsAlive -= 1
+		Return 0
+	End If
+	Return p->refs
+End Function
+
+Function Ctrl_GetTypeInfoCount(ByVal pThis As IDispatch Ptr, ByVal pct As UINT Ptr) As HRESULT
+	*pct = 0
+	Return S_OK
+End Function
+
+Function Ctrl_GetTypeInfo(ByVal pThis As IDispatch Ptr, ByVal iTInfo As UINT, ByVal lcid As LCID, ByVal ppTInfo As ITypeInfo Ptr Ptr) As HRESULT
+	*ppTInfo = NULL
+	Return E_NOTIMPL
+End Function
+
+Function Ctrl_FindDispId(ByRef nm As String) As Long
+	Dim u As String = UCase(nm)
+	If u = "CAPTION" Then Return DISPID_CAPTION
+	If u = "VALUE" Then Return DISPID_VALUE_X
+	If u = "REFRESH" Then Return DISPID_REFRESH
+	If u = "ABOUTBOX" Then Return DISPID_ABOUTBOX
+	Return DISPID_UNKNOWN
+End Function
+
+Function Ctrl_GetIDsOfNames(ByVal pThis As IDispatch Ptr, ByVal riid As Const IID Const Ptr, ByVal rgszNames As LPOLESTR Ptr, ByVal cNames As UINT, ByVal lcid As LCID, ByVal rgDispId As DISPID Ptr) As HRESULT
+	If (cNames = 0) OrElse (rgszNames = NULL) Then Return E_INVALIDARG
+	For i As Long = 0 To Cast(Long, cNames) - 1
+		Dim nm As String = *Cast(WString Ptr, rgszNames[i])
+		rgDispId[i] = Ctrl_FindDispId(nm)
+	Next
+	Return S_OK
+End Function
+
+Function Ctrl_Invoke(ByVal pThis As IDispatch Ptr, ByVal dispid As Long, ByVal riid As Const IID Const Ptr, ByVal lcid As LCID, ByVal wFlags As UShort, ByVal pDispParams As DISPPARAMS Ptr, ByVal pVarResult As VARIANT Ptr, ByVal pExcepInfo As EXCEPINFO Ptr, ByVal puArgErr As UINT Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, pThis)
+	Select Case dispid
+	Case DISPID_CAPTION
+		If (wFlags And DISPATCH_PROPERTYGET) Then
+			If pVarResult <> NULL Then
+				pVarResult->vt = VT_BSTR
+				pVarResult->bstrVal = SysAllocString(*p->sCaption)
+			End If
+			Return S_OK
+		End If
+		If (wFlags And (DISPATCH_PROPERTYPUT Or DISPATCH_PROPERTYPUTREF)) Then
+			If (pDispParams <> NULL) AndAlso (pDispParams->cArgs >= 1) Then
+				Dim v As VARIANT Ptr = @pDispParams->rgvarg[0]      ' 倒序: 第 0 参数在最后
+				OcXSetWStr(p->sCaption, *Cast(WString Ptr, v->bstrVal))
+				p->bDirty = True
+				If p->hWndCtrl <> NULL Then InvalidateRect(p->hWndCtrl, NULL, False)
+				Return S_OK
+			End If
+			Return DISP_E_BADPARAMCOUNT
+		End If
+		Return DISP_E_MEMBERNOTFOUND
+	Case DISPID_VALUE_X
+		If (wFlags And DISPATCH_PROPERTYGET) Then
+			If pVarResult <> NULL Then
+				pVarResult->vt = VT_I4
+				pVarResult->lVal = p->nValue
+			End If
+			Return S_OK
+		End If
+		If (wFlags And (DISPATCH_PROPERTYPUT Or DISPATCH_PROPERTYPUTREF)) Then
+			If (pDispParams <> NULL) AndAlso (pDispParams->cArgs >= 1) Then
+				Dim v As VARIANT Ptr = @pDispParams->rgvarg[0]
+				If v->vt = VT_I4 Then
+					p->nValue = v->lVal
+				Else
+					Dim tmp As VARIANT
+					VariantInit(@tmp)
+					VariantChangeType(@tmp, v, 0, VT_I4)
+					p->nValue = tmp.lVal
+					VariantClear(@tmp)
+				End If
+				p->bDirty = True
+				If p->hWndCtrl <> NULL Then InvalidateRect(p->hWndCtrl, NULL, False)
+				Return S_OK
+			End If
+			Return DISP_E_BADPARAMCOUNT
+		End If
+		Return DISP_E_MEMBERNOTFOUND
+	Case DISPID_REFRESH
+		If p->hWndCtrl <> NULL Then InvalidateRect(p->hWndCtrl, NULL, False)
+		Return S_OK
+	Case DISPID_ABOUTBOX
+		MessageBox(0, "MffOcX Control" & Chr(13, 10) & "FreeBASIC handwritten OCX example", "About MffOcX", MB_OK)
+		Return S_OK
+	End Select
+	Return DISP_E_MEMBERNOTFOUND
+End Function
+
+' ============================================================================
+' IOleObject
+' ============================================================================
+Function CtrlOle_QueryInterface(ByVal pThis As IOleObject Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	Return Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppv)
+End Function
+
+Function CtrlOle_AddRef(ByVal pThis As IOleObject Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	Return Ctrl_AddRef(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlOle_Release(ByVal pThis As IOleObject Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	Return Ctrl_Release(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlOle_SetClientSite(ByVal pThis As IOleObject Ptr, ByVal pClientSite As IOleClientSite Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	If p->pSite <> NULL Then p->pSite->lpVtbl->Release(p->pSite)
+	p->pSite = pClientSite
+	If p->pSite <> NULL Then p->pSite->lpVtbl->AddRef(p->pSite)
+	If p->pIPS <> NULL Then p->pIPS->lpVtbl->Release(p->pIPS)
+	p->pIPS = NULL
+	If p->pSite <> NULL Then
+		Dim pIPS As IOleInPlaceSite Ptr = NULL
+		If p->pSite->lpVtbl->QueryInterface(p->pSite, @IID_IOleInPlaceSite, @pIPS) = S_OK Then
+			p->pIPS = pIPS
+		End If
+	End If
+	Return S_OK
+End Function
+
+Function CtrlOle_GetClientSite(ByVal pThis As IOleObject Ptr, ByVal ppClientSite As IOleClientSite Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	*ppClientSite = p->pSite
+	If p->pSite <> NULL Then p->pSite->lpVtbl->AddRef(p->pSite)
+	Return S_OK
+End Function
+
+Function CtrlOle_SetHostNames(ByVal pThis As IOleObject Ptr, ByVal szContainerApp As LPCOLESTR, ByVal szContainerObj As LPCOLESTR) As HRESULT
+	Return S_OK
+End Function
+
+Function CtrlOle_Close(ByVal pThis As IOleObject Ptr, ByVal dwSaveOption As DWORD) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	If p->hWndCtrl <> NULL Then
+		DestroyWindow(p->hWndCtrl)
+		p->hWndCtrl = NULL
+	End If
+	Return S_OK
+End Function
+
+Function CtrlOle_GetMoniker(ByVal pThis As IOleObject Ptr, ByVal dwAssign As DWORD, ByVal dwWhichMoniker As DWORD, ByVal ppmk As Any Ptr Ptr) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlOle_SetMoniker(ByVal pThis As IOleObject Ptr, ByVal dwWhichMoniker As DWORD, ByVal pmk As Any Ptr) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlOle_InitFromData(ByVal pThis As IOleObject Ptr, ByVal pDataObject As IDataObject Ptr, ByVal fCreation As WINBOOL, ByVal dwReserved As DWORD) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlOle_GetClipboardData(ByVal pThis As IOleObject Ptr, ByVal dwReserved As DWORD, ByVal ppDataObject As IDataObject Ptr Ptr) As HRESULT
+	*ppDataObject = NULL
+	Return E_NOTIMPL
+End Function
+
+Function CtrlOle_DoVerb(ByVal pThis As IOleObject Ptr, ByVal iVerb As Long, ByVal lpmsg As MSG Ptr, ByVal pActiveSite As IOleClientSite Ptr, ByVal lindex As Long, ByVal hwndParent As HWND, ByVal lprcPosRect As RECT Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	Dim hParent As HWND = hwndParent
+	If hParent = NULL Then
+		If p->pIPS <> NULL Then p->pIPS->lpVtbl->GetWindow(p->pIPS, @hParent)
+	End If
+	Ctrl_EnsureWindow(p, hParent)
+	If (p->hWndCtrl <> NULL) AndAlso (lprcPosRect <> NULL) Then
+		MoveWindow(p->hWndCtrl, lprcPosRect->left, lprcPosRect->top, lprcPosRect->right - lprcPosRect->left, lprcPosRect->bottom - lprcPosRect->top, True)
+	End If
+	Return S_OK
+End Function
+
+Function CtrlOle_EnumVerbs(ByVal pThis As IOleObject Ptr, ByVal ppEnum As Any Ptr Ptr) As HRESULT
+	*ppEnum = NULL
+	Return E_NOTIMPL
+End Function
+
+Function CtrlOle_Update(ByVal pThis As IOleObject Ptr) As HRESULT
+	Return S_OK
+End Function
+
+Function CtrlOle_IsUpToDate(ByVal pThis As IOleObject Ptr) As HRESULT
+	Return S_OK
+End Function
+
+Function CtrlOle_GetUserClassID(ByVal pThis As IOleObject Ptr, ByVal pClsid As CLSID Ptr) As HRESULT
+	*pClsid = CLSID_MffOcX
+	Return S_OK
+End Function
+
+Function CtrlOle_GetUserType(ByVal pThis As IOleObject Ptr, ByVal dwFormOfType As DWORD, ByVal pszUserType As LPOLESTR Ptr) As HRESULT
+	*pszUserType = Cast(LPOLESTR, SysAllocString("MffOcX Control"))
+	Return S_OK
+End Function
+
+Function CtrlOle_SetColorScheme(ByVal pThis As IOleObject Ptr, ByVal pLogpal As Any Ptr) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+' ============================================================================
+' IOleInPlaceObject
+' ============================================================================
+Function CtrlInPl_QueryInterface(ByVal pThis As IOleInPlaceObject Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->inplVtbl))
+	Return Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppv)
+End Function
+
+Function CtrlInPl_AddRef(ByVal pThis As IOleInPlaceObject Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->inplVtbl))
+	Return Ctrl_AddRef(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlInPl_Release(ByVal pThis As IOleInPlaceObject Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->inplVtbl))
+	Return Ctrl_Release(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlInPl_GetWindow(ByVal pThis As IOleInPlaceObject Ptr, ByVal phWnd As HWND Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->inplVtbl))
+	*phWnd = p->hWndCtrl
+	If p->hWndCtrl = NULL Then Return E_FAIL
+	Return S_OK
+End Function
+
+Function CtrlInPl_ContextSensitiveHelp(ByVal pThis As IOleInPlaceObject Ptr, ByVal fEnterMode As WINBOOL) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlInPl_SetObjectRects(ByVal pThis As IOleInPlaceObject Ptr, ByVal lprcPosRect As RECT Ptr, ByVal lprcClipRect As RECT Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->inplVtbl))
+	If (p->hWndCtrl <> NULL) AndAlso (lprcPosRect <> NULL) Then
+		MoveWindow(p->hWndCtrl, lprcPosRect->left, lprcPosRect->top, lprcPosRect->right - lprcPosRect->left, lprcPosRect->bottom - lprcPosRect->top, True)
+	End If
+	Return S_OK
+End Function
+
+Function CtrlInPl_ReactivateAndUndo(ByVal pThis As IOleInPlaceObject Ptr) As HRESULT
+	Return S_OK
+End Function
+
+' ============================================================================
+' IViewObject2
+' ============================================================================
+Function CtrlView_QueryInterface(ByVal pThis As IViewObject2 Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->viewVtbl))
+	Return Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppv)
+End Function
+
+Function CtrlView_AddRef(ByVal pThis As IViewObject2 Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->viewVtbl))
+	Return Ctrl_AddRef(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlView_Release(ByVal pThis As IViewObject2 Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->viewVtbl))
+	Return Ctrl_Release(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlView_Draw(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal pvAspect As Any Ptr, ByVal ptd As DVTARGETDEVICE Ptr, ByVal hdcTargetDev As HDC, ByVal hdcDraw As HDC, ByVal lprcBounds As RECT Ptr, ByVal lprcWBounds As RECT Ptr, ByVal pContinue As Any Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->viewVtbl))
+	Dim rcB As RECT
+	If lprcBounds <> NULL Then
+		rcB = *lprcBounds
+	Else
+		GetClientRect(p->hWndCtrl, @rcB)
+	End If
+	FillRect(hdcDraw, @rcB, Cast(HBRUSH, COLOR_WINDOW + 1))
+	SetTextColor(hdcDraw, RGB(20, 40, 90))
+	SetBkMode(hdcDraw, TRANSPARENT)
+	Dim sLine As String = *p->sCaption
+	TextOut(hdcDraw, rcB.left + 8, rcB.top + 6, sLine, Len(sLine))
+	Dim sVal As String = "Value = " & p->nValue
+	TextOut(hdcDraw, rcB.left + 8, rcB.top + 28, sVal, Len(sVal))
+	Return S_OK
+End Function
+
+Function CtrlView_GetColorSet(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal pvAspect As Any Ptr, ByVal ptd As DVTARGETDEVICE Ptr, ByVal hdcTargetDev As HDC, ByVal ppColorSet As Any Ptr Ptr) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlView_Freeze(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal pvAspect As Any Ptr, ByVal pdwFreeze As DWORD Ptr) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlView_Unfreeze(ByVal pThis As IViewObject2 Ptr, ByVal dwFreeze As DWORD) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlView_SetAdvise(ByVal pThis As IViewObject2 Ptr, ByVal aspects As DWORD, ByVal advf As DWORD, ByVal pAdvSink As IAdviseSink Ptr) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+Function CtrlView_GetAdvise(ByVal pThis As IViewObject2 Ptr, ByVal pAspects As DWORD Ptr, ByVal pAdvf As DWORD Ptr, ByVal ppAdvSink As IAdviseSink Ptr Ptr) As HRESULT
+	Return E_NOTIMPL
+End Function
+
+' ============================================================================
+' IPersistPropertyBag (VB6 的 .frm 持久化主通道)
+' ============================================================================
+Function CtrlPBag_QueryInterface(ByVal pThis As IPersistPropertyBag Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->pbagVtbl))
+	Return Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppv)
+End Function
+
+Function CtrlPBag_AddRef(ByVal pThis As IPersistPropertyBag Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->pbagVtbl))
+	Return Ctrl_AddRef(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlPBag_Release(ByVal pThis As IPersistPropertyBag Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->pbagVtbl))
+	Return Ctrl_Release(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlPBag_GetClassID(ByVal pThis As IPersistPropertyBag Ptr, ByVal pClassID As CLSID Ptr) As HRESULT
+	*pClassID = CLSID_MffOcX
+	Return S_OK
+End Function
+
+Function CtrlPBag_InitNew(ByVal pThis As IPersistPropertyBag Ptr) As HRESULT
+	Return S_OK
+End Function
+
+Function CtrlPBag_Load(ByVal pThis As IPersistPropertyBag Ptr, ByVal pPropBag As IPropertyBag Ptr, ByVal pErrorLog As IErrorLog Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->pbagVtbl))
+	Dim v As VARIANT
+	VariantInit(@v)
+	If pPropBag->lpVtbl->Read(pPropBag, "Caption", @v, pErrorLog) = S_OK Then
+		OcXSetWStr(p->sCaption, *Cast(WString Ptr, v.bstrVal))
+		VariantClear(@v)
+	End If
+	VariantInit(@v)
+	If pPropBag->lpVtbl->Read(pPropBag, "Value", @v, pErrorLog) = S_OK Then
+		Dim tmp As VARIANT
+		VariantInit(@tmp)
+		VariantChangeType(@tmp, @v, 0, VT_I4)
+		p->nValue = tmp.lVal
+		VariantClear(@tmp)
+		VariantClear(@v)
+	End If
+	Return S_OK
+End Function
+
+Function CtrlPBag_Save(ByVal pThis As IPersistPropertyBag Ptr, ByVal pPropBag As IPropertyBag Ptr, ByVal fClearDirty As WINBOOL, ByVal fSaveAllProperties As WINBOOL) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->pbagVtbl))
+	Dim v As VARIANT
+	VariantInit(@v)
+	v.vt = VT_BSTR
+	v.bstrVal = SysAllocString(*p->sCaption)
+	pPropBag->lpVtbl->Write(pPropBag, "Caption", @v)
+	VariantClear(@v)
+	VariantInit(@v)
+	v.vt = VT_I4
+	v.lVal = p->nValue
+	pPropBag->lpVtbl->Write(pPropBag, "Value", @v)
+	If fClearDirty <> 0 Then p->bDirty = False
+	Return S_OK
+End Function
+
+' ============================================================================
+' IPersistStreamInit (备用持久化通道)
+' ============================================================================
+Function CtrlSInit_QueryInterface(ByVal pThis As IPersistStreamInit Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->sinitVtbl))
+	Return Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppv)
+End Function
+
+Function CtrlSInit_AddRef(ByVal pThis As IPersistStreamInit Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->sinitVtbl))
+	Return Ctrl_AddRef(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlSInit_Release(ByVal pThis As IPersistStreamInit Ptr) As ULong
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->sinitVtbl))
+	Return Ctrl_Release(Cast(IDispatch Ptr, p))
+End Function
+
+Function CtrlSInit_GetClassID(ByVal pThis As IPersistStreamInit Ptr, ByVal pClassID As CLSID Ptr) As HRESULT
+	*pClassID = CLSID_MffOcX
+	Return S_OK
+End Function
+
+Function CtrlSInit_IsDirty(ByVal pThis As IPersistStreamInit Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->sinitVtbl))
+	Return IIf(p->bDirty, S_OK, S_FALSE)
+End Function
+
+Function CtrlSInit_Load(ByVal pThis As IPersistStreamInit Ptr, ByVal pStm As IStream Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->sinitVtbl))
+	Dim nVer As Long = 0
+	Dim cbRead As ULong = 0
+	If pStm->lpVtbl->Read(pStm, @nVer, SizeOf(nVer), @cbRead) <> S_OK Then Return E_FAIL
+	Dim nLen As Long = 0
+	If pStm->lpVtbl->Read(pStm, @nLen, SizeOf(nLen), @cbRead) <> S_OK Then Return E_FAIL
+	If (nLen > 0) AndAlso (nLen < 4096) Then
+		Dim buf As WString Ptr = CAllocate((nLen + 1) * 2)
+		pStm->lpVtbl->Read(pStm, buf, nLen * 2, @cbRead)
+		OcXSetWStr(p->sCaption, *buf)
+		Deallocate(buf)
+	End If
+	pStm->lpVtbl->Read(pStm, @p->nValue, SizeOf(p->nValue), @cbRead)
+	p->bDirty = False
+	Return S_OK
+End Function
+
+Function CtrlSInit_Save(ByVal pThis As IPersistStreamInit Ptr, ByVal pStm As IStream Ptr, ByVal fClearDirty As WINBOOL) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->sinitVtbl))
+	Dim nVer As Long = 1
+	Dim cbWritten As ULong = 0
+	pStm->lpVtbl->Write(pStm, @nVer, SizeOf(nVer), @cbWritten)
+	Dim sCap As String = *p->sCaption
+	Dim nLen As Long = Len(sCap)
+	pStm->lpVtbl->Write(pStm, @nLen, SizeOf(nLen), @cbWritten)
+	If nLen > 0 Then
+		pStm->lpVtbl->Write(pStm, StrPtr(sCap), nLen * 2, @cbWritten)
+	End If
+	pStm->lpVtbl->Write(pStm, @p->nValue, SizeOf(p->nValue), @cbWritten)
+	If fClearDirty <> 0 Then p->bDirty = False
+	Return S_OK
+End Function
+
+Function CtrlSInit_GetSizeMax(ByVal pThis As IPersistStreamInit Ptr, ByVal pcbSize As ULARGE_INTEGER Ptr) As HRESULT
+	pcbSize->QuadPart = 4096
+	Return S_OK
+End Function
+
+Function CtrlSInit_InitNew(ByVal pThis As IPersistStreamInit Ptr) As HRESULT
+	Return S_OK
+End Function
+
+' ============================================================================
+' IClassFactory
+' ============================================================================
+Type ClassFactoryObj
+	lpVtbl As IClassFactoryVtbl Ptr
+	refs As Long
+End Type
+
+Function CF_QueryInterface(ByVal pThis As IClassFactory Ptr, ByVal riid As Const IID Const Ptr, ByVal ppv As Any Ptr Ptr) As HRESULT
+	*ppv = NULL
+	If (memcmp(riid, @IID_IUnknown, Len(GUID)) = 0) OrElse (memcmp(riid, @IID_IClassFactory, Len(GUID)) = 0) Then
+		Dim f As ClassFactoryObj Ptr = Cast(ClassFactoryObj Ptr, pThis)
+		f->refs += 1
+		*ppv = pThis
+		Return S_OK
+	End If
+	Return E_NOINTERFACE
+End Function
+
+Function CF_AddRef(ByVal pThis As IClassFactory Ptr) As ULong
+	Dim f As ClassFactoryObj Ptr = Cast(ClassFactoryObj Ptr, pThis)
+	f->refs += 1
+	Return f->refs
+End Function
+
+Function CF_Release(ByVal pThis As IClassFactory Ptr) As ULong
+	Dim f As ClassFactoryObj Ptr = Cast(ClassFactoryObj Ptr, pThis)
+	f->refs -= 1
+	If f->refs <= 0 Then
+		Delete(f)
+		Return 0
+	End If
+	Return f->refs
+End Function
+
+Function CF_CreateInstance(ByVal pThis As IClassFactory Ptr, ByVal pUnkOuter As IUnknown Ptr, ByVal riid As Const IID Const Ptr, ByVal ppvObject As Any Ptr Ptr) As HRESULT
+	*ppvObject = NULL
+	If pUnkOuter <> NULL Then Return CLASS_E_NOAGGREGATION
+	Dim p As CtrlObj Ptr = New CtrlObj
+	p->lpDisp = @gCtrlVtblDisp
+	p->refs = 1
+	p->oleVtbl = @gCtrlVtblOle
+	p->inplVtbl = @gCtrlVtblInPl
+	p->viewVtbl = @gCtrlVtblView
+	p->pbagVtbl = @gCtrlVtblPBag
+	p->sinitVtbl = @gCtrlVtblSInit
+	p->sCaption = NULL
+	Dim nCap As Long = MultiByteToWideChar(CP_ACP, 0, StrPtr("MffOcX"), 6, NULL, 0)
+	Dim bCap As BSTR = SysAllocStringLen(NULL, nCap)
+	MultiByteToWideChar(CP_ACP, 0, StrPtr("MffOcX"), 6, bCap, nCap)
+	p->sCaption = Cast(WString Ptr, bCap)
+	p->nValue = 0
+	gObjectsAlive += 1
+	Return Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppvObject)
+End Function
+
+Function CF_LockServer(ByVal pThis As IClassFactory Ptr, ByVal fLock As WINBOOL) As HRESULT
+	If fLock <> 0 Then gLockCount += 1 Else gLockCount -= 1
+	Return S_OK
+End Function
+
+Sub MffOcX_InitVtbls()
+	gCtrlVtblDisp.QueryInterface = @Ctrl_QueryInterface
+	gCtrlVtblDisp.AddRef = @Ctrl_AddRef
+	gCtrlVtblDisp.Release = @Ctrl_Release
+	gCtrlVtblDisp.GetTypeInfoCount = @Ctrl_GetTypeInfoCount
+	gCtrlVtblDisp.GetTypeInfo = @Ctrl_GetTypeInfo
+	gCtrlVtblDisp.GetIDsOfNames = @Ctrl_GetIDsOfNames
+	gCtrlVtblDisp.Invoke = @Ctrl_Invoke
+	gCtrlVtblOle.QueryInterface = @CtrlOle_QueryInterface
+	gCtrlVtblOle.AddRef = @CtrlOle_AddRef
+	gCtrlVtblOle.Release = @CtrlOle_Release
+	gCtrlVtblOle.SetClientSite = @CtrlOle_SetClientSite
+	gCtrlVtblOle.GetClientSite = @CtrlOle_GetClientSite
+	gCtrlVtblOle.SetHostNames = @CtrlOle_SetHostNames
+	gCtrlVtblOle.Close = @CtrlOle_Close
+	gCtrlVtblOle.SetMoniker = @CtrlOle_SetMoniker
+	gCtrlVtblOle.GetMoniker = @CtrlOle_GetMoniker
+	gCtrlVtblOle.InitFromData = @CtrlOle_InitFromData
+	gCtrlVtblOle.GetClipboardData = @CtrlOle_GetClipboardData
+	gCtrlVtblOle.DoVerb = @CtrlOle_DoVerb
+	gCtrlVtblOle.EnumVerbs = @CtrlOle_EnumVerbs
+	gCtrlVtblOle.Update = @CtrlOle_Update
+	gCtrlVtblOle.IsUpToDate = @CtrlOle_IsUpToDate
+	gCtrlVtblOle.GetUserClassID = @CtrlOle_GetUserClassID
+	gCtrlVtblOle.GetUserType = @CtrlOle_GetUserType
+	gCtrlVtblOle.SetColorScheme = @CtrlOle_SetColorScheme
+	gCtrlVtblInPl.QueryInterface = @CtrlInPl_QueryInterface
+	gCtrlVtblInPl.AddRef = @CtrlInPl_AddRef
+	gCtrlVtblInPl.Release = @CtrlInPl_Release
+	gCtrlVtblInPl.GetWindow = @CtrlInPl_GetWindow
+	gCtrlVtblInPl.ContextSensitiveHelp = @CtrlInPl_ContextSensitiveHelp
+	gCtrlVtblInPl.SetObjectRects = @CtrlInPl_SetObjectRects
+	gCtrlVtblInPl.ReactivateAndUndo = @CtrlInPl_ReactivateAndUndo
+	gCtrlVtblView.QueryInterface = @CtrlView_QueryInterface
+	gCtrlVtblView.AddRef = @CtrlView_AddRef
+	gCtrlVtblView.Release = @CtrlView_Release
+	gCtrlVtblView.Draw = @CtrlView_Draw
+	gCtrlVtblView.GetColorSet = @CtrlView_GetColorSet
+	gCtrlVtblView.Freeze = @CtrlView_Freeze
+	gCtrlVtblView.Unfreeze = @CtrlView_Unfreeze
+	gCtrlVtblView.SetAdvise = @CtrlView_SetAdvise
+	gCtrlVtblView.GetAdvise = @CtrlView_GetAdvise
+	gCtrlVtblPBag.QueryInterface = @CtrlPBag_QueryInterface
+	gCtrlVtblPBag.AddRef = @CtrlPBag_AddRef
+	gCtrlVtblPBag.Release = @CtrlPBag_Release
+	gCtrlVtblPBag.GetClassID = @CtrlPBag_GetClassID
+	gCtrlVtblPBag.InitNew = @CtrlPBag_InitNew
+	gCtrlVtblPBag.Load = @CtrlPBag_Load
+	gCtrlVtblPBag.Save = @CtrlPBag_Save
+	gCtrlVtblSInit.QueryInterface = @CtrlSInit_QueryInterface
+	gCtrlVtblSInit.AddRef = @CtrlSInit_AddRef
+	gCtrlVtblSInit.Release = @CtrlSInit_Release
+	gCtrlVtblSInit.GetClassID = @CtrlSInit_GetClassID
+	gCtrlVtblSInit.IsDirty = @CtrlSInit_IsDirty
+	gCtrlVtblSInit.Load = @CtrlSInit_Load
+	gCtrlVtblSInit.Save = @CtrlSInit_Save
+	gCtrlVtblSInit.GetSizeMax = @CtrlSInit_GetSizeMax
+	gCtrlVtblSInit.InitNew = @CtrlSInit_InitNew
+	gClassFactoryVtbl.QueryInterface = @CF_QueryInterface
+	gClassFactoryVtbl.AddRef = @CF_AddRef
+	gClassFactoryVtbl.Release = @CF_Release
+	gClassFactoryVtbl.CreateInstance = @CF_CreateInstance
+	gClassFactoryVtbl.LockServer = @CF_LockServer
+	gVtblInit = 1
+End Sub
+
+' ============================================================================
+' DLL 导出
+' ============================================================================
+Const SELFREG_E_CLASS As HRESULT = &H80040201
+Const SELFREG_E_TYPELIB As HRESULT = &H80040202
+
+Declare Function SHDeleteKeyW Lib "shlwapi" Alias "SHDeleteKeyW" (ByVal hKey As HKEY, ByVal pszSubKey As LPCWSTR) As Long
+#inclib "shlwapi"
+
+Function DllGetClassObject stdcall Alias "DllGetClassObject"(ByVal rclsid As Const CLSID Const Ptr, ByVal riid As Const IID Const Ptr, ByVal ppvObject As Any Ptr Ptr) As HRESULT Export
+	If gVtblInit = 0 Then MffOcX_InitVtbls()
+	If memcmp(rclsid, @CLSID_MffOcX, Len(GUID)) <> 0 Then Return CLASS_E_CLASSNOTAVAILABLE
+	Dim f As ClassFactoryObj Ptr = New ClassFactoryObj
+	f->lpVtbl = @gClassFactoryVtbl
+	f->refs = 1
+	Return CF_QueryInterface(Cast(IClassFactory Ptr, f), riid, ppvObject)
+End Function
+
+Function DllCanUnloadNow stdcall Alias "DllCanUnloadNow"() As HRESULT Export
+	If (gLockCount = 0) AndAlso (gObjectsAlive = 0) Then Return S_OK
+	Return S_FALSE
+End Function
+
+Dim Shared OcX_HKCU_Classes As HKEY = Cast(HKEY, &h80000001)   'HKEY_CURRENT_USER
+' per-user 注册: HKCU\Software\Classes (COM 的合并视图对 VB6/CoCreateInstance
+' 完全有效, 且不需要管理员权限; regsvr32 全局注册在无权限环境会被拒)
+
+Function MffOcX_RegWriteSz(ByRef keyPath As String, ByVal valueName As LPCWSTR, ByRef sData As String) As Boolean
+	Dim hKey As HKEY = NULL
+	Dim wPath As WString * 1024 = "Software\Classes\" & keyPath
+	If RegCreateKeyExW(OcX_HKCU_Classes, wPath, 0, NULL, 0, KEY_WRITE, NULL, @hKey, NULL) <> ERROR_SUCCESS Then Return False
+	Dim wData As WString * 1024 = sData
+	Dim nBytes As DWORD = (Len(sData) + 1) * 2
+	RegSetValueExW(hKey, valueName, 0, REG_SZ, Cast(LPBYTE, @wData), nBytes)
+	RegCloseKey(hKey)
+	Return True
+End Function
+
+Function MffOcX_RegDelTree(ByRef keyPath As String) As Long
+	Dim wPath As WString * 1024 = "Software\Classes\" & keyPath
+	Return SHDeleteKeyW(OcX_HKCU_Classes, wPath)
+End Function
+
+Function DllRegisterServer stdcall Alias "DllRegisterServer"() As HRESULT Export
+	Dim nStep As Long = 0
+	' regsvr32 把本 OCX LoadLibrary 进自身进程: 用模块句柄取自身完整路径
+	nStep = 1
+	Dim selfPath As WString * 1024 = ""
+	Dim hSelf As HMODULE = GetModuleHandle("MffOcX.ocx")
+	If hSelf = NULL Then hSelf = GetModuleHandle("MffOcX.dll")
+	If hSelf <> NULL Then
+		nStep = 2
+		GetModuleFileName(hSelf, selfPath, 1024)
+	Else
+		nStep = 3
+		GetModuleFileName(NULL, selfPath, 1024)
+	End If
+	nStep = 4
+	Dim sSelf As String = selfPath
+	nStep = 5
+	Dim clsKey As String = "CLSID\" & CLSID_MffOcX_Text
+	nStep = 6
+	Dim bOK As Boolean = True
+	nStep = 7
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey, NULL, "MffOcX Control")
+	nStep = 8
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\InprocServer32", NULL, sSelf)
+	nStep = 9
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\InprocServer32", "ThreadingModel", "Apartment")
+	nStep = 10
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\ProgID", NULL, PROGID_MffOcX)
+	nStep = 11
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\VersionIndependentProgID", NULL, VERPROGID_MffOcX)
+	nStep = 12
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\Control", NULL, "")
+	nStep = 13
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\Insertable", NULL, "")
+	nStep = 14
+	bOK = bOK AndAlso MffOcX_RegWriteSz(PROGID_MffOcX, NULL, "MffOcX Control")
+	nStep = 15
+	bOK = bOK AndAlso MffOcX_RegWriteSz(PROGID_MffOcX & "\CLSID", NULL, CLSID_MffOcX_Text)
+	nStep = 16
+	bOK = bOK AndAlso MffOcX_RegWriteSz(VERPROGID_MffOcX, NULL, "MffOcX Control")
+	nStep = 17
+	bOK = bOK AndAlso MffOcX_RegWriteSz(VERPROGID_MffOcX & "\CurVer", NULL, PROGID_MffOcX)
+	nStep = 18
+	If bOK Then Return S_OK
+	' 未全成: 把最后一步号放低字返回 (诊断用)
+	Return &hE0000000 Or (nStep And &hFFFF)
+End Function
+
+Function DllUnregisterServer stdcall Alias "DllUnregisterServer"() As HRESULT Export
+	MffOcX_RegDelTree("CLSID\" & CLSID_MffOcX_Text)
+	MffOcX_RegDelTree(PROGID_MffOcX)
+	MffOcX_RegDelTree(VERPROGID_MffOcX)
+	Return S_OK
+End Function
