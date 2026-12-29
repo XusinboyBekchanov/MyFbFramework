@@ -1628,7 +1628,7 @@ Namespace My.Sys.Forms
 					If InStr(*FClassAncestor, "AtlAxWin") Then pWinClass = FClassAncestor
 					FHandle = CreateWindowExW(dExStyle, _
 					pWinClass, _
-					IIf(CInt(*FClassName = "WebBrowser") AndAlso CInt(FParent <> 0) AndAlso CInt(FParent->FDesignMode), 0, IIf(InStr(*FClassAncestor, "AtlAxWin"), FProgID, FText)), _
+					IIf((CInt(*FClassName = "WebBrowser") OrElse CInt(*FClassName = "ComControl")) AndAlso CInt(FParent <> 0) AndAlso CInt(FParent->FDesignMode), 0, IIf(InStr(*FClassAncestor, "AtlAxWin"), FProgID, FText)), _
 					dStyle, _
 					nLeft, _
 					nTop, _

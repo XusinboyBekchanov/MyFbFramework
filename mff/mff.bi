@@ -163,6 +163,12 @@
 #if defined(__USE_WEBKITGTK__) Or Not defined(__USE_GTK__)
 	#include once "WebBrowser.bi"
 #endif
+#ifdef __USE_WINAPI__
+	'com.bi leaves out its functions which have the name of a function of the library (CreateObject)
+	#define __FB_COM_IN_MFF__
+	#include once "ComControl.bi"
+	#include once "ComObjectEx.bi"
+#endif
 #include once "WStringList.bi"
 
 Using My.Sys.Forms
@@ -250,6 +256,9 @@ Using My.Sys.Forms
 		#if defined(__USE_WEBKITGTK__) Or Not defined(__USE_GTK__)
 			Case "webbrowser": Ctrl = _New(WebBrowser)
 		#endif
+		#ifdef __USE_WINAPI__
+			Case "comcontrol": Ctrl = _New(ComControl)
+		#endif
 		End Select
 		If Ctrl Then
 			Ctrl->Name = sName
@@ -315,6 +324,9 @@ Using My.Sys.Forms
 		Case "printpreviewdialog": CreatedCpnt = _New( PrintPreviewDialog)
 		Case "printer": CreatedCpnt = _New( Printer)
 		Case "report": CreatedCpnt = _New(Report)
+		#ifdef __USE_WINAPI__
+			Case "comobjectex": CreatedCpnt = _New(ComObjectEx)
+		#endif
 		Case Else
 			CreatedCpnt = CreateControl(ClassName, sName, sName, lLeft, lTop, 10, 10, Parent)
 			If CreatedCpnt = 0 Then
@@ -446,6 +458,10 @@ Using My.Sys.Forms
 		Case "vscrollbar": _Delete( Cast(VScrollBar Ptr, Ctrl))
 		#if defined(__USE_WEBKITGTK__) Or Not defined(__USE_GTK__)
 			Case "webbrowser": _Delete( Cast(WebBrowser Ptr, Ctrl))
+		#endif
+		#ifdef __USE_WINAPI__
+			Case "comcontrol": _Delete( Cast(ComControl Ptr, Ctrl))
+			Case "comobjectex": _Delete( Cast(ComObjectEx Ptr, Ctrl))
 		#endif
 		Case Else: Return False
 		End Select
