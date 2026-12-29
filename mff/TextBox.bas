@@ -349,8 +349,18 @@ Namespace My.Sys.Forms
 			#ifdef __USE_GTK__
 				If GTK_IS_TEXT_VIEW(widget) Then
 					Dim As GtkTextIter _startline
-					gtk_text_buffer_get_iter_at_line(gtk_text_view_get_buffer(GTK_TEXT_VIEW(widget)), @_startline, Index)
-					gtk_text_buffer_insert(gtk_text_view_get_buffer(GTK_TEXT_VIEW(widget)), @_startline, ToUtf8(wsLine & Chr(13) & Chr(10)), -1)
+					Dim As GtkTextBuffer Ptr buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(widget))
+					If Index < gtk_text_buffer_get_line_count(buf) Then
+						gtk_text_buffer_get_iter_at_line(buf, @_startline, Index)
+						gtk_text_buffer_insert(buf, @_startline, ToUtf8(wsLine & Chr(13) & Chr(10)), -1)
+					Else
+						gtk_text_buffer_get_end_iter(buf, @_startline)
+						If gtk_text_buffer_get_char_count(buf) = 0 Then
+							gtk_text_buffer_insert(buf, @_startline, ToUtf8(wsLine), -1)
+						Else
+							gtk_text_buffer_insert(buf, @_startline, ToUtf8(Chr(13) & Chr(10) & wsLine), -1)
+						End If
+					End If
 				End If
 			#elseif defined(__USE_WINAPI__)
 				Dim As WString Ptr sLine = _CAllocate((Len(wsLine) + 4) * SizeOf(WString))
@@ -360,11 +370,14 @@ Namespace My.Sys.Forms
 						*sLine = wsLine + WChr(13) & WChr(10)
 					Else
 						iStart = SendMessage(FHandle, EM_LINEINDEX, Index - 1, 0)
-						If iStart < 0 Then Exit Sub
-						LineLen = SendMessage(FHandle, EM_LINELENGTH, SelStart,0)
-						If LineLen = 0 Then Exit Sub
+						If iStart < 0 Then _Deallocate(sLine): Exit Sub
+						LineLen = SendMessage(FHandle, EM_LINELENGTH, iStart, 0)
 						iStart += LineLen
-						*sLine = WChr(13) & WChr(10) + wsLine
+						If iStart = 0 Then
+							*sLine = wsLine
+						Else
+							*sLine = WChr(13) & WChr(10) + wsLine
+						End If
 					End If
 					SendMessage(FHandle, EM_SETSEL, iStart, iStart)
 					SendMessage(FHandle, EM_REPLACESEL, 1, Cast(LPARAM, sLine))
