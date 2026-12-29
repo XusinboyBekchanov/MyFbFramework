@@ -379,7 +379,7 @@ End Sub
 
 ' values of the event arguments: "(1, 2, True[ByRef])" - [ByRef] marks a slot
 ' the handler can write (Cancel, KeyCode, ...)
-Private Sub VsArgsText(ByRef Args As ComEventArgs, ByRef outText As WString)
+Private Sub VsArgsText(ByRef Args As ComEventArgs, ByRef outText As UString)
 	outText = "("
 	For i As Long = 0 To Args.Count() - 1
 		If i > 0 Then outText &= ", "
