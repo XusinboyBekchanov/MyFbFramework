@@ -165,10 +165,12 @@ Dim nParas As Long = prsRead.Count
 LogIt "  段落总数 = " & nParas
 CheckIt(nParas >= 6, "段落总数 >= 6")
 Dim paraIdx As Long = 0
-For Each onePara As WordParagraph In prsRead
+Dim paraIter As ComVB6Iterator = prsRead.GetIterator()
+While paraIter.MoveNext()
+	Dim onePara As WordParagraph = WordParagraph(paraIter.Value)
 	paraIdx += 1
 	LogIt "    [" & paraIdx & "] " & CleanParaText(Cast(String, onePara.Range.Text))
-Next
+Wend
 CheckIt(paraIdx = nParas, "For Each 遍历段落数 = Count")
 
 ' ---------------------------------------------------------------------------
@@ -190,8 +192,8 @@ chartData.Activate()                                ' 打开数据网格 (需要
 Dim gridBook As ExcelWorkbook = chartData.Workbook
 Dim gridSheet As ExcelWorksheet = gridBook.Sheets(1)
 
-' 数据网格是名为 Table1 的 ListObject：先 Resize 到 4 行 3 列
-gridSheet.ListObjects.Item("Table1").Resize(gridSheet.Range("A1:C4"))
+' 数据网格是第 1 个 ListObject (名称随 Office 语言而变)：先 Resize 到 4 行 3 列
+gridSheet.ListObjects.Item(1).Resize(gridSheet.Range("A1:C4"))
 gridSheet.Range("B1").Value = "销售额"
 gridSheet.Range("C1").Value = "成本"
 For i As Long = 1 To 3

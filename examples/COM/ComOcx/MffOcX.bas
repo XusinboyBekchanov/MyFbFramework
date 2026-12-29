@@ -43,7 +43,7 @@ Const DISPID_ABOUTBOX As Long = 4
 ' 控件对象 (主接口 IDispatch 在对象首; 其余接口为内嵌容器 + 父指针)
 ' ============================================================================
 Type CtrlObj
-	lpDisp As IDispatch Ptr              '对象首 = IUnknown/IDispatch
+	lpDisp As IDispatchVtbl Ptr          '对象首 = IUnknown/IDispatch
 	refs As Long
 	'--- 次接口容器 (地址即接口指针, 方法经 pThis->pParent 转回对象) ---
 	oleVtbl As IOleObjectVtbl Ptr
@@ -155,27 +155,27 @@ Function Ctrl_QueryInterface(ByVal pThis As IDispatch Ptr, ByVal riid As Const I
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, pThis)
 	*ppv = NULL
 	If (memcmp(riid, @IID_IUnknown, Len(GUID)) = 0) OrElse (memcmp(riid, @IID_IDispatch, Len(GUID)) = 0) Then
-		p->lpDisp->lpVtbl->AddRef(pThis)
+		p->lpDisp->AddRef(pThis)
 		*ppv = pThis
 		Return S_OK
 	ElseIf (memcmp(riid, @IID_IOleObject, Len(GUID)) = 0) Then
-		p->lpDisp->lpVtbl->AddRef(pThis)
+		p->lpDisp->AddRef(pThis)
 		*ppv = @p->oleVtbl
 		Return S_OK
 	ElseIf (memcmp(riid, @IID_IOleInPlaceObject, Len(GUID)) = 0) Then
-		p->lpDisp->lpVtbl->AddRef(pThis)
+		p->lpDisp->AddRef(pThis)
 		*ppv = @p->inplVtbl
 		Return S_OK
 	ElseIf (memcmp(riid, @IID_IViewObject, Len(GUID)) = 0) OrElse (memcmp(riid, @IID_IViewObject2, Len(GUID)) = 0) Then
-		p->lpDisp->lpVtbl->AddRef(pThis)
+		p->lpDisp->AddRef(pThis)
 		*ppv = @p->viewVtbl
 		Return S_OK
 	ElseIf (memcmp(riid, @IID_IPersistPropertyBag, Len(GUID)) = 0) Then
-		p->lpDisp->lpVtbl->AddRef(pThis)
+		p->lpDisp->AddRef(pThis)
 		*ppv = @p->pbagVtbl
 		Return S_OK
 	ElseIf (memcmp(riid, @IID_IPersistStreamInit, Len(GUID)) = 0) Then
-		p->lpDisp->lpVtbl->AddRef(pThis)
+		p->lpDisp->AddRef(pThis)
 		*ppv = @p->sinitVtbl
 		Return S_OK
 	End If
@@ -347,11 +347,11 @@ Function CtrlOle_Close(ByVal pThis As IOleObject Ptr, ByVal dwSaveOption As DWOR
 	Return S_OK
 End Function
 
-Function CtrlOle_GetMoniker(ByVal pThis As IOleObject Ptr, ByVal dwAssign As DWORD, ByVal dwWhichMoniker As DWORD, ByVal ppmk As Any Ptr Ptr) As HRESULT
+Function CtrlOle_GetMoniker(ByVal pThis As IOleObject Ptr, ByVal dwAssign As DWORD, ByVal dwWhichMoniker As DWORD, ByVal ppmk As IMoniker Ptr Ptr) As HRESULT
 	Return E_NOTIMPL
 End Function
 
-Function CtrlOle_SetMoniker(ByVal pThis As IOleObject Ptr, ByVal dwWhichMoniker As DWORD, ByVal pmk As Any Ptr) As HRESULT
+Function CtrlOle_SetMoniker(ByVal pThis As IOleObject Ptr, ByVal dwWhichMoniker As DWORD, ByVal pmk As IMoniker Ptr) As HRESULT
 	Return E_NOTIMPL
 End Function
 
@@ -364,7 +364,7 @@ Function CtrlOle_GetClipboardData(ByVal pThis As IOleObject Ptr, ByVal dwReserve
 	Return E_NOTIMPL
 End Function
 
-Function CtrlOle_DoVerb(ByVal pThis As IOleObject Ptr, ByVal iVerb As Long, ByVal lpmsg As MSG Ptr, ByVal pActiveSite As IOleClientSite Ptr, ByVal lindex As Long, ByVal hwndParent As HWND, ByVal lprcPosRect As RECT Ptr) As HRESULT
+Function CtrlOle_DoVerb(ByVal pThis As IOleObject Ptr, ByVal iVerb As Long, ByVal lpmsg As MSG Ptr, ByVal pActiveSite As IOleClientSite Ptr, ByVal lindex As Long, ByVal hwndParent As HWND, ByVal lprcPosRect As LPCRECT) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
 	Dim hParent As HWND = hwndParent
 	If hParent = NULL Then
@@ -377,7 +377,7 @@ Function CtrlOle_DoVerb(ByVal pThis As IOleObject Ptr, ByVal iVerb As Long, ByVa
 	Return S_OK
 End Function
 
-Function CtrlOle_EnumVerbs(ByVal pThis As IOleObject Ptr, ByVal ppEnum As Any Ptr Ptr) As HRESULT
+Function CtrlOle_EnumVerbs(ByVal pThis As IOleObject Ptr, ByVal ppEnum As IEnumOLEVERB Ptr Ptr) As HRESULT
 	*ppEnum = NULL
 	Return E_NOTIMPL
 End Function
@@ -396,11 +396,15 @@ Function CtrlOle_GetUserClassID(ByVal pThis As IOleObject Ptr, ByVal pClsid As C
 End Function
 
 Function CtrlOle_GetUserType(ByVal pThis As IOleObject Ptr, ByVal dwFormOfType As DWORD, ByVal pszUserType As LPOLESTR Ptr) As HRESULT
-	*pszUserType = Cast(LPOLESTR, SysAllocString("MffOcX Control"))
+	' the caller frees it with CoTaskMemFree
+	Dim wName As WString * 16 = "MffOcX Control"
+	*pszUserType = CoTaskMemAlloc(SizeOf(wName))
+	If (*pszUserType = NULL) Then Return E_OUTOFMEMORY
+	memcpy(*pszUserType, @wName, SizeOf(wName))
 	Return S_OK
 End Function
 
-Function CtrlOle_SetColorScheme(ByVal pThis As IOleObject Ptr, ByVal pLogpal As Any Ptr) As HRESULT
+Function CtrlOle_SetColorScheme(ByVal pThis As IOleObject Ptr, ByVal pLogpal As LOGPALETTE Ptr) As HRESULT
 	Return E_NOTIMPL
 End Function
 
@@ -433,7 +437,7 @@ Function CtrlInPl_ContextSensitiveHelp(ByVal pThis As IOleInPlaceObject Ptr, ByV
 	Return E_NOTIMPL
 End Function
 
-Function CtrlInPl_SetObjectRects(ByVal pThis As IOleInPlaceObject Ptr, ByVal lprcPosRect As RECT Ptr, ByVal lprcClipRect As RECT Ptr) As HRESULT
+Function CtrlInPl_SetObjectRects(ByVal pThis As IOleInPlaceObject Ptr, ByVal lprcPosRect As LPCRECT, ByVal lprcClipRect As LPCRECT) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->inplVtbl))
 	If (p->hWndCtrl <> NULL) AndAlso (lprcPosRect <> NULL) Then
 		MoveWindow(p->hWndCtrl, lprcPosRect->left, lprcPosRect->top, lprcPosRect->right - lprcPosRect->left, lprcPosRect->bottom - lprcPosRect->top, True)
@@ -463,11 +467,11 @@ Function CtrlView_Release(ByVal pThis As IViewObject2 Ptr) As ULong
 	Return Ctrl_Release(Cast(IDispatch Ptr, p))
 End Function
 
-Function CtrlView_Draw(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal pvAspect As Any Ptr, ByVal ptd As DVTARGETDEVICE Ptr, ByVal hdcTargetDev As HDC, ByVal hdcDraw As HDC, ByVal lprcBounds As RECT Ptr, ByVal lprcWBounds As RECT Ptr, ByVal pContinue As Any Ptr) As HRESULT
+Function CtrlView_Draw(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal pvAspect As Any Ptr, ByVal ptd As DVTARGETDEVICE Ptr, ByVal hdcTargetDev As HDC, ByVal hdcDraw As HDC, ByVal lprcBounds As LPCRECTL, ByVal lprcWBounds As LPCRECTL, ByVal pfnContinue As Function(ByVal dwContinue As ULONG_PTR) As WINBOOL, ByVal dwContinue As ULONG_PTR) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->viewVtbl))
 	Dim rcB As RECT
 	If lprcBounds <> NULL Then
-		rcB = *lprcBounds
+		rcB = *Cast(RECT Ptr, lprcBounds)
 	Else
 		GetClientRect(p->hWndCtrl, @rcB)
 	End If
@@ -481,7 +485,7 @@ Function CtrlView_Draw(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DW
 	Return S_OK
 End Function
 
-Function CtrlView_GetColorSet(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal pvAspect As Any Ptr, ByVal ptd As DVTARGETDEVICE Ptr, ByVal hdcTargetDev As HDC, ByVal ppColorSet As Any Ptr Ptr) As HRESULT
+Function CtrlView_GetColorSet(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal pvAspect As Any Ptr, ByVal ptd As DVTARGETDEVICE Ptr, ByVal hdcTargetDev As HDC, ByVal ppColorSet As LOGPALETTE Ptr Ptr) As HRESULT
 	Return E_NOTIMPL
 End Function
 

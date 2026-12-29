@@ -10,7 +10,7 @@
 ' g.Rows = 10 : g.Cols = 4                 g.Rows = 10 : g.Cols = 4
 ' g.TextMatrix(1, 1) = "abc"                g.TextMatrix(1, 1) = "abc"   (2+ indexes: ComVB6PropRef)
 ' Set c = g.Cell(1, 1) : c.Text = "x"     g.Cell(1, 1).Text = "x"   (typed child objects)
-' Set g = Control.Object                    Dim g As VSF_IVSDataObject = ComControlWrap(Of VSF_IVSDataObject)(ComControl1)
+' Set g = Control.Object                    Dim g As VSF_IVSDataObject = ComControlWrap(VSF_IVSDataObject, ComControl1)
 ' Private Sub Control_AfterEdit(...)         VSF_EventSignature("AfterEdit")
 #include once "mff/ComVB6.bi"
 #include once "mff/tlb.bi"

@@ -113,6 +113,12 @@ Namespace My.Sys.Forms
 		Return FObj.Handle
 	End Property
 
+	Private Function ComControl.NewReference As IDispatch Ptr
+		Dim pDisp As IDispatch Ptr = FObj.Handle
+		If (pDisp <> NULL) Then pDisp->lpVtbl->AddRef(pDisp)
+		Return pDisp
+	End Function
+
 	Private Property ComControl.Inner As ComObject Ptr
 		Return @FObj
 	End Property

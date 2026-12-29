@@ -37,8 +37,8 @@
 '#      obj.OnEvent(dispid, @MyStreamStartHandler)                              # 
 '#  end if                                                                      # 
 '#                                                                              # 
-'# Encoding note: strings cross the COM boundary through UTF-8, exactly like   #
-'# com.bi does - see the comment at the top of com.bi.                         #
+'# Encoding note: a String is in the ANSI code page of the system, exactly like #
+'# in com.bi - see the comment about String <-> BSTR there.                     #
 '################################################################################ 
 
 #ifndef __FB_Com_TLB_BI__

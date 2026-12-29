@@ -16,7 +16,7 @@
 '#  doc.Tables.Add rng, 4, 3          doc.Tables.Add rng, 4, 3                   #
 '#  tbl.Cell(1,1).Range.Text = "x"    tbl.Cell(1,1).Range.Text = "x"             #
 '#  doc.Content.Find.Execute ...      doc.Content.Find.ReplaceAll(a, b)          #
-'#  For Each p In doc.Paragraphs      For Each p As WordParagraph In doc.Paragraphs
+'#  For Each p In doc.Paragraphs      doc.Paragraphs.GetIterator() (MoveNext / Value)
 '#  doc.SaveAs path : doc.Close False doc.SaveAs path : doc.Close False           #
 '#  wd.Quit                            wd.Quit                                   #
 '###############################################################################
@@ -41,10 +41,10 @@ Type WordFont
 	Declare Property Bold(ByVal v As ComVal)
 End Type
 ComVB6Impl(WordFont)
-Property WordFont.Bold() As ComVal
+Private Property WordFont.Bold() As ComVal
 	Return ComVB6Get(disp, "Bold")
 End Property
-Property WordFont.Bold(ByVal v As ComVal)
+Private Property WordFont.Bold(ByVal v As ComVal)
 	ComVB6Put(disp, "Bold", Cast(ComArg, v))
 End Property
 
@@ -55,10 +55,10 @@ Type WordShading
 	Declare Property BackgroundPatternColor(ByVal v As ComVal)
 End Type
 ComVB6Impl(WordShading)
-Property WordShading.BackgroundPatternColor() As ComVal
+Private Property WordShading.BackgroundPatternColor() As ComVal
 	Return ComVB6Get(disp, "BackgroundPatternColor")
 End Property
-Property WordShading.BackgroundPatternColor(ByVal v As ComVal)
+Private Property WordShading.BackgroundPatternColor(ByVal v As ComVal)
 	ComVB6Put(disp, "BackgroundPatternColor", Cast(ComArg, v))
 End Property
 
@@ -69,10 +69,10 @@ Type WordBorders
 	Declare Property Enable(ByVal v As ComVal)
 End Type
 ComVB6Impl(WordBorders)
-Property WordBorders.Enable() As ComVal
+Private Property WordBorders.Enable() As ComVal
 	Return ComVB6Get(disp, "Enable")
 End Property
-Property WordBorders.Enable(ByVal v As ComVal)
+Private Property WordBorders.Enable(ByVal v As ComVal)
 	ComVB6Put(disp, "Enable", Cast(ComArg, v))
 End Property
 
@@ -83,7 +83,7 @@ Type WordFind
 	Declare Function ReplaceAll(ByRef findText As String, ByRef replaceText As String) As Boolean
 End Type
 ComVB6Impl(WordFind)
-Sub WordFind.ClearFormatting()
+Private Sub WordFind.ClearFormatting()
 	Dim unused As ComVal = ComVB6Call0(disp, "ClearFormatting")
 End Sub
 ' VBA: Find.Execute FindText:=..., ReplaceWith:=..., Replace:=wdReplaceAll
@@ -91,7 +91,7 @@ End Sub
 ' GetIDsOfNames, so the arguments are sent positionally in Execute's order.
 ' All 11 slots carry real values (VT_ERROR / Missing placeholders make Word
 ' shift the arguments and can wipe the document instead of replacing text).
-Function WordFind.ReplaceAll(ByRef findText As String, ByRef replaceText As String) As Boolean
+Private Function WordFind.ReplaceAll(ByRef findText As String, ByRef replaceText As String) As Boolean
 	Dim callArgs(1 To 11) As ComArg
 	callArgs(1) = ComArg(findText)          ' FindText
 	callArgs(2) = ComArg(False)             ' MatchCase
@@ -121,28 +121,28 @@ Type WordRange
 	Declare Sub Collapse(ByVal direction As ComArg)
 End Type
 ComVB6Impl(WordRange)
-Property WordRange.Text() As ComVal
+Private Property WordRange.Text() As ComVal
 	Return ComVB6Get(disp, "Text")
 End Property
-Property WordRange.Text(ByVal v As ComVal)
+Private Property WordRange.Text(ByVal v As ComVal)
 	ComVB6Put(disp, "Text", Cast(ComArg, v))
 End Property
-Property WordRange.Font() As WordFont
+Private Property WordRange.Font() As WordFont
 	Return WordFont(ComVB6Child(disp, "Font"))
 End Property
-Property WordRange.Shading() As WordShading
+Private Property WordRange.Shading() As WordShading
 	Return WordShading(ComVB6Child(disp, "Shading"))
 End Property
-Property WordRange.Find() As WordFind
+Private Property WordRange.Find() As WordFind
 	Return WordFind(ComVB6Child(disp, "Find"))
 End Property
-Sub WordRange.InsertAfter(ByVal textVal As ComArg)
+Private Sub WordRange.InsertAfter(ByVal textVal As ComArg)
 	ComVB6Call(disp, "InsertAfter", textVal)
 End Sub
-Sub WordRange.InsertParagraphAfter()
+Private Sub WordRange.InsertParagraphAfter()
 	Dim unused As ComVal = ComVB6Call0(disp, "InsertParagraphAfter")
 End Sub
-Sub WordRange.Collapse(ByVal direction As ComArg)
+Private Sub WordRange.Collapse(ByVal direction As ComArg)
 	ComVB6Call(disp, "Collapse", direction)
 End Sub
 
@@ -154,13 +154,13 @@ Type WordParagraph
 	Declare Property Range() As WordRange
 End Type
 ComVB6Impl(WordParagraph)
-Property WordParagraph.Style() As ComVal
+Private Property WordParagraph.Style() As ComVal
 	Return ComVB6Get(disp, "Style")
 End Property
-Property WordParagraph.Style(ByVal v As ComVal)
+Private Property WordParagraph.Style(ByVal v As ComVal)
 	ComVB6Put(disp, "Style", Cast(ComArg, v))
 End Property
-Property WordParagraph.Range() As WordRange
+Private Property WordParagraph.Range() As WordRange
 	Return WordRange(ComVB6Child(disp, "Range"))
 End Property
 
@@ -171,7 +171,7 @@ Type WordParagraphs
 End Type
 ComVB6Impl(WordParagraphs)
 ComVB6CollectionImpl(WordParagraphs, WordParagraph)
-Function WordParagraphs.Add() As WordParagraph
+Private Function WordParagraphs.Add() As WordParagraph
 	' Word can answer DISP_E_MEMBERNOTFOUND on the very first Paragraphs.Add
 	' of a fresh instance; the failed call has no side effect, so retry once.
 	Dim newDisp As IDispatch Ptr = ComVB6CallObj0(disp, "Add")
@@ -185,7 +185,7 @@ Type WordCell
 	Declare Property Range() As WordRange
 End Type
 ComVB6Impl(WordCell)
-Property WordCell.Range() As WordRange
+Private Property WordCell.Range() As WordRange
 	Return WordRange(ComVB6Child(disp, "Range"))
 End Property
 
@@ -195,10 +195,10 @@ Type WordTable
 	Declare Function Cell(ByVal rowIdx As ComArg, ByVal colIdx As ComArg) As WordCell
 End Type
 ComVB6Impl(WordTable)
-Property WordTable.Borders() As WordBorders
+Private Property WordTable.Borders() As WordBorders
 	Return WordBorders(ComVB6Child(disp, "Borders"))
 End Property
-Function WordTable.Cell(ByVal rowIdx As ComArg, ByVal colIdx As ComArg) As WordCell
+Private Function WordTable.Cell(ByVal rowIdx As ComArg, ByVal colIdx As ComArg) As WordCell
 	Return WordCell(ComVB6Child(disp, "Cell", rowIdx, colIdx))
 End Function
 
@@ -209,7 +209,7 @@ Type WordTables
 End Type
 ComVB6Impl(WordTables)
 ComVB6CollectionImpl(WordTables, WordTable)
-Function WordTables.Add(ByRef rng As WordRange, ByVal rowCount As ComArg, ByVal colCount As ComArg) As WordTable
+Private Function WordTables.Add(ByRef rng As WordRange, ByVal rowCount As ComArg, ByVal colCount As ComArg) As WordTable
 	Dim objArg As ComArg = ComArg(rng.Handle)   ' Word needs object args as VT_BYREF|VT_VARIANT
 	Return WordTable(ComVB6CallObj(disp, "Add", objArg, rowCount, colCount))
 End Function
@@ -221,10 +221,10 @@ Type WordChartTitle
 	Declare Property Text(ByVal v As ComVal)
 End Type
 ComVB6Impl(WordChartTitle)
-Property WordChartTitle.Text() As ComVal
+Private Property WordChartTitle.Text() As ComVal
 	Return ComVB6Get(disp, "Text")
 End Property
-Property WordChartTitle.Text(ByVal v As ComVal)
+Private Property WordChartTitle.Text(ByVal v As ComVal)
 	ComVB6Put(disp, "Text", Cast(ComArg, v))
 End Property
 
@@ -235,13 +235,13 @@ Type WordChartData
 	Declare Property GridApplication() As ExcelApplication
 End Type
 ComVB6Impl(WordChartData)
-Sub WordChartData.Activate()
+Private Sub WordChartData.Activate()
 	Dim unused As ComVal = ComVB6Call0(disp, "Activate")
 End Sub
-Property WordChartData.Workbook() As ExcelWorkbook
+Private Property WordChartData.Workbook() As ExcelWorkbook
 	Return ExcelWorkbook(ComVB6Child(disp, "Workbook"))
 End Property
-Property WordChartData.GridApplication() As ExcelApplication
+Private Property WordChartData.GridApplication() As ExcelApplication
 	Dim gridBook As ExcelWorkbook = Workbook
 	Return ExcelApplication(ComVB6Child(gridBook.Handle, "Application"))
 End Property
@@ -254,16 +254,16 @@ Type WordChart
 	Declare Property ChartTitle() As WordChartTitle
 End Type
 ComVB6Impl(WordChart)
-Property WordChart.ChartData() As WordChartData
+Private Property WordChart.ChartData() As WordChartData
 	Return WordChartData(ComVB6Child(disp, "ChartData"))
 End Property
-Property WordChart.HasTitle() As ComVal
+Private Property WordChart.HasTitle() As ComVal
 	Return ComVB6Get(disp, "HasTitle")
 End Property
-Property WordChart.HasTitle(ByVal v As ComVal)
+Private Property WordChart.HasTitle(ByVal v As ComVal)
 	ComVB6Put(disp, "HasTitle", Cast(ComArg, v))
 End Property
-Property WordChart.ChartTitle() As WordChartTitle
+Private Property WordChart.ChartTitle() As WordChartTitle
 	' Word may not publish ChartTitle until HasTitle has been applied; one retry.
 	Dim titleDisp As IDispatch Ptr = ComVB6Child(disp, "ChartTitle")
 	If titleDisp = NULL Then titleDisp = ComVB6Child(disp, "ChartTitle")
@@ -276,7 +276,7 @@ Type WordInlineShape
 	Declare Property Chart() As WordChart
 End Type
 ComVB6Impl(WordInlineShape)
-Property WordInlineShape.Chart() As WordChart
+Private Property WordInlineShape.Chart() As WordChart
 	Return WordChart(ComVB6Child(disp, "Chart"))
 End Property
 
@@ -287,7 +287,7 @@ Type WordInlineShapes
 End Type
 ComVB6Impl(WordInlineShapes)
 ComVB6CollectionImpl(WordInlineShapes, WordInlineShape)
-Function WordInlineShapes.AddChart2(ByVal chartStyle As ComArg, ByVal chartType As ComArg) As WordInlineShape
+Private Function WordInlineShapes.AddChart2(ByVal chartStyle As ComArg, ByVal chartType As ComArg) As WordInlineShape
 	Return WordInlineShape(ComVB6CallObj(disp, "AddChart2", chartStyle, chartType))
 End Function
 
@@ -303,25 +303,25 @@ Type WordDocument
 	Declare Sub Close(ByVal saveChanges As ComArg)
 End Type
 ComVB6Impl(WordDocument)
-Property WordDocument.Paragraphs() As WordParagraphs
+Private Property WordDocument.Paragraphs() As WordParagraphs
 	Return WordParagraphs(ComVB6Child(disp, "Paragraphs"))
 End Property
-Property WordDocument.Tables() As WordTables
+Private Property WordDocument.Tables() As WordTables
 	Return WordTables(ComVB6Child(disp, "Tables"))
 End Property
-Property WordDocument.InlineShapes() As WordInlineShapes
+Private Property WordDocument.InlineShapes() As WordInlineShapes
 	Return WordInlineShapes(ComVB6Child(disp, "InlineShapes"))
 End Property
-Property WordDocument.Content() As WordRange
+Private Property WordDocument.Content() As WordRange
 	Return WordRange(ComVB6Child(disp, "Content"))
 End Property
-Sub WordDocument.SaveAs(ByVal fileName As ComArg)
+Private Sub WordDocument.SaveAs(ByVal fileName As ComArg)
 	ComVB6Call(disp, "SaveAs", fileName)
 End Sub
-Sub WordDocument.Save()
+Private Sub WordDocument.Save()
 	Dim unused As ComVal = ComVB6Call0(disp, "Save")
 End Sub
-Sub WordDocument.Close(ByVal saveChanges As ComArg)
+Private Sub WordDocument.Close(ByVal saveChanges As ComArg)
 	ComVB6Call(disp, "Close", saveChanges)
 End Sub
 
@@ -334,10 +334,10 @@ Type WordDocuments
 End Type
 ComVB6Impl(WordDocuments)
 ComVB6CollectionImpl(WordDocuments, WordDocument)
-Function WordDocuments.Add() As WordDocument
+Private Function WordDocuments.Add() As WordDocument
 	Return WordDocument(ComVB6CallObj0(disp, "Add"))
 End Function
-Function WordDocuments.Open(ByVal fileName As ComArg) As WordDocument
+Private Function WordDocuments.Open(ByVal fileName As ComArg) As WordDocument
 	Return WordDocument(ComVB6CallObj(disp, "Open", fileName))
 End Function
 
@@ -352,27 +352,27 @@ Type WordApplication
 	Declare Sub Quit()
 End Type
 ComVB6Impl(WordApplication)
-Property WordApplication.Visible() As ComVal
+Private Property WordApplication.Visible() As ComVal
 	Return ComVB6Get(disp, "Visible")
 End Property
-Property WordApplication.Visible(ByVal v As ComVal)
+Private Property WordApplication.Visible(ByVal v As ComVal)
 	ComVB6Put(disp, "Visible", Cast(ComArg, v))
 End Property
-Property WordApplication.DisplayAlerts() As ComVal
+Private Property WordApplication.DisplayAlerts() As ComVal
 	Return ComVB6Get(disp, "DisplayAlerts")
 End Property
-Property WordApplication.DisplayAlerts(ByVal v As ComVal)
+Private Property WordApplication.DisplayAlerts(ByVal v As ComVal)
 	ComVB6Put(disp, "DisplayAlerts", Cast(ComArg, v))
 End Property
-Property WordApplication.Documents() As WordDocuments
+Private Property WordApplication.Documents() As WordDocuments
 	Return WordDocuments(ComVB6Child(disp, "Documents"))
 End Property
-Sub WordApplication.Quit()
+Private Sub WordApplication.Quit()
 	Dim unused As ComVal = ComVB6Call0(disp, "Quit")
 End Sub
 
 ' VB6 CreateObject("Word.Application") equivalent.
-Function CreateWordApplication(ByRef progid As String = "Word.Application") As WordApplication
+Private Function CreateWordApplication(ByRef progid As String = "Word.Application") As WordApplication
 	Return WordApplication(ComVB6Create(progid))
 End Function
 

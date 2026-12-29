@@ -20,7 +20,7 @@ Dim Shared TlbHKCR As HKEY = Cast(HKEY, &h80000000)
 
 ' ==================== String / GUID helpers ====================
 
-Function TlbBstrToStr(ByVal bs As BSTR) As String
+Private Function TlbBstrToStr(ByVal bs As BSTR) As String
 	If (bs = NULL) Then Return ""
 	Dim nLen As Long = Cast(Long, SysStringLen(bs))
 	If (nLen <= 0) Then Return ""
@@ -29,17 +29,17 @@ Function TlbBstrToStr(ByVal bs As BSTR) As String
 	Return txt
 End Function
 
-Function TlbStrToBstr(ByRef s As String) As BSTR
+Private Function TlbStrToBstr(ByRef s As String) As BSTR
 	Return ComImpl.ComToBstr(s)
 End Function
 
-Function TlbGuidToStr(ByRef g As GUID) As String
+Private Function TlbGuidToStr(ByRef g As GUID) As String
 	Dim wbuf As WString * 64 = ""
 	If (StringFromGUID2(@g, Cast(LPOLESTR, @wbuf), 64) > 0) Then Return wbuf
 	Return ""
 End Function
 
-Function TlbStrToGuid(ByRef s As String, ByRef g As GUID) As Boolean
+Private Function TlbStrToGuid(ByRef s As String, ByRef g As GUID) As Boolean
 	g = TlbNullGuid()
 	Dim nLen As Long = Len(s)
 	If (nLen = 0) OrElse (nLen > 80) Then Return False
@@ -51,17 +51,17 @@ Function TlbStrToGuid(ByRef s As String, ByRef g As GUID) As Boolean
 	Return True
 End Function
 
-Function TlbGuidEq(ByVal a As Const GUID Ptr, ByVal b As Const GUID Ptr) As Boolean
+Private Function TlbGuidEq(ByVal a As Const GUID Ptr, ByVal b As Const GUID Ptr) As Boolean
 	If (a = NULL) OrElse (b = NULL) Then Return False
 	Return (a->Data1 = b->Data1) AndAlso (a->Data2 = b->Data2) AndAlso (a->Data3 = b->Data3) AndAlso (a->Data4(0) = b->Data4(0)) AndAlso (a->Data4(1) = b->Data4(1)) AndAlso (a->Data4(2) = b->Data4(2)) AndAlso (a->Data4(3) = b->Data4(3)) AndAlso (a->Data4(4) = b->Data4(4)) AndAlso (a->Data4(5) = b->Data4(5)) AndAlso (a->Data4(6) = b->Data4(6)) AndAlso (a->Data4(7) = b->Data4(7))
 End Function
 
-Function TlbNullGuid() As GUID
+Private Function TlbNullGuid() As GUID
 	Dim g As GUID = (0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0})
 	Return g
 End Function
 
-Function TlbSplitComma(ByRef s As String, arr() As String, ByVal sep As String) As Long
+Private Function TlbSplitComma(ByRef s As String, arr() As String, ByVal sep As String) As Long
 	If (Len(sep) = 0) Then sep = ","
 	Dim nCount As Long = 0
 	Dim nPos As Long = 1
@@ -83,11 +83,11 @@ End Function
 
 ' ==================== ComEventArgs ====================
 
-Function ComEventArgs.Count() As Long
+Private Function ComEventArgs.Count() As Long
 	Return nargs
 End Function
 
-Function ComEventArgs.At(ByVal i As Long) As ComVal
+Private Function ComEventArgs.At(ByVal i As Long) As ComVal
 	Dim cv As ComVal
 	If (args <> NULL) AndAlso (i >= 0) AndAlso (i < nargs) Then
 		cv = ComVal(args[i])
@@ -95,28 +95,28 @@ Function ComEventArgs.At(ByVal i As Long) As ComVal
 	Return cv
 End Function
 
-Sub ComEventArgs.SetResultLng(ByVal v As Long)
+Private Sub ComEventArgs.SetResultLng(ByVal v As Long)
 	If (pResult = NULL) Then Exit Sub
 	VariantClear(pResult)
 	pResult->vt = VT_I4
 	pResult->lVal = v
 End Sub
 
-Sub ComEventArgs.SetResultDbl(ByVal v As Double)
+Private Sub ComEventArgs.SetResultDbl(ByVal v As Double)
 	If (pResult = NULL) Then Exit Sub
 	VariantClear(pResult)
 	pResult->vt = VT_R8
 	pResult->dblVal = v
 End Sub
 
-Sub ComEventArgs.SetResultBool(ByVal v As Boolean)
+Private Sub ComEventArgs.SetResultBool(ByVal v As Boolean)
 	If (pResult = NULL) Then Exit Sub
 	VariantClear(pResult)
 	pResult->vt = VT_BOOL
 	pResult->boolVal = IIf(v, -1, 0)
 End Sub
 
-Sub ComEventArgs.SetResultStr(ByRef v As String)
+Private Sub ComEventArgs.SetResultStr(ByRef v As String)
 	If (pResult = NULL) Then Exit Sub
 	VariantClear(pResult)
 	pResult->vt = VT_BSTR
@@ -224,31 +224,31 @@ Private Function TlbArgStoreScalar(ByVal argVar As VARIANT Ptr, ByRef newVal As 
 	Return True
 End Function
 
-Function ComEventArgs.IsByRef(ByVal i As Long) As Boolean
+Private Function ComEventArgs.IsByRef(ByVal i As Long) As Boolean
 	Return (TlbArgRef(args, nargs, i) <> NULL)
 End Function
 
-Function ComEventArgs.ReadLng(ByVal i As Long) As Long
+Private Function ComEventArgs.ReadLng(ByVal i As Long) As Long
 	Dim numVar As VARIANT
 	If TlbArgScalar(args, i, VT_I4, numVar) Then ReadLng = numVar.lVal
 End Function
 
-Function ComEventArgs.ReadInt(ByVal i As Long) As Integer
+Private Function ComEventArgs.ReadInt(ByVal i As Long) As Integer
 	Dim numVar As VARIANT
 	If TlbArgScalar(args, i, VT_I2, numVar) Then ReadInt = numVar.iVal
 End Function
 
-Function ComEventArgs.ReadBool(ByVal i As Long) As Boolean
+Private Function ComEventArgs.ReadBool(ByVal i As Long) As Boolean
 	Dim numVar As VARIANT
 	If TlbArgScalar(args, i, VT_BOOL, numVar) Then ReadBool = (numVar.boolVal <> 0)
 End Function
 
-Function ComEventArgs.ReadDbl(ByVal i As Long) As Double
+Private Function ComEventArgs.ReadDbl(ByVal i As Long) As Double
 	Dim numVar As VARIANT
 	If TlbArgScalar(args, i, VT_R8, numVar) Then ReadDbl = numVar.dblVal
 End Function
 
-Function ComEventArgs.ReadStr(ByVal i As Long) As String
+Private Function ComEventArgs.ReadStr(ByVal i As Long) As String
 	Dim txtVar As VARIANT
 	If TlbArgScalar(args, i, VT_BSTR, txtVar) Then
 		ReadStr = TlbBstrToStr(txtVar.bstrVal)
@@ -257,12 +257,12 @@ Function ComEventArgs.ReadStr(ByVal i As Long) As String
 End Function
 
 ' The argument as a ComVal view (borrowed: use it before the handler returns)
-Function ComEventArgs.ReadVal(ByVal i As Long) As ComVal
+Private Function ComEventArgs.ReadVal(ByVal i As Long) As ComVal
 	Dim viewVar As VARIANT
 	If TlbArgView(args, i, viewVar) Then ReadVal = ComVal(@viewVar)
 End Function
 
-Function ComEventArgs.WriteLng(ByVal i As Long, ByVal v As Long) As Boolean
+Private Function ComEventArgs.WriteLng(ByVal i As Long, ByVal v As Long) As Boolean
 	Dim argVar As VARIANT Ptr = TlbArgRef(args, nargs, i)
 	If (argVar = NULL) Then Exit Function
 	Dim newVal As VARIANT
@@ -270,7 +270,7 @@ Function ComEventArgs.WriteLng(ByVal i As Long, ByVal v As Long) As Boolean
 	WriteLng = TlbArgStoreScalar(argVar, newVal)
 End Function
 
-Function ComEventArgs.WriteInt(ByVal i As Long, ByVal v As Integer) As Boolean
+Private Function ComEventArgs.WriteInt(ByVal i As Long, ByVal v As Integer) As Boolean
 	Dim argVar As VARIANT Ptr = TlbArgRef(args, nargs, i)
 	If (argVar = NULL) Then Exit Function
 	Dim newVal As VARIANT
@@ -278,7 +278,7 @@ Function ComEventArgs.WriteInt(ByVal i As Long, ByVal v As Integer) As Boolean
 	WriteInt = TlbArgStoreScalar(argVar, newVal)
 End Function
 
-Function ComEventArgs.WriteBool(ByVal i As Long, ByVal v As Boolean) As Boolean
+Private Function ComEventArgs.WriteBool(ByVal i As Long, ByVal v As Boolean) As Boolean
 	Dim argVar As VARIANT Ptr = TlbArgRef(args, nargs, i)
 	If (argVar = NULL) Then Exit Function
 	Dim newVal As VARIANT
@@ -286,7 +286,7 @@ Function ComEventArgs.WriteBool(ByVal i As Long, ByVal v As Boolean) As Boolean
 	WriteBool = TlbArgStoreScalar(argVar, newVal)
 End Function
 
-Function ComEventArgs.WriteDbl(ByVal i As Long, ByVal v As Double) As Boolean
+Private Function ComEventArgs.WriteDbl(ByVal i As Long, ByVal v As Double) As Boolean
 	Dim argVar As VARIANT Ptr = TlbArgRef(args, nargs, i)
 	If (argVar = NULL) Then Exit Function
 	Dim newVal As VARIANT
@@ -294,7 +294,7 @@ Function ComEventArgs.WriteDbl(ByVal i As Long, ByVal v As Double) As Boolean
 	WriteDbl = TlbArgStoreScalar(argVar, newVal)
 End Function
 
-Function ComEventArgs.WriteStr(ByVal i As Long, ByRef v As String) As Boolean
+Private Function ComEventArgs.WriteStr(ByVal i As Long, ByRef v As String) As Boolean
 	Dim argVar As VARIANT Ptr = TlbArgRef(args, nargs, i)
 	If (argVar = NULL) Then Exit Function
 	Select Case As Const (argVar->vt And VT_TYPEMASK)
@@ -313,7 +313,7 @@ End Function
 
 ' ==================== ComTypeLib: load / close ====================
 
-Function ComTypeLib.LoadFromFile(ByRef tlbPath As String) As Boolean
+Private Function ComTypeLib.LoadFromFile(ByRef tlbPath As String) As Boolean
 	CloseLib()
 	If (Len(tlbPath) = 0) Then Return False
 	Dim wbuf As WString * 1024 = tlbPath
@@ -324,7 +324,7 @@ Function ComTypeLib.LoadFromFile(ByRef tlbPath As String) As Boolean
 	Return True
 End Function
 
-Function ComTypeLib.LoadFromReg(ByRef libIdStr As String, ByVal verMajor As Long, ByVal verMinor As Long) As Boolean
+Private Function ComTypeLib.LoadFromReg(ByRef libIdStr As String, ByVal verMajor As Long, ByVal verMinor As Long) As Boolean
 	CloseLib()
 	Dim g As GUID
 	If (TlbStrToGuid(libIdStr, g) = False) Then Return False
@@ -336,7 +336,7 @@ Function ComTypeLib.LoadFromReg(ByRef libIdStr As String, ByVal verMajor As Long
 	Return True
 End Function
 
-Function ComTypeLib.QueryPath(ByRef libIdStr As String, ByVal verMajor As Long, ByVal verMinor As Long) As String
+Private Function ComTypeLib.QueryPath(ByRef libIdStr As String, ByVal verMajor As Long, ByVal verMinor As Long) As String
 	Dim g As GUID
 	If (TlbStrToGuid(libIdStr, g) = False) Then Return ""
 	If (verMajor < 0) OrElse (verMajor > 65535) OrElse (verMinor < 0) OrElse (verMinor > 65535) Then Return ""
@@ -347,33 +347,33 @@ Function ComTypeLib.QueryPath(ByRef libIdStr As String, ByVal verMajor As Long, 
 	Return s
 End Function
 
-Sub ComTypeLib.CloseLib()
+Private Sub ComTypeLib.CloseLib()
 	If (plib <> NULL) Then
 		plib->lpVtbl->Release(plib)
 		plib = NULL
 	End If
 End Sub
 
-Destructor ComTypeLib
+Private Destructor ComTypeLib
 	CloseLib()
 End Destructor
 
-Property ComTypeLib.LibHandle As ITypeLib Ptr
+Private Property ComTypeLib.LibHandle As ITypeLib Ptr
 	Return plib
 End Property
 
 ' ==================== ComTypeLib: type enumeration ====================
 
-Function ComTypeLib.Loaded() As Boolean
+Private Function ComTypeLib.Loaded() As Boolean
 	Return (plib <> NULL)
 End Function
 
-Function ComTypeLib.Count() As Long
+Private Function ComTypeLib.Count() As Long
 	If (plib = NULL) Then Return 0
 	Return Cast(Long, plib->lpVtbl->GetTypeInfoCount(plib))
 End Function
 
-Function ComTypeLib.TypeName(ByVal typeIdx As Long) As String
+Private Function ComTypeLib.TypeName(ByVal typeIdx As Long) As String
 	If (plib = NULL) Then Return ""
 	If (typeIdx < 0) OrElse (typeIdx >= Count()) Then Return ""
 	Dim bstrName As BSTR = NULL
@@ -383,7 +383,7 @@ Function ComTypeLib.TypeName(ByVal typeIdx As Long) As String
 	Return s
 End Function
 
-Function ComTypeLib.TypeKind(ByVal typeIdx As Long) As Long
+Private Function ComTypeLib.TypeKind(ByVal typeIdx As Long) As Long
 	If (plib = NULL) Then Return -1
 	If (typeIdx < 0) OrElse (typeIdx >= Count()) Then Return -1
 	Dim kindValue As Long = TKIND_ENUM
@@ -391,7 +391,7 @@ Function ComTypeLib.TypeKind(ByVal typeIdx As Long) As Long
 	Return kindValue
 End Function
 
-Function ComTypeLib.TypeGuid(ByVal typeIdx As Long) As String
+Private Function ComTypeLib.TypeGuid(ByVal typeIdx As Long) As String
 	If (plib = NULL) Then Return ""
 	If (typeIdx < 0) OrElse (typeIdx >= Count()) Then Return ""
 	Dim pInfo As ITypeInfo Ptr = NULL
@@ -406,7 +406,7 @@ Function ComTypeLib.TypeGuid(ByVal typeIdx As Long) As String
 	Return s
 End Function
 
-Function ComTypeLib.LibGuid() As String
+Private Function ComTypeLib.LibGuid() As String
 	If (plib = NULL) Then Return ""
 	Dim pAttr As TLIBATTR Ptr = NULL
 	If (plib->lpVtbl->GetLibAttr(plib, @pAttr) <> S_OK) OrElse (pAttr = NULL) Then Return ""
@@ -415,7 +415,7 @@ Function ComTypeLib.LibGuid() As String
 	Return s
 End Function
 
-Function ComTypeLib.LibVersion(ByRef verMajor As Long, ByRef verMinor As Long) As Boolean
+Private Function ComTypeLib.LibVersion(ByRef verMajor As Long, ByRef verMinor As Long) As Boolean
 	verMajor = 0
 	verMinor = 0
 	If (plib = NULL) Then Return False
@@ -429,7 +429,7 @@ End Function
 
 ' ==================== ComTypeLib: coclass navigation ====================
 
-Function ComTypeLib.FirstCoclassIndex() As Long
+Private Function ComTypeLib.FirstCoclassIndex() As Long
 	Dim nCount As Long = Count()
 	For i As Long = 0 To nCount - 1
 		If (TypeKind(i) = TKIND_COCLASS) Then Return i
@@ -471,7 +471,7 @@ Private Function TlbResolveImpl(ByVal pCoc As ITypeInfo Ptr, ByVal implIdx As Lo
 	Return pRef
 End Function
 
-Function ComTypeLib.DefaultInterfaceIndex(ByVal coclassIdx As Long) As Long
+Private Function ComTypeLib.DefaultInterfaceIndex(ByVal coclassIdx As Long) As Long
 	If (plib = NULL) Then Return -1
 	Dim pInfo As ITypeInfo Ptr = NULL
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, coclassIdx), @pInfo) <> S_OK) OrElse (pInfo = NULL) Then Return -1
@@ -480,7 +480,7 @@ Function ComTypeLib.DefaultInterfaceIndex(ByVal coclassIdx As Long) As Long
 	Return nRes
 End Function
 
-Function ComTypeLib.DefaultSourceIndex(ByVal coclassIdx As Long) As Long
+Private Function ComTypeLib.DefaultSourceIndex(ByVal coclassIdx As Long) As Long
 	If (plib = NULL) Then Return -1
 	Dim pInfo As ITypeInfo Ptr = NULL
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, coclassIdx), @pInfo) <> S_OK) OrElse (pInfo = NULL) Then Return -1
@@ -489,7 +489,7 @@ Function ComTypeLib.DefaultSourceIndex(ByVal coclassIdx As Long) As Long
 	Return nRes
 End Function
 
-Function ComTypeLib.ImplTypeGuid(ByVal coclassIdx As Long, ByVal implIdx As Long) As String
+Private Function ComTypeLib.ImplTypeGuid(ByVal coclassIdx As Long, ByVal implIdx As Long) As String
 	If (plib = NULL) Then Return ""
 	Dim pCoc As ITypeInfo Ptr = NULL
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, coclassIdx), @pCoc) <> S_OK) OrElse (pCoc = NULL) Then Return ""
@@ -511,7 +511,7 @@ End Function
 ' methods / properties (FUNCDESC), [cFuncs .. cFuncs+cVars-1] = constants and
 ' fields (VARDESC)
 
-Function ComTypeLib.MemberCount(ByVal typeIdx As Long) As Long
+Private Function ComTypeLib.MemberCount(ByVal typeIdx As Long) As Long
 	If (plib = NULL) Then Return 0
 	Dim pInfo As ITypeInfo Ptr = NULL
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, typeIdx), @pInfo) <> S_OK) OrElse (pInfo = NULL) Then Return 0
@@ -570,7 +570,7 @@ Private Function TlbMemberInfo(ByVal pInfo As ITypeInfo Ptr, ByVal memberIdx As 
 	Return True
 End Function
 
-Function ComTypeLib.MemberName(ByVal typeIdx As Long, ByVal memberIdx As Long) As String
+Private Function ComTypeLib.MemberName(ByVal typeIdx As Long, ByVal memberIdx As Long) As String
 	Dim pInfo As ITypeInfo Ptr = NULL
 	If (plib = NULL) Then Return ""
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, typeIdx), @pInfo) <> S_OK) OrElse (pInfo = NULL) Then Return ""
@@ -582,7 +582,7 @@ Function ComTypeLib.MemberName(ByVal typeIdx As Long, ByVal memberIdx As Long) A
 	Return sName
 End Function
 
-Function ComTypeLib.MemberDispid(ByVal typeIdx As Long, ByVal memberIdx As Long) As Long
+Private Function ComTypeLib.MemberDispid(ByVal typeIdx As Long, ByVal memberIdx As Long) As Long
 	Dim pInfo As ITypeInfo Ptr = NULL
 	If (plib = NULL) Then Return 0
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, typeIdx), @pInfo) <> S_OK) OrElse (pInfo = NULL) Then Return 0
@@ -594,7 +594,7 @@ Function ComTypeLib.MemberDispid(ByVal typeIdx As Long, ByVal memberIdx As Long)
 	Return memId
 End Function
 
-Function ComTypeLib.MemberInvKind(ByVal typeIdx As Long, ByVal memberIdx As Long) As Long
+Private Function ComTypeLib.MemberInvKind(ByVal typeIdx As Long, ByVal memberIdx As Long) As Long
 	Dim pInfo As ITypeInfo Ptr = NULL
 	If (plib = NULL) Then Return 0
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, typeIdx), @pInfo) <> S_OK) OrElse (pInfo = NULL) Then Return 0
@@ -606,7 +606,7 @@ Function ComTypeLib.MemberInvKind(ByVal typeIdx As Long, ByVal memberIdx As Long
 	Return invKind
 End Function
 
-Function ComTypeLib.MemberParamCount(ByVal typeIdx As Long, ByVal memberIdx As Long) As Long
+Private Function ComTypeLib.MemberParamCount(ByVal typeIdx As Long, ByVal memberIdx As Long) As Long
 	Dim pInfo As ITypeInfo Ptr = NULL
 	If (plib = NULL) Then Return 0
 	If (plib->lpVtbl->GetTypeInfo(plib, Cast(UINT, typeIdx), @pInfo) <> S_OK) OrElse (pInfo = NULL) Then Return 0
@@ -648,6 +648,7 @@ Private Function TlbCoclassOfInterface(ByVal pLib As ITypeLib Ptr, ByVal ownGuid
 					If TlbGuidEq(@pAttr->guid, ownGuid) Then
 						pDef->lpVtbl->ReleaseTypeAttr(pDef, pAttr)
 						pDef->lpVtbl->Release(pDef)
+						If (pFirstSource <> NULL) Then pFirstSource->lpVtbl->Release(pFirstSource)
 						Return pCoc      ' matched: return the AddRef'ed coclass
 					End If
 					pDef->lpVtbl->ReleaseTypeAttr(pDef, pAttr)
@@ -743,7 +744,7 @@ Private Function TlbEventListOf(ByVal pSrc As ITypeInfo Ptr, evtNames() As Strin
 	Return True
 End Function
 
-Function ComEventListFromObject(ByVal disp As IDispatch Ptr, evtNames() As String, evtDispids() As Long, ByRef nEvents As Long, ByRef srcIid As GUID) As Boolean
+Private Function ComEventListFromObject(ByVal disp As IDispatch Ptr, evtNames() As String, evtDispids() As Long, ByRef nEvents As Long, ByRef srcIid As GUID) As Boolean
 	nEvents = 0
 	srcIid = TlbNullGuid()
 	Dim pSrc As ITypeInfo Ptr = TlbSourceInfoOf(disp, srcIid)
@@ -753,7 +754,7 @@ Function ComEventListFromObject(ByVal disp As IDispatch Ptr, evtNames() As Strin
 	Return nOK
 End Function
 
-Function ComFindEventByName(ByVal disp As IDispatch Ptr, ByRef evtName As String, ByRef srcIid As GUID, ByRef outDispid As Long) As Boolean
+Private Function ComFindEventByName(ByVal disp As IDispatch Ptr, ByRef evtName As String, ByRef srcIid As GUID, ByRef outDispid As Long) As Boolean
 	outDispid = 0
 	srcIid = TlbNullGuid()
 	If (Len(evtName) = 0) Then Return False
@@ -776,7 +777,7 @@ Function ComFindEventByName(ByVal disp As IDispatch Ptr, ByRef evtName As String
 	Return False
 End Function
 
-Function ComEventNameFromDispid(ByVal disp As IDispatch Ptr, ByVal dispid As Long) As String
+Private Function ComEventNameFromDispid(ByVal disp As IDispatch Ptr, ByVal dispid As Long) As String
 	Dim evtNames() As String
 	Dim evtDispids() As Long
 	Dim nEvents As Long = 0
@@ -794,7 +795,7 @@ End Function
 
 ' ==================== registry helpers ====================
 
-Function ComProgIdToClsidStr(ByRef progid As String) As String
+Private Function ComProgIdToClsidStr(ByRef progid As String) As String
 	If (Len(progid) = 0) Then Return ""
 	Dim wbuf As WString * 512 = progid
 	Dim g As GUID
@@ -802,7 +803,7 @@ Function ComProgIdToClsidStr(ByRef progid As String) As String
 	Return TlbGuidToStr(g)
 End Function
 
-Function ComClsidToTypeLibStr(ByRef clsidStr As String) As String
+Private Function ComClsidToTypeLibStr(ByRef clsidStr As String) As String
 	Dim g As GUID
 	If (TlbStrToGuid(clsidStr, g) = False) Then Return ""
 	Dim wClsid As WString Ptr = NULL
@@ -974,7 +975,7 @@ Private Function TlbLookupProgId(map() As TlbProgIdCandidate, ByVal nCount As Lo
 	Return ""
 End Function
 
-Function ComEnumRegisteredTypeLibs(entries() As ComTypeLibEntry) As Long
+Private Function ComEnumRegisteredTypeLibs(entries() As ComTypeLibEntry) As Long
 	Dim nCount As Long = 0
 	Dim nCap As Long = 0
 	Dim progIdMap() As TlbProgIdCandidate
@@ -1098,7 +1099,7 @@ Private Sub TlbParseIniLine(ByRef rawLine As String, ByRef outSection As String,
 	outValue = Trim(Mid(sLine, nEq + 1))
 End Sub
 
-Function ComCatalog.LoadFrom(ByRef iniPath As String) As Boolean
+Private Function ComCatalog.LoadFrom(ByRef iniPath As String) As Boolean
 	fpath = ""
 	fcount = 0
 	Erase items
@@ -1194,7 +1195,7 @@ Function ComCatalog.LoadFrom(ByRef iniPath As String) As Boolean
 	Return True
 End Function
 
-Function ComCatalog.Load() As Boolean
+Private Function ComCatalog.Load() As Boolean
 	Dim candidates(0 To 2) As String
 	candidates(0) = ExePath & "/com.ini"
 	candidates(1) = ExePath & "/mff/com.ini"
@@ -1205,36 +1206,36 @@ Function ComCatalog.Load() As Boolean
 	Return False
 End Function
 
-Function ComCatalog.Count() As Long
+Private Function ComCatalog.Count() As Long
 	Return fcount
 End Function
 
-Function ComCatalog.DisplayName(ByVal i As Long) As String
+Private Function ComCatalog.DisplayName(ByVal i As Long) As String
 	If (i < 0) OrElse (i >= fcount) Then Return ""
 	Return items(i).dname
 End Function
 
-Function ComCatalog.ProgIdAt(ByVal i As Long) As String
+Private Function ComCatalog.ProgIdAt(ByVal i As Long) As String
 	If (i < 0) OrElse (i >= fcount) Then Return ""
 	Return items(i).progid
 End Function
 
-Function ComCatalog.ClsidAt(ByVal i As Long) As String
+Private Function ComCatalog.ClsidAt(ByVal i As Long) As String
 	If (i < 0) OrElse (i >= fcount) Then Return ""
 	Return items(i).clsid
 End Function
 
-Function ComCatalog.TypeLibAt(ByVal i As Long) As String
+Private Function ComCatalog.TypeLibAt(ByVal i As Long) As String
 	If (i < 0) OrElse (i >= fcount) Then Return ""
 	Return items(i).typelib
 End Function
 
-Function ComCatalog.CategoryAt(ByVal i As Long) As String
+Private Function ComCatalog.CategoryAt(ByVal i As Long) As String
 	If (i < 0) OrElse (i >= fcount) Then Return ""
 	Return items(i).category
 End Function
 
-Function ComCatalog.IndexByProgId(ByRef progid As String) As Long
+Private Function ComCatalog.IndexByProgId(ByRef progid As String) As Long
 	Dim want As String = LCase(progid)
 	For i As Long = 0 To fcount - 1
 		If (LCase(items(i).progid) = want) Then Return i
@@ -1242,6 +1243,6 @@ Function ComCatalog.IndexByProgId(ByRef progid As String) As Long
 	Return -1
 End Function
 
-Property ComCatalog.Path As String
+Private Property ComCatalog.Path As String
 	Return fpath
 End Property

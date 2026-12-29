@@ -110,8 +110,8 @@ Namespace My.Sys.Forms
 		End If
 		'connect the source interface, then subscribe a wildcard (-1) route:
 		'every event of this connection goes through EventDispatch with
-		'user = @This (per-event BindEvent handlers take precedence over it
-		'inside com.bi's dispatcher)
+		'user = @This (a per-event BindEvent handler is called as well, not
+		'instead of it)
 		If (FSrcIid.Data1 <> 0) OrElse (FSrcIid.Data2 <> 0) OrElse (FSrcIid.Data3 <> 0) Then
 			FObj.BindEvents(@FSrcIid)
 			'EventDispatch has the ComEventCallback signature (dispid first)

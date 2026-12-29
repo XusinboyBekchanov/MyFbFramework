@@ -300,12 +300,12 @@ Dim Shared bReady As Boolean = False
 'The log is a self-drawn TextBox that automation cannot read back: when the
 'environment variable COM_EXAMPLE_LOG names a file, every log line is mirrored
 'there as well (used by the automated self-test; unset for normal use)
-Dim Shared sLogFile As WString
+Dim Shared sLogFile As UString
 Dim Shared bLogInit As Boolean = False
 
 ' VB6: Set g = VSFlexGrid1.Object - hands the hosted control to its typed wrapper
 Private Function VsGrid() As VSF_IVSFlexGrid
-	Return ComControlWrap(Of VSF_IVSFlexGrid)(fForm1.ComControl1)
+	Return ComControlWrap(VSF_IVSFlexGrid, fForm1.ComControl1)
 End Function
 
 Private Sub VsLog Overload (ByRef sLine As WString)
@@ -325,7 +325,7 @@ Private Sub VsLog Overload (ByRef sLine As WString)
 End Sub
 
 Private Sub VsLog Overload (ByRef sLine As String)
-	Dim wLine As WString = sLine
+	Dim wLine As UString = sLine
 	VsLog(wLine)
 End Sub
 
@@ -336,7 +336,7 @@ End Sub
 
 Private Sub EndTest(ByRef caption As WString)
 	bTesting = False
-	Dim sLine As WString = caption & " -> " & Str(evtCaptured.Count) & " events raised by the test:"
+	Dim sLine As UString = caption & " -> " & Str(evtCaptured.Count) & " events raised by the test:"
 	VsLog(sLine)
 	For i As Long = 0 To evtCaptured.Count - 1
 		sLine = "    " & evtCaptured.Item(i)
@@ -346,25 +346,25 @@ End Sub
 
 ' set -> read back checks (PASS when the control returns what was set)
 Private Sub VsCheck Overload (ByRef what As String, ByVal actual As Long, ByVal expect As Long)
-	Dim sLine As WString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & Str(actual)
+	Dim sLine As UString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & Str(actual)
 	If actual <> expect Then sLine &= " (set " & Str(expect) & ")"
 	VsLog(sLine)
 End Sub
 
 Private Sub VsCheck Overload (ByRef what As String, ByVal actual As Double, ByVal expect As Double)
-	Dim sLine As WString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & Str(actual)
+	Dim sLine As UString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & Str(actual)
 	If actual <> expect Then sLine &= " (set " & Str(expect) & ")"
 	VsLog(sLine)
 End Sub
 
 Private Sub VsCheck Overload (ByRef what As String, ByVal actual As Boolean, ByVal expect As Boolean)
-	Dim sLine As WString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & IIf(actual, "True", "False")
+	Dim sLine As UString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & IIf(actual, "True", "False")
 	If actual <> expect Then sLine &= " (set " & IIf(expect, "True", "False") & ")"
 	VsLog(sLine)
 End Sub
 
 Private Sub VsCheck Overload (ByRef what As String, ByVal actual As String, ByRef expect As String)
-	Dim sLine As WString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & actual
+	Dim sLine As UString = IIf(actual = expect, "PASS ", "FAIL ") & what & " = " & actual
 	If actual <> expect Then sLine &= " (set " & expect & ")"
 	VsLog(sLine)
 End Sub
@@ -372,7 +372,7 @@ End Sub
 ' set -> read back with a tolerance (twips are rounded to pixels, font sizes to
 ' what GDI can render)
 Private Sub VsCheckNear(ByRef what As String, ByVal actual As Double, ByVal expect As Double, ByVal tol As Double)
-	Dim sLine As WString = IIf(Abs(actual - expect) <= tol, "PASS ", "FAIL ") & what & " = " & Str(actual)
+	Dim sLine As UString = IIf(Abs(actual - expect) <= tol, "PASS ", "FAIL ") & what & " = " & Str(actual)
 	If Abs(actual - expect) > tol Then sLine &= " (set " & Str(expect) & ")"
 	VsLog(sLine)
 End Sub
@@ -399,7 +399,7 @@ End Sub
 '   End With
 Private Sub VsInit()
 	Dim grid As VSF_IVSFlexGrid = VsGrid()
-	Dim sLine As WString
+	Dim sLine As UString
 	If grid.IsNothing Then
 		sLine = fForm1.ComControl1.ProgID & " is not connected (the OCX must be registered for the exe bitness)"
 		VsLog(sLine)
@@ -459,7 +459,7 @@ End Sub
 
 Private Sub Form1Type.Form_Show(ByRef Sender As Form)
 	If bInited Then Exit Sub
-	Dim sLine As WString = "Hosting " & ComControl1.ProgID & " through ComControl - VB6 syntax through the VSF_IVSFlexGrid wrapper"
+	Dim sLine As UString = "Hosting " & ComControl1.ProgID & " through ComControl - VB6 syntax through the VSF_IVSFlexGrid wrapper"
 	VsLog(sLine)
 	sLine = VSF_EventSignature("BeforeEdit")
 	VsLog(sLine)
@@ -472,7 +472,7 @@ End Sub
 ' raises OnClick - those construction-time clicks are ignored until the form is up.
 Private Sub Form1Type.optProgId_Click(ByRef Sender As RadioButton)
 	If bReady = False Then Exit Sub
-	Dim sProgId As WString
+	Dim sProgId As UString
 	Select Case LCase(Sender.Name)
 	Case "opt7"
 		sProgId = "VSFlexGrid.VSFlexGrid"
@@ -483,7 +483,7 @@ Private Sub Form1Type.optProgId_Click(ByRef Sender As RadioButton)
 	Case Else
 		sProgId = "VSFlexGrid8.VSFlexGridADO"
 	End Select
-	Dim sLine As WString
+	Dim sLine As UString
 	If LCase(ComControl1.ProgID) = LCase(sProgId) Then Exit Sub
 	ComControl1.ProgID = sProgId
 	sLine = "--- ProgID changed to " & ComControl1.ProgID & " ---"
@@ -493,7 +493,7 @@ Private Sub Form1Type.optProgId_Click(ByRef Sender As RadioButton)
 End Sub
 
 Private Sub Form1Type.chkCancel_Click(ByRef Sender As CheckBox)
-	Dim sLine As WString = "BeforeEdit / StartEdit / ValidateEdit handlers set Cancel = True: " & IIf(Sender.Checked, "on", "off")
+	Dim sLine As UString = "BeforeEdit / StartEdit / ValidateEdit handlers set Cancel = True: " & IIf(Sender.Checked, "on", "off")
 	VsLog(sLine)
 End Sub
 
@@ -503,7 +503,7 @@ Private Sub Form1Type.chkOwnerDraw_Click(ByRef Sender As CheckBox)
 	If grid.IsNothing Then Exit Sub
 	grid.OwnerDraw = IIf(Sender.Checked, flexODContent, flexODNone)
 	grid.Refresh()
-	Dim sLine As WString = "OwnerDraw = " & Str(grid.OwnerDraw) & " (flexODContent = " & Str(flexODContent) & ", flexODNone = " & Str(flexODNone) & ")"
+	Dim sLine As UString = "OwnerDraw = " & Str(grid.OwnerDraw) & " (flexODContent = " & Str(flexODContent) & ", flexODNone = " & Str(flexODNone) & ")"
 	VsLog(sLine)
 End Sub
 
@@ -513,7 +513,7 @@ Private Sub Form1Type.cmdProps_Click(ByRef Sender As Control)
 	If grid.IsNothing Then Exit Sub
 	VsLog("--- 1. Grid properties: set -> read back ---")
 	BeginTest()
-	Dim sLine As WString
+	Dim sLine As UString
 	With grid
 		sLine = "Version = " & Str(.Version) & ", hWnd = 0x" & Hex(.hWnd) & ", TypeName = " & .TypeName
 		VsLog(sLine)
@@ -643,7 +643,7 @@ Private Sub Form1Type.cmdProps_Click(ByRef Sender As Control)
 		Dim fontVal As ComVal = .Font
 		Dim picVal As ComVal = .Picture
 		Dim wallVal As ComVal = .WallPaper
-		sLine = "Font is " & fontVal.TypeName() & ", Picture is " & IIf(picVal.IsEmpty(), "empty", picVal.TypeName()) & ", WallPaper is " & IIf(wallVal.IsEmpty(), "empty", "set")
+		sLine = "Font is " & fontVal.TypeName() & ", Picture is " & IIf(picVal.IsEmpty(), Str("empty"), picVal.TypeName()) & ", WallPaper is " & IIf(wallVal.IsEmpty(), "empty", "set")
 		VsLog(sLine)
 		.Redraw = flexRDNone
 		sLine = "Redraw = " & Str(.Redraw) & " (flexRDNone = " & Str(flexRDNone) & ")"
@@ -660,7 +660,7 @@ Private Sub Form1Type.cmdIndex_Click(ByRef Sender As Control)
 	If grid.IsNothing Then Exit Sub
 	VsLog("--- 2. Indexed properties: RowHeight(r), ColWidth(c), TextMatrix(r, c), ... ---")
 	BeginTest()
-	Dim sLine As WString
+	Dim sLine As UString
 	With grid
 		.Rows = 10
 		.Cols = 6
@@ -753,7 +753,7 @@ Private Sub Form1Type.cmdCell_Click(ByRef Sender As Control)
 	If grid.IsNothing Then Exit Sub
 	VsLog("--- 3. Cell(flexcpSetting, Row1, Col1, Row2, Col2) ---")
 	BeginTest()
-	Dim sLine As WString
+	Dim sLine As UString
 	With grid
 		.Rows = 10
 		.Cols = 6
@@ -809,7 +809,7 @@ Private Sub Form1Type.cmdMethods_Click(ByRef Sender As Control)
 	If grid.IsNothing Then Exit Sub
 	VsLog("--- 4. Methods: AddItem, RemoveItem, Select, Sort, Aggregate, ... ---")
 	BeginTest()
-	Dim sLine As WString
+	Dim sLine As UString
 	Dim selR1 As Long, selC1 As Long, selR2 As Long, selC2 As Long
 	With grid
 		Dim nRows As Long = .Rows
@@ -870,7 +870,7 @@ Private Sub Form1Type.cmdMethods_Click(ByRef Sender As Control)
 		VsLog(sLine)
 		' Clip: the selected range as delimited text
 		.Row = 2 : .RowSel = 3 : .Col = 1 : .ColSel = 3
-		Dim sClip As WString = .Clip
+		Dim sClip As UString = .Clip
 		sLine = "Clip of rows 2-3, columns 1-3 (| = column, CR = row separator): " & sClip
 		VsLog(sLine)
 		' Clear with the enum arguments (both optional)
@@ -879,7 +879,7 @@ Private Sub Form1Type.cmdMethods_Click(ByRef Sender As Control)
 		VsLog(sLine)
 		' SaveGrid / LoadGrid round trip
 		Dim sTemp As String = Environ("TEMP")
-		Dim sFile As WString = sTemp & "\ComVsFlex_test.grd"
+		Dim sFile As UString = sTemp & "\ComVsFlex_test.grd"
 		.TextMatrix(1, 1) = "saved"
 		.SaveGrid(sFile, flexFileAll, True)
 		.Clear()
@@ -899,7 +899,7 @@ Private Sub Form1Type.cmdNode_Click(ByRef Sender As Control)
 	If grid.IsNothing Then Exit Sub
 	VsLog("--- 5. Nodes: GetNode / AddNode / Expanded / Move ---")
 	BeginTest()
-	Dim sLine As WString
+	Dim sLine As UString
 	With grid
 		.Rows = 6
 		.Cols = 5
@@ -960,7 +960,7 @@ End Sub
 Private Sub Form1Type.cmdEvents_Click(ByRef Sender As Control)
 	Dim evtList As WStringList
 	ComControl1.GetEventNames(evtList)
-	Dim sLine As WString = "--- 6. Events of the hosted grid: " & Str(evtList.Count) & " (VB6 declarations) ---"
+	Dim sLine As UString = "--- 6. Events of the hosted grid: " & Str(evtList.Count) & " (VB6 declarations) ---"
 	VsLog(sLine)
 	For i As Long = 0 To evtList.Count - 1
 		Dim sKey As String = evtList.Item(i)
@@ -1010,8 +1010,8 @@ End Sub
 ' Args.Read* / Args.Write* give the VB6 argument semantics (Cancel = True).
 Private Sub Form1Type.ComControl1_Event(ByRef Sender As ComControl, ByRef EventName As String, ByRef Args As ComEventArgs)
 	Dim evtLower As String = LCase(EventName)
-	Dim sLine As WString
-	Dim sArgs As WString
+	Dim sLine As UString
+	Dim sArgs As UString
 	VsArgsText(Args, sArgs)
 	' Error(ErrorCode, ShowMsgBox): ShowMsgBox = False keeps a script running
 	If evtLower = "error" Then
@@ -1048,8 +1048,8 @@ Private Sub Form1Type.ComControl1_Event(ByRef Sender As ComControl, ByRef EventN
 	Case "compare"
 		' Compare(Row1, Row2, Cmp): only while .Sort = flexSortCustom
 		Dim cmpGrid As VSF_IVSFlexGrid = VsGrid()
-		Dim nameA As WString = Cast(String, cmpGrid.TextMatrix(Args.ReadLng(0), 1))
-		Dim nameB As WString = Cast(String, cmpGrid.TextMatrix(Args.ReadLng(1), 1))
+		Dim nameA As UString = Cast(String, cmpGrid.TextMatrix(Args.ReadLng(0), 1))
+		Dim nameB As UString = Cast(String, cmpGrid.TextMatrix(Args.ReadLng(1), 1))
 		Args.WriteInt(2, IIf(nameA < nameB, -1, IIf(nameA > nameB, 1, 0)))
 		sLine = "Compare " & Str(Args.ReadLng(0)) & "/" & Str(Args.ReadLng(1)) & " -> Cmp = " & Str(Args.ReadInt(2))
 	Case Else

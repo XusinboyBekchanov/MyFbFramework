@@ -23,7 +23,7 @@
 '#  wrapper generated once from the control's type library (mff/ComVB6Gen.bi,  #
 '#  see examples/COM/ComVB6/Generate Wrapper.bas):                             #
 '#    #include once "VSFlexVB6.bi"                                             #
-'#    Dim grid As VSF_IVSFlexGrid = ComControlWrap(Of VSF_IVSFlexGrid)(ComControl1)
+'#    Dim grid As VSF_IVSFlexGrid = ComControlWrap(VSF_IVSFlexGrid, ComControl1)
 '#    grid.Rows = 10                                                           #
 '#    grid.TextMatrix(1, 1) = "abc"          ' 2+ indexes: ComVB6PropRef      #
 '#    grid.Cell(flexcpBackColor, 1, 1, 3, 3) = vbYellow                        #
@@ -71,6 +71,9 @@ Namespace My.Sys.Forms
 		Declare Property ProgID(ByRef Value As WString)
 		Declare Property Connected As Boolean
 		Declare Property Handle2 As IDispatch Ptr
+		'the hosted control with a reference for the caller, who releases it (the
+		'wrapper types of ComControlWrap do); NULL while nothing is hosted
+		Declare Function NewReference As IDispatch Ptr
 		Declare Property Inner As ComObject Ptr
 		'bind one event by name through the source interface (the handler is
 		'com.bi's simplified signature: sub(nargs, args As VARIANT Ptr Ptr))
@@ -101,13 +104,8 @@ Namespace My.Sys.Forms
 	'(mff/ComVB6Gen.bi, any ComVB6Decl() type): the wrapper owns one IDispatch
 	'reference, the ComControl keeps hosting the window and the events. The
 	'wrapper is empty (IsNothing) while nothing is hosted.
-	'   Dim grid As VSF_IVSFlexGrid = ComControlWrap(Of VSF_IVSFlexGrid)(ComControl1)
-	Function ComControlWrap(Of T)(ByRef Host As ComControl) As T
-		Dim pDisp As IDispatch Ptr = Host.Handle2
-		If (pDisp = NULL) Then Return T(Cast(IDispatch Ptr, NULL))
-		pDisp->lpVtbl->AddRef(pDisp)
-		Return T(pDisp)
-	End Function
+	'   Dim grid As VSF_IVSFlexGrid = ComControlWrap(VSF_IVSFlexGrid, ComControl1)
+	#define ComControlWrap(T, Host) T((Host).NewReference())
 
 	#define QComControl(__Ptr__) (*Cast(ComControl Ptr, __Ptr__))
 

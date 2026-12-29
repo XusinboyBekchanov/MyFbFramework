@@ -11,11 +11,11 @@
 '#  fso.FileExists(p)                  fso.FileExists(p)                          #
 '#  Set ts = fso.CreateTextFile(p, True)  Dim ts = fso.CreateTextFile(p, True)    #
 '#  ts.WriteLine "x" : ts.Close        ts.WriteLine "x" : ts.Close                #
-'#  For Each f In fso.GetFolder(p).Files  For Each f As FsoFile In folder.Files   #
+'#  For Each f In fso.GetFolder(p).Files  folder.Files.GetIterator()              #
 '#  dict.Add "k", v / dict("k")        dict.Add "k", v / dict.Item("k")           #
 '#  Set f = Nothing                    fso.SetNothing()                           #
 '#                                                                                #
-'#  For Each 走的是 VBA 的 _NewEnum / IEnumVARIANT（由 ComVB6Iterator(Of T)       #
+'#  For Each 走的是 VBA 的 _NewEnum / IEnumVARIANT（由 ComVB6Iterator       #
 '#  实现），因此也能遍历没有数字 Item(i) 的 COM 集合。                            #
 '##################################################################################
 
@@ -186,13 +186,15 @@ Dim files As FsoFiles = folder.Files
 LogIt "  Folder.Files.Count = " & files.Count
 Dim foundFile As Boolean = False
 Dim foundName As String = ""
-For Each oneFile As FsoFile In files
+Dim fileIter As ComVB6Iterator = files.GetIterator()
+While fileIter.MoveNext()
+	Dim oneFile As FsoFile = FsoFile(fileIter.Value)
 	Dim oneName As String = Cast(String, oneFile.Name)
 	If InStr(oneName, "ComVB6_demo") > 0 Then
 		foundFile = True
 		foundName = oneName
 	End If
-Next
+Wend
 LogIt "  For Each 找到: " & foundName
 CheckIt(foundFile, "For Each 遍历 Folder.Files (_NewEnum / IEnumVARIANT)")
 

@@ -31,49 +31,50 @@ Private Function Com_regDeleteTreeA(ByVal hKey As HKEY, ByVal subKey As LPCSTR) 
 	Dim bufLen As DWORD = 261
 	Dim index As DWORD = 0
 	While (RegEnumKeyExA(hSub, index, @buf, @bufLen, NULL, NULL, NULL, NULL) = ERROR_SUCCESS)
-		Com_regDeleteTreeA(hSub, @buf)
+		' a deleted key moves the ones after it down: the index advances only past a key that could not be deleted
+		If (Com_regDeleteTreeA(hSub, @buf) <> ERROR_SUCCESS) Then index += 1
 		bufLen = 261
-		index += 1
 	Wend
 	RegCloseKey(hSub)
 	Return RegDeleteKeyA(hKey, subKey)
 End Function
 
-' HKCU defined by hand (the macro in windows.bi does not expand correctly inside a namespace)
-Dim Shared HKCU As HKEY = Cast(HKEY, &h80000001)
-
 ' ==================== String <-> BSTR ====================
-' fbc_WString keeps narrow STRINGs and string literals in UTF-8 at all times,
-' so CP_UTF8 is used consistently, keeping strings inside the exe in sync with
-' COM UTF-16 (BSTR) in both directions.
+' A String holds text in the ANSI code page of the system, like everywhere in FreeBASIC:
+' characters outside of that code page need a WString. ComArg/ComVal take a WString
+' without a loss, and ComVal.ToWString() reads one back.
 
 ' Last HRESULT of the most recent Invoke/Get/Exec/InvokeNamed call. Lets callers that used
 ' Invoke (which returns a ComVal) still check the call's success code the way Exec() used to.
 Dim Shared g_comLastHr As Long = 0
-Public Function ComLastHResult() As Long
+' The locale of the calls. English (US), as in VBA: with the locale of the system
+' Excel does not know "=SUM(B2:B5)" on a Windows in another language (#NAME?).
+Dim Shared ComLocale As LCID = 1033
+Private Function ComLastHResult() As Long
 	Return g_comLastHr
 End Function
 
 Namespace ComImpl
 
-' UTF-8 string -> BSTR (the caller must SysFreeString the result)
-Function ComToBstr(ByVal s As String) As BSTR
-	Dim As Integer n = MultiByteToWideChar(CP_UTF8, 0, StrPtr(s), Len(s), NULL, 0)
+' String -> BSTR (the caller must SysFreeString the result)
+Private Function ComToBstr(ByRef s As String) As BSTR
+	If (Len(s) = 0) Then Return SysAllocStringLen(NULL, 0)
+	Dim As Integer n = MultiByteToWideChar(CP_ACP, 0, StrPtr(s), Len(s), NULL, 0)
 	If (n <= 0) Then Return NULL
-	Dim As WString Ptr w = CAllocate((n + 1) * 2)
-	MultiByteToWideChar(CP_UTF8, 0, StrPtr(s), Len(s), w, n)
-	Dim As BSTR r = SysAllocString(w)
-	Deallocate(w)
+	Dim As BSTR r = SysAllocStringLen(NULL, n)
+	If (r <> NULL) Then MultiByteToWideChar(CP_ACP, 0, StrPtr(s), Len(s), r, n)
 	Return r
 End Function
 
-' BSTR -> UTF-8 string
+' BSTR -> String (code page of the system)
 Private Function ComFromBstr(ByVal b As BSTR) As String
 	If (b = NULL) Then Return ""
-	Dim As Integer n = WideCharToMultiByte(CP_UTF8, 0, b, -1, NULL, 0, NULL, NULL)
-	If (n <= 1) Then Return ""
-	Dim As String s = Space(n - 1)
-	WideCharToMultiByte(CP_UTF8, 0, b, -1, StrPtr(s), n, NULL, NULL)
+	Dim As Integer nWide = SysStringLen(b)
+	If (nWide <= 0) Then Return ""
+	Dim As Integer n = WideCharToMultiByte(CP_ACP, 0, b, nWide, NULL, 0, NULL, NULL)
+	If (n <= 0) Then Return ""
+	Dim As String s = Space(n)
+	WideCharToMultiByte(CP_ACP, 0, b, nWide, StrPtr(s), n, NULL, NULL)
 	Return s
 End Function
 End Namespace
@@ -88,9 +89,19 @@ Declare Function ComVarToText(ByRef v As VARIANT) As String
 ' Fallback: types not handled above, such as VT_DATE/VT_CY/VT_DECIMAL, go through VariantChangeType to BSTR
 ' (the date string follows the system locale, matching VBA CStr behavior)
 Private Function VarToNum(ByRef v As VARIANT) As Double
+	' a reference (VT_BYREF, arguments of the events): read the value behind it
+	If ((v.vt And VT_BYREF) <> 0) Then
+		Dim refVal As VARIANT, refNum As Double = 0
+		VariantInit(@refVal)
+		If (VariantCopyInd(@refVal, @v) = S_OK) Then refNum = VarToNum(refVal)
+		VariantClear(@refVal)
+		Return refNum
+	End If
 	Select Case v.vt
 		Case VT_EMPTY, VT_NULL
 			Return 0
+		Case VT_I1
+			Return Cast(Byte, v.bVal)
 		Case VT_I2
 			Return v.iVal
 		Case VT_I4, VT_INT
@@ -110,42 +121,39 @@ Private Function VarToNum(ByRef v As VARIANT) As Double
 		Case VT_R8
 			Return v.dblVal
 		Case VT_BOOL
-			Return IIf(v.boolVal = VARIANT_TRUE, -1, 0)
+			Return IIf(v.boolVal <> 0, -1, 0)
 		Case VT_BSTR
 			Return Val(ComImpl.ComFromBstr(v.bstrVal))
-		Case VT_BSTR Or VT_BYREF
-			Return Val(ComImpl.ComFromBstr(*v.pbstrVal))
 		Case VT_ERROR
 			Return v.scode
-	End Select
-	' fallback: VT_DATE (OLE date serial) / VT_CY (currency, fixed 4 decimal places) / VT_DECIMAL
-	Select Case (v.vt And VT_TYPEMASK)
 		Case VT_DATE
 			Return v.date
 		Case VT_CY
 			Return v.cyVal.int64 / 10000.0
 		Case VT_DECIMAL
-			Dim t As VARIANT
+			Dim t As VARIANT, decNum As Double = 0
 			VariantInit(@t)
-			If (VariantChangeType(@t, @v, 0, VT_R8) = S_OK) Then
-				Function = t.dblVal
-			End If
+			If (VariantChangeType(@t, @v, 0, VT_R8) = S_OK) Then decNum = t.dblVal
 			VariantClear(@t)
+			Return decNum
 	End Select
 	' object result: implicitly evaluate the default member (VBA behavior)
-	Dim dv As VARIANT
-	If (ComTryDefault(v, dv)) Then
-		Function = VarToNum(dv)
-	End If
+	Dim dv As VARIANT, defNum As Double = 0
+	If (ComTryDefault(v, dv)) Then defNum = VarToNum(dv)
 	VariantClear(@dv)
-	Return 0
+	Return defNum
 End Function
 Private Function VarToStr(ByRef v As VARIANT) As String
+	If ((v.vt And VT_BYREF) <> 0) Then
+		Dim refVal As VARIANT, refTxt As String
+		VariantInit(@refVal)
+		If (VariantCopyInd(@refVal, @v) = S_OK) Then refTxt = VarToStr(refVal)
+		VariantClear(@refVal)
+		Return refTxt
+	End If
 	Select Case v.vt
 		Case VT_BSTR
 			Return ComImpl.ComFromBstr(v.bstrVal)
-		Case VT_BSTR Or VT_BYREF
-			Return ComImpl.ComFromBstr(*v.pbstrVal)
 		Case VT_EMPTY, VT_NULL
 			Return ""
 		Case VT_I2, VT_I4, VT_I8, VT_UI1, VT_UI2, VT_UI4, VT_R4, VT_R8, VT_BOOL, VT_ERROR
@@ -177,40 +185,24 @@ End Function
 
 ' Get an integer
 Private Function VarToInt(ByRef v As VARIANT) As Long
-	Return Cast(Long, VarToNum(v))
+	' through LongInt: an unsigned 32-bit value (a color, a handle) keeps its bits
+	Return Cast(Long, Cast(LongInt, VarToNum(v)))
 End Function
 
 ' Get a longint (VT_I8)
 Private Function VarToInt64(ByRef v As VARIANT) As LongInt
-	If (v.vt = VT_I8) Then Return v.llVal
+	If (v.vt = VT_I8) OrElse (v.vt = VT_UI8) Then Return v.llVal
 	Return Cast(LongInt, VarToNum(v))
 End Function
 
 ' Get a boolean
 Private Function VarToBool(ByRef v As VARIANT) As Boolean
-	Select Case v.vt
-		Case VT_BOOL
-			Return (v.boolVal = VARIANT_TRUE)
-		Case VT_I2
-			Return (v.iVal <> 0)
-		Case VT_I4, VT_INT
-			Return (v.lVal <> 0)
-		Case VT_I8
-			Return (v.llVal <> 0)
-		Case VT_R4
-			Return (v.fltVal <> 0)
-		Case VT_R8
-			Return (v.dblVal <> 0)
-		Case VT_UI1
-			Return (v.bVal <> 0)
-	End Select
-	' object result: implicitly evaluate the default member (VBA behavior)
-	Dim dv As VARIANT
-	If (ComTryDefault(v, dv)) Then
-		Function = VarToBool(dv)
+	If (v.vt = VT_BSTR) Then
+		Dim txt As String = LCase(Trim(ComImpl.ComFromBstr(v.bstrVal)))
+		If (txt = "true") Then Return True
+		Return (Val(txt) <> 0)
 	End If
-	VariantClear(@dv)
-	Return False
+	Return (VarToNum(v) <> 0)
 End Function
 
 ' ---- VARIANT accessors: symmetric aliases (the type is obvious at a glance) ----
@@ -274,11 +266,11 @@ Dim Shared ComThrowOnError As Boolean = False
 Dim Shared ComErrorCallback As ComErrorHandler = NULL
 Dim Shared ComErrorCallbackUser As Any Ptr = NULL
 
-Sub ComSetThrowOnError(ByVal enabled As Boolean)
+Private Sub ComSetThrowOnError(ByVal enabled As Boolean)
 	ComThrowOnError = enabled
 End Sub
 
-Sub ComSetErrorHandler(ByVal h As ComErrorHandler, ByVal user As Any Ptr = NULL)
+Private Sub ComSetErrorHandler(ByVal h As ComErrorHandler, ByVal user As Any Ptr = NULL)
 	ComErrorCallback = h
 	ComErrorCallbackUser = user
 End Sub
@@ -294,13 +286,13 @@ Type ComErrType
 	Declare Sub Raise(ByVal num As Long, ByVal src As String = "", ByVal desc As String = "")
 End Type
 
-Sub ComErrType.Clear()
+Private Sub ComErrType.Clear()
 	This.Number = 0
 	This.Description = ""
 	This.Source = ""
 End Sub
 
-Sub ComErrType.Raise(ByVal num As Long, ByVal src As String = "", ByVal desc As String = "")
+Private Sub ComErrType.Raise(ByVal num As Long, ByVal src As String = "", ByVal desc As String = "")
 	This.Number = num
 	This.Description = desc
 	This.Source = src
@@ -308,14 +300,14 @@ End Sub
 
 Dim Shared ComErr As ComErrType
 
-Sub ComErrRecord(ByVal hr As HRESULT, ByVal src As String = "", ByVal desc As String = "")
+Private Sub ComErrRecord(ByVal hr As HRESULT, ByVal src As String = "", ByVal desc As String = "")
 	ComErr.Number = hr
 	ComErr.Description = desc
 	ComErr.Source = src
 End Sub
 
 ' Fire the failure callback (called by ComImpl and by each failure point; does nothing when disabled)
-Sub ComRaiseError(ByVal hr As HRESULT)
+Private Sub ComRaiseError(ByVal hr As HRESULT)
 	If (ComThrowOnError) AndAlso (ComErrorCallback <> NULL) Then
 		ComErrorCallback(hr, ComLastError, ComErrorCallbackUser)
 	End If
@@ -330,76 +322,36 @@ End Sub
 ' OnErrorResumeNext / OnErrorGoto0 macros
 '   OnErrorResumeNext: later failures are not raised, they are recorded in ComErr (check ComErr.Number explicitly)
 '   OnErrorGoto0: restore the default (failures trigger the callback / ComRaiseError)
-Sub OnErrorResumeNext()
+Private Sub OnErrorResumeNext()
 	ComSetThrowOnError(False)
 	ComErr.Clear()
 End Sub
-Sub OnErrorGoto0()
+Private Sub OnErrorGoto0()
 	ComSetThrowOnError(True)
 End Sub
 
 
 ' ============================================================================
-' ComGlobalEntry: global member call cache (key = interface pointer + member name)
-'   - DISPID cache: removes repeated GetIDsOfNames (the most expensive step across processes)
-'   - vtable offset cache: for dual interfaces (TKIND_INTERFACE | TYPEFLAG_FDUAL) it records
-'     FUNCDESC::oVft, so later calls skip IDispatch::Invoke and go straight through the vtable (faster)
-'   - pure IDispatch (TKIND_DISPATCH) only caches the DISPID and falls back to Invoke
-'   - globally shared: the same COM object accessed through different ComObject wrappers still hits the cache
-' ============================================================================
-Type ComGlobalEntry
-	pDisp As IDispatch Ptr    ' key: interface pointer
-	name As String            ' key: member name
-	dispid As DISPID          ' cached DISPID
-	oVft As Short             ' vtable offset (>=7 valid, -1 = unusable)
-	hasVTable As Boolean      ' can be called straight through the vtable
-	next As ComGlobalEntry Ptr
-End Type
-
-' ============================================================================
-' Member dispatch: name -> DISPID cache + ITypeInfo/vtable helpers
+' Member dispatch: name -> DISPID
 ' ============================================================================
 
 Namespace ComImpl
 
-' Forward declarations: global cache + ITypeInfo helpers (defined later in this namespace)
-Declare Function Com_globalFind(ByVal pDisp As IDispatch Ptr, ByVal pname As String) As ComGlobalEntry Ptr
-Declare Sub Com_globalAdd(ByVal pDisp As IDispatch Ptr, ByVal pname As String, ByVal dispid As DISPID, ByVal oVft As Short, ByVal hasVTable As Boolean)
-Declare Function Com_getTypeInfo(ByVal o As IDispatch Ptr) As ITypeInfo Ptr
-Declare Function Com_isDualInterface(ByVal pTI As ITypeInfo Ptr) As Boolean
-Declare Function Com_findVtableOffset(ByVal pTI As ITypeInfo Ptr, ByVal dispid As DISPID) As Short
-
-' Member name -> DISPID (transparent global cache: look up first, on a miss do GetIDsOfNames + store + detect dual interface)
-Function Com_memberId(ByVal o As IDispatch Ptr, ByVal pname As String) As DISPID
-	' look up the global cache
-	Dim c As ComGlobalEntry Ptr = Com_globalFind(o, pname)
-	If (c <> NULL) Then Return c->dispid
-	
-	' cache miss: go through GetIDsOfNames
-	Dim As WString * 128 w
-	w = pname
-	Dim As LPOLESTR names(0) = { @w }
+' Member name -> DISPID (DISPID_UNKNOWN: no such member).
+' The result is not cached by the address of the object: COM gives the address of a
+' released object to the next one, which can be of another type.
+Private Function Com_memberId(ByVal o As IDispatch Ptr, ByRef pname As String) As DISPID
 	Dim As DISPID id = DISPID_UNKNOWN
 	If (o = NULL) Then Return id
-	o->lpVtbl->GetIDsOfNames(o, @IID_NULL, @names(0), 1, LOCALE_SYSTEM_DEFAULT, @id)
-	
-	' also detect dual interfaces and cache the vtable offset
-	Dim oVft As Short = -1
-	Dim hasVTable As Boolean = False
-	Dim pTI As ITypeInfo Ptr = Com_getTypeInfo(o)
-	If (pTI <> NULL) Then
-		If (Com_isDualInterface(pTI)) Then
-			oVft = Com_findVtableOffset(pTI, id)
-			hasVTable = (oVft >= 0)
-		End If
-		pTI->lpVtbl->Release(pTI)
-	End If
-	Com_globalAdd(o, pname, id, oVft, hasVTable)
+	Dim As WString * 256 w
+	w = pname
+	Dim As LPOLESTR names(0) = { @w }
+	If (o->lpVtbl->GetIDsOfNames(o, @IID_NULL, @names(0), 1, LOCALE_SYSTEM_DEFAULT, @id) <> S_OK) Then Return DISPID_UNKNOWN
 	Return id
 End Function
 
 ' Generic Invoke (pArgs is already in rgvarg reverse order: the first argument sits at the end of the array)
-Function Com_invoke(ByVal o As IDispatch Ptr, ByVal memid As DISPID, ByVal flags As UINT, ByVal pArgs As VARIANT Ptr, ByVal nArgs As ULong, ByVal pResult As VARIANT Ptr) As HRESULT
+Private Function Com_invoke(ByVal o As IDispatch Ptr, ByVal memid As DISPID, ByVal flags As UINT, ByVal pArgs As VARIANT Ptr, ByVal nArgs As ULong, ByVal pResult As VARIANT Ptr) As HRESULT
 	ComLastError.hr = S_OK
 	ComLastError.scode = 0
 	ComLastError.wCode = 0
@@ -412,13 +364,13 @@ Function Com_invoke(ByVal o As IDispatch Ptr, ByVal memid As DISPID, ByVal flags
 	dp.rgdispidNamedArgs = NULL
 	dp.rgvarg = IIf(nArgs > 0, pArgs, NULL)
 	Dim As DISPID idPut = DISPID_PROPERTYPUT
-	If (flags And DISPATCH_PROPERTYPUT) Then
+	If (flags And (DISPATCH_PROPERTYPUT Or DISPATCH_PROPERTYPUTREF)) Then
 		dp.cNamedArgs = 1
 		dp.rgdispidNamedArgs = @idPut
 	End If
 	Dim As EXCEPINFO ex
 	Dim As UINT uErr
-	Dim As HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, LOCALE_SYSTEM_DEFAULT, flags, @dp, pResult, @ex, @uErr)
+	Dim As HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, ComLocale, flags, @dp, pResult, @ex, @uErr)
 	If (hr = DISP_E_EXCEPTION) Then
 		ComLastError.hr = hr
 		ComLastError.scode = ex.scode
@@ -473,114 +425,6 @@ Private Function ComTryDefault(ByRef v As VARIANT, ByRef outV As VARIANT) As Boo
 	Return gotValue
 End Function
 
-' ============================================================================
-' Global member cache + dual interface vtable acceleration (ComImpl internals)
-'   - a global linked list keyed by (IDispatch ptr, member name)
-'   - transparent lookup inside Com_memberId, removing repeated GetIDsOfNames
-'   - Com_invokeArgs looks up the dual interface vtable offset, enabling direct vtable calls
-'   - globally shared: the same COM object shares the cache across ComObject wrappers
-'   - all of it released in ComUninit
-' ============================================================================
-Namespace ComImpl
-
-' global cache head pointer
-Dim Shared g_comGlobalCache As ComGlobalEntry Ptr = NULL
-
-' Look up in the global cache (pDisp + member name), returns the entry (NULL = not cached)
-Private Function Com_globalFind(ByVal pDisp As IDispatch Ptr, ByVal pname As String) As ComGlobalEntry Ptr
-	Dim c As ComGlobalEntry Ptr = g_comGlobalCache
-	Do While (c <> NULL)
-		If (c->pDisp = pDisp) AndAlso (c->name = pname) Then Return c
-		c = c->next
-	Loop
-	Return NULL
-End Function
-
-' Append one entry to the global cache (inserted at the list head)
-Private Sub Com_globalAdd(ByVal pDisp As IDispatch Ptr, ByVal pname As String, ByVal dispid As DISPID, ByVal oVft As Short, ByVal hasVTable As Boolean)
-	Dim c As ComGlobalEntry Ptr = CAllocate(SizeOf(ComGlobalEntry))
-	c->pDisp = pDisp
-	c->name = pname
-	c->dispid = dispid
-	c->oVft = oVft
-	c->hasVTable = hasVTable
-	c->next = g_comGlobalCache
-	g_comGlobalCache = c
-End Sub
-
-' Clear the global cache (called from ComUninit)
-	Public Sub Com_globalCacheClear()
-	Dim c As ComGlobalEntry Ptr = g_comGlobalCache
-	Do While (c <> NULL)
-		Dim cn As ComGlobalEntry Ptr = c->next
-		Deallocate(c)
-		c = cn
-	Loop
-	g_comGlobalCache = NULL
-End Sub
-
-' Get the object ITypeInfo (via IDispatch::GetTypeInfo, NULL if unavailable)
-' The returned ITypeInfo is already AddRef'd; the caller must Release it.
-Private Function Com_getTypeInfo(ByVal o As IDispatch Ptr) As ITypeInfo Ptr
-	If (o = NULL) Then Return NULL
-	Dim pTI As ITypeInfo Ptr = NULL
-	Dim hr As HRESULT = o->lpVtbl->GetTypeInfo(o, 0, LOCALE_SYSTEM_DEFAULT, @pTI)
-	If (hr = S_OK) AndAlso (pTI <> NULL) Then Return pTI
-	Return NULL
-End Function
-
-' Detect whether an interface is dual (TKIND_INTERFACE and wTypeFlags contains TYPEFLAG_FDUAL)
-Private Function Com_isDualInterface(ByVal pTI As ITypeInfo Ptr) As Boolean
-	If (pTI = NULL) Then Return False
-	Dim pAttr As TYPEATTR Ptr = NULL
-	pTI->lpVtbl->GetTypeAttr(pTI, @pAttr)
-	If (pAttr = NULL) Then Return False
-	Dim isDual As Boolean = (pAttr->typekind = TKIND_INTERFACE) AndAlso ((pAttr->wTypeFlags And TYPEFLAG_FDUAL) <> 0)
-	pTI->lpVtbl->ReleaseTypeAttr(pTI, pAttr)
-	Return isDual
-End Function
-
-' Look up the FUNCDESC for a DISPID through ITypeInfo and return oVft
-' returns oVft when found (>=7 means a dual interface), otherwise -1
-Private Function Com_findVtableOffset(ByVal pTI As ITypeInfo Ptr, ByVal dispid As DISPID) As Short
-	If (pTI = NULL) Then Return -1
-	Dim pAttr As TYPEATTR Ptr = NULL
-	pTI->lpVtbl->GetTypeAttr(pTI, @pAttr)
-	If (pAttr = NULL) Then Return -1
-	Dim i As UINT
-	For i = 0 To pAttr->cFuncs - 1
-		Dim pDesc As FUNCDESC Ptr = NULL
-		pTI->lpVtbl->GetFuncDesc(pTI, i, @pDesc)
-		If (pDesc <> NULL) Then
-			If (pDesc->memid = dispid) Then
-				Dim ov As Short = pDesc->oVft
-				pTI->lpVtbl->ReleaseFuncDesc(pTI, pDesc)
-				pTI->lpVtbl->ReleaseTypeAttr(pTI, pAttr)
-				Return ov
-			End If
-			pTI->lpVtbl->ReleaseFuncDesc(pTI, pDesc)
-		End If
-	Next
-	pTI->lpVtbl->ReleaseTypeAttr(pTI, pAttr)
-	Return -1
-End Function
-
-' -------- vtable fast call path (dual interfaces only) --------
-' The DISPID was already resolved to a vtable offset (oVft) and cached by the member cache above,
-' so a GET can go straight through the vtable instead of IDispatch::Invoke.
-
-' vtable function type declarations (stdcall)
-Type VTableGet0 As Function(ByVal This As Any Ptr, ByVal pRet As VARIANT Ptr) As HRESULT
-
-Private Function Com_vtableGet0(ByVal o As IDispatch Ptr, ByVal oVft As Short, ByRef pRet As VARIANT) As HRESULT
-Dim vtbl As Any Ptr Ptr = Cast(Any Ptr Ptr, o)
-		Dim func As VTableGet0 = Cast(VTableGet0, vtbl[oVft \ SizeOf(Any Ptr)])
-	Return func(o, @pRet)
-End Function
-
-
-End Namespace
-
 ' ==================== Object creation / lifetime ====================
 
 Namespace ComImpl
@@ -618,12 +462,19 @@ End Sub
 End Namespace
 
 
-Function ComInit() As HRESULT
+' True after ComUninit: the servers are unloaded, an object that is still held by a
+' ComVal of the main module must not be released any more
+Dim Shared gComClosed As Boolean = False
+
+Private Function ComInit() As HRESULT
+	gComClosed = False
 	Return CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)
 End Function
 
 ' Release every live ComObject (defined in the generated tail section, see the ComRegNode registry)
 Declare Sub ComAutoReleaseAll()
+' Release the arguments kept by the [] chains
+Declare Sub ComChainArgsClear()
 
 ' OCX host cleanup callback (registered automatically when ocxhost.bi loads; NULL and safely skipped when ocxhost.bi is not loaded)
 Dim Shared g_Com_ocxCleanup As Sub(ByVal As Any Ptr) = NULL
@@ -637,9 +488,10 @@ Private Dim Shared _comEvtN As Long = 0
 Private Dim Shared _comEvtCbTable(Any) As _ComEvtEntry
 Private Dim Shared _comEvtCbN As Long = 0
 
-Sub ComUninit()
-		ComImpl.com_globalCacheClear()
+Private Sub ComUninit()
 		ComAutoReleaseAll()
+		ComChainArgsClear()
+		gComClosed = True
 		' clean up the event adapter table (prevents memory leaks)
 		Erase _comEvtTable
 		_comEvtN = 0
@@ -1014,7 +866,7 @@ End Function
 ' UDT marshalling helpers
 ' ============================================================================
 ' UDT packing: UDT struct -> VARIANT (VT_RECORD)
-Function ComRecordPut(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr, ByRef v As VARIANT) As HRESULT
+Private Function ComRecordPut(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr, ByRef v As VARIANT) As HRESULT
 	If (recInfo = NULL) OrElse (pvData = NULL) Then Return E_INVALIDARG
 	Dim hr As HRESULT
 	VariantInit(@v)
@@ -1028,7 +880,7 @@ Function ComRecordPut(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr,
 End Function
 
 ' UDT unpacking: VARIANT (VT_RECORD) -> UDT struct
-Function ComRecordGet(ByRef v As VARIANT, ByVal pvData As Any Ptr) As HRESULT
+Private Function ComRecordGet(ByRef v As VARIANT, ByVal pvData As Any Ptr) As HRESULT
 	If (v.vt <> VT_RECORD) OrElse (v.pRecInfo = NULL) OrElse (pvData = NULL) Then Return E_INVALIDARG
 	Dim hr As HRESULT
 	hr = v.pRecInfo->lpVtbl->RecordCopy(v.pRecInfo, v.pvRecord, pvData)
@@ -1036,25 +888,25 @@ Function ComRecordGet(ByRef v As VARIANT, ByVal pvData As Any Ptr) As HRESULT
 End Function
 
 ' UDT init
-Function ComRecordInit(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr) As HRESULT
+Private Function ComRecordInit(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr) As HRESULT
 	If (recInfo = NULL) OrElse (pvData = NULL) Then Return E_INVALIDARG
 	Return recInfo->lpVtbl->RecordInit(recInfo, pvData)
 End Function
 
 ' UDT clear
-Function ComRecordClear(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr) As HRESULT
+Private Function ComRecordClear(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr) As HRESULT
 	If (recInfo = NULL) OrElse (pvData = NULL) Then Return E_INVALIDARG
 	Return recInfo->lpVtbl->RecordClear(recInfo, pvData)
 End Function
 
 ' UDT copy
-Function ComRecordCopy(ByRef recInfo As IRecordInfo Ptr, ByVal pvExisting As Any Ptr, ByVal pvNew As Any Ptr) As HRESULT
+Private Function ComRecordCopy(ByRef recInfo As IRecordInfo Ptr, ByVal pvExisting As Any Ptr, ByVal pvNew As Any Ptr) As HRESULT
 	If (recInfo = NULL) OrElse (pvExisting = NULL) OrElse (pvNew = NULL) Then Return E_INVALIDARG
 	Return recInfo->lpVtbl->RecordCopy(recInfo, pvExisting, pvNew)
 End Function
 
 ' Get a field value
-Function ComRecordGetField(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr, ByVal fieldName As String, ByRef v As VARIANT) As HRESULT
+Private Function ComRecordGetField(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr, ByVal fieldName As String, ByRef v As VARIANT) As HRESULT
 	If (recInfo = NULL) OrElse (pvData = NULL) Then Return E_INVALIDARG
 	Dim bstrName As BSTR = ComToBstr(fieldName)
 	Dim hr As HRESULT = recInfo->lpVtbl->GetField(recInfo, pvData, bstrName, @v)
@@ -1063,7 +915,7 @@ Function ComRecordGetField(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any
 End Function
 
 ' Set a field value
-Function ComRecordPutField(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr, ByVal fieldName As String, ByVal v As VARIANT) As HRESULT
+Private Function ComRecordPutField(ByRef recInfo As IRecordInfo Ptr, ByVal pvData As Any Ptr, ByVal fieldName As String, ByVal v As VARIANT) As HRESULT
 	If (recInfo = NULL) OrElse (pvData = NULL) Then Return E_INVALIDARG
 	Dim bstrName As BSTR = ComToBstr(fieldName)
 	Dim hr As HRESULT = recInfo->lpVtbl->PutField(recInfo, 0, pvData, bstrName, @v)
@@ -1459,7 +1311,7 @@ End Namespace
 ' ============================================================================
 ' ComEventManager implementation
 ' ============================================================================
-Constructor ComEventManager()
+Private Constructor ComEventManager()
 	conns = NULL
 	routes = NULL
 	nextId = 1
@@ -1467,7 +1319,7 @@ Constructor ComEventManager()
 	InitializeCriticalSection(@cs)
 End Constructor
 
-Destructor ComEventManager()
+Private Destructor ComEventManager()
 	DisconnectAll()
 	DeleteCriticalSection(@cs)
 End Destructor
@@ -1477,7 +1329,7 @@ End Destructor
 '        trying GetIDsOfNames(event name) on each; a hit identifies the event interface that owns the event.
 ' This way binding an event no longer requires including a huge tlb2 header just to get the DISPID_xxx constants.
 Namespace ComImpl
-Function Com_findEventByName(ByVal src As IDispatch Ptr, ByVal evtName As String, ByRef outIid As GUID, ByRef outDispid As DISPID) As Boolean
+Private Function Com_findEventByName(ByVal src As IDispatch Ptr, ByVal evtName As String, ByRef outIid As GUID, ByRef outDispid As DISPID) As Boolean
 	If (src = NULL) OrElse (Len(evtName) = 0) Then Return False
 	Dim pTI As ITypeInfo Ptr = NULL
 	If (src->lpVtbl->GetTypeInfo(src, 0, 0, @pTI) <> S_OK) OrElse (pTI = NULL) Then Return False
@@ -1517,7 +1369,7 @@ Function Com_findEventByName(ByVal src As IDispatch Ptr, ByVal evtName As String
 End Function
 End Namespace
 
-Function ComEventManager.Connect(ByVal src As IDispatch Ptr, ByVal riid As Const GUID Ptr, ByVal fallback As ComEventCallback = NULL) As Boolean
+Private Function ComEventManager.Connect(ByVal src As IDispatch Ptr, ByVal riid As Const GUID Ptr, ByVal fallback As ComEventCallback = NULL) As Boolean
 	If (src = NULL) Then Return False
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c <> NULL) Then
@@ -1544,7 +1396,7 @@ Function ComEventManager.Connect(ByVal src As IDispatch Ptr, ByVal riid As Const
 	Return ComImpl.Com_setupConn(c)
 End Function
 
-Function ComEventManager.Reconnect(ByVal riid As Const GUID Ptr) As Boolean
+Private Function ComEventManager.Reconnect(ByVal riid As Const GUID Ptr) As Boolean
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c = NULL) Then Return False
 	If (c->src = NULL) Then Return False
@@ -1552,7 +1404,7 @@ Function ComEventManager.Reconnect(ByVal riid As Const GUID Ptr) As Boolean
 	Return ComImpl.Com_setupConn(c)
 End Function
 
-Sub ComEventManager.Disconnect(ByVal riid As Const GUID Ptr)
+Private Sub ComEventManager.Disconnect(ByVal riid As Const GUID Ptr)
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c = NULL) Then Return
 	Dim prev As ComEvConn Ptr = NULL
@@ -1568,7 +1420,7 @@ Sub ComEventManager.Disconnect(ByVal riid As Const GUID Ptr)
 	ComImpl.Com_freeConn(c)
 End Sub
 
-Sub ComEventManager.DisconnectAll()
+Private Sub ComEventManager.DisconnectAll()
 	Dim c As ComEvConn Ptr = conns
 	Do While (c <> NULL)
 		Dim nx As ComEvConn Ptr = c->nxt
@@ -1585,17 +1437,17 @@ Sub ComEventManager.DisconnectAll()
 	routes = NULL
 End Sub
 
-Function ComEventManager.IsConnected(ByVal riid As Const GUID Ptr) As Boolean
+Private Function ComEventManager.IsConnected(ByVal riid As Const GUID Ptr) As Boolean
 	Return (ComImpl.Com_findConn(@This, riid) <> NULL)
 End Function
 
-Function ComEventManager.IsAlive(ByVal riid As Const GUID Ptr) As Boolean
+Private Function ComEventManager.IsAlive(ByVal riid As Const GUID Ptr) As Boolean
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c = NULL) Then Return False
 	Return c->alive
 End Function
 
-Function ComEventManager.CheckAlive(ByVal riid As Const GUID Ptr) As Boolean
+Private Function ComEventManager.CheckAlive(ByVal riid As Const GUID Ptr) As Boolean
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c = NULL) Then Return False
 	If (c->alive) AndAlso (ComImpl.Com_probeAlive(c->src) = False) Then
@@ -1607,7 +1459,7 @@ Function ComEventManager.CheckAlive(ByVal riid As Const GUID Ptr) As Boolean
 	Return c->alive
 End Function
 
-Function ComEventManager.CheckAllAlive() As Long
+Private Function ComEventManager.CheckAllAlive() As Long
 	Dim n As Long = 0
 	Dim c As ComEvConn Ptr = conns
 	Do While (c <> NULL)
@@ -1618,15 +1470,15 @@ Function ComEventManager.CheckAllAlive() As Long
 	Return n   ' returns the number of connections that are still stale (0 = all alive)
 End Function
 
-Property ComEventManager.AutoReconnect() As Boolean
+Private Property ComEventManager.AutoReconnect() As Boolean
 	Return autoRecon
 End Property
 
-Property ComEventManager.AutoReconnect(ByVal v As Boolean)
+Private Property ComEventManager.AutoReconnect(ByVal v As Boolean)
 	autoRecon = v
 End Property
 
-Function ComEventManager.Subscribe(ByVal riid As Const GUID Ptr, ByVal dispid As Long, ByVal handler As ComEventHandler, ByVal user As Any Ptr = NULL, ByVal filter As ComEventFilter = NULL, ByVal route As Long = 0, ByVal wantsDispid As Boolean = False) As Long
+Private Function ComEventManager.Subscribe(ByVal riid As Const GUID Ptr, ByVal dispid As Long, ByVal handler As ComEventHandler, ByVal user As Any Ptr = NULL, ByVal filter As ComEventFilter = NULL, ByVal route As Long = 0, ByVal wantsDispid As Boolean = False) As Long
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c = NULL) Then Return 0
 	If (handler = NULL) Then Return 0
@@ -1648,18 +1500,18 @@ End Function
 
 ' Bind with the ComEventCallback signature: the handler receives the event's dispid
 ' in front. BindFull(-1, cb, user) routes every event of the connection to cb.
-Function ComEventManager.BindFull(ByVal dispid As Long, ByVal handler As ComEventCallback, ByVal user As Any Ptr = NULL) As Boolean
+Private Function ComEventManager.BindFull(ByVal dispid As Long, ByVal handler As ComEventCallback, ByVal user As Any Ptr = NULL) As Boolean
 	If (conns = NULL) Then Return False
 	Return (Subscribe(@conns->riid, dispid, Cast(ComEventHandler, handler), user, NULL, 0, True) <> 0)
 End Function
 
 ' Compatible with ComEventHub.Bind: binds to the first connection (binding the same event several times appends a multicast handler)
-Function ComEventManager.Bind(ByVal dispid As Long, ByVal handler As ComEventHandler, ByVal user As Any Ptr = NULL) As Boolean
+Private Function ComEventManager.Bind(ByVal dispid As Long, ByVal handler As ComEventHandler, ByVal user As Any Ptr = NULL) As Boolean
 	If (conns = NULL) Then Return False
 	Return (Subscribe(@conns->riid, dispid, handler, user) <> 0)
 End Function
 
-Function ComEventManager.Unsubscribe(ByVal subId As Long) As Boolean
+Private Function ComEventManager.Unsubscribe(ByVal subId As Long) As Boolean
 	Dim pc As ComEvConn Ptr = NULL
 	Dim s As ComEvSub Ptr = ComImpl.Com_findSub(@This, subId, pc)
 	If (s = NULL) Then Return False
@@ -1677,7 +1529,7 @@ Function ComEventManager.Unsubscribe(ByVal subId As Long) As Boolean
 	Return True
 End Function
 
-Sub ComEventManager.UnsubscribeAll(ByVal riid As Const GUID Ptr, ByVal dispid As Long)
+Private Sub ComEventManager.UnsubscribeAll(ByVal riid As Const GUID Ptr, ByVal dispid As Long)
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c = NULL) Then Return
 	Dim keep As ComEvSub Ptr = NULL
@@ -1697,7 +1549,7 @@ Sub ComEventManager.UnsubscribeAll(ByVal riid As Const GUID Ptr, ByVal dispid As
 	c->subs = keep
 End Sub
 
-Function ComEventManager.SetSubEnabled(ByVal subId As Long, ByVal enabled As Boolean) As Boolean
+Private Function ComEventManager.SetSubEnabled(ByVal subId As Long, ByVal enabled As Boolean) As Boolean
 	Dim pc As ComEvConn Ptr = NULL
 	Dim s As ComEvSub Ptr = ComImpl.Com_findSub(@This, subId, pc)
 	If (s = NULL) Then Return False
@@ -1705,7 +1557,7 @@ Function ComEventManager.SetSubEnabled(ByVal subId As Long, ByVal enabled As Boo
 	Return True
 End Function
 
-Function ComEventManager.EnableRoute(ByVal route As Long, ByVal enabled As Boolean) As Boolean
+Private Function ComEventManager.EnableRoute(ByVal route As Long, ByVal enabled As Boolean) As Boolean
 	Dim r As ComEvRoute Ptr = routes
 	Do While (r <> NULL)
 		If (r->route = route) Then
@@ -1722,13 +1574,13 @@ Function ComEventManager.EnableRoute(ByVal route As Long, ByVal enabled As Boole
 	Return True
 End Function
 
-Sub ComEventManager.SetAsync(ByVal riid As Const GUID Ptr, ByVal enabled As Boolean)
+Private Sub ComEventManager.SetAsync(ByVal riid As Const GUID Ptr, ByVal enabled As Boolean)
 	Dim c As ComEvConn Ptr = ComImpl.Com_findConn(@This, riid)
 	If (c = NULL) Then Return
 	c->async = enabled
 End Sub
 
-Function ComEventManager.AsyncPending() As Long
+Private Function ComEventManager.AsyncPending() As Long
 	Dim n As Long = 0
 	EnterCriticalSection(@cs)
 	Dim c As ComEvConn Ptr = conns
@@ -1744,7 +1596,7 @@ Function ComEventManager.AsyncPending() As Long
 	Return n
 End Function
 
-Sub ComEventManager.DrainAsync()
+Private Sub ComEventManager.DrainAsync()
 	Dim c As ComEvConn Ptr = conns
 	Do While (c <> NULL)
 		Dim head As ComEvQItem Ptr = NULL
@@ -1756,7 +1608,7 @@ Sub ComEventManager.DrainAsync()
 	Loop
 End Sub
 
-Sub ComEventManager.ClearAsync()
+Private Sub ComEventManager.ClearAsync()
 	Dim c As ComEvConn Ptr = conns
 	Do While (c <> NULL)
 		Dim head As ComEvQItem Ptr = NULL
@@ -1977,8 +1829,8 @@ Private Function Com_createTempRegKey(ByVal rootKey As HKEY, ByVal subPath As St
 	Dim hKey As HKEY = NULL
 	Dim disp As DWORD = 0
 	Dim regPath As String = "Software\RegFreeCOM\" & subPath
-	Dim hr As Long = RegCreateKeyExW(HKCU, _
-		Cast(WString Ptr, StrPtr(regPath)), _
+	Dim hr As Long = RegCreateKeyExA(rootKey, _
+		StrPtr(regPath), _
 		0, NULL, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, NULL, @hKey, @disp)
 	If (hr = ERROR_SUCCESS) Then Return hKey
 	Return NULL
@@ -2002,7 +1854,7 @@ End Namespace
 ' ----------------------------------------------------------------------------
 ' ComGenManifest: build an SxS manifest XML string from parameters
 ' ----------------------------------------------------------------------------
-Function ComGenManifest(ByVal clsid As String, _
+Private Function ComGenManifest(ByVal clsid As String, _
 	ByVal progid As String = "", _
 	ByVal fileName As String = "", _
 	ByVal desc As String = "", _
@@ -2057,7 +1909,7 @@ End Function
 ' ComGenManifestFile: generate a manifest XML and write it to the given file
 ' Returns: the path of the file written (empty = failure)
 ' ----------------------------------------------------------------------------
-Function ComGenManifestFile(ByVal clsid As String, _
+Private Function ComGenManifestFile(ByVal clsid As String, _
 	ByVal progid As String = "", _
 	ByVal fileName As String = "", _
 	ByVal filePath As String = "", _
@@ -2095,7 +1947,7 @@ End Function
 ' ----------------------------------------------------------------------------
 ' ComGenManifestMulti: a manifest for several COM classes (one DLL exposing multiple CoClasses)
 ' ----------------------------------------------------------------------------
-Function ComGenManifestMulti(clsids() As String, _
+Private Function ComGenManifestMulti(clsids() As String, _
 	progids() As String, _
 	ByVal fileName As String, _
 	ByVal threadingModel As String = "Apartment", _
@@ -2154,23 +2006,23 @@ End Function
 ' ============================================================================
 ' Registry redirection
 ' ============================================================================
-Function ComRegOverride_Begin(ByVal tempSubKey As String = "RegFreeCOM") As Boolean
+Private Function ComRegOverride_Begin(ByVal tempSubKey As String = "RegFreeCOM") As Boolean
 	Dim st As ComImpl.ComRegOverrideState Ptr = @ComImpl.gRegOverride
 	If (st->active) Then Return True
-	st->tempKey = ComImpl.com_createTempRegKey(HKCU, tempSubKey)
+	st->tempKey = ComImpl.com_createTempRegKey(HKEY_CURRENT_USER, tempSubKey)
 	If (st->tempKey = NULL) Then Return False
 	st->active = True
 	Return True
 End Function
 
-Function ComRegOverride_End() As Boolean
+Private Function ComRegOverride_End() As Boolean
 	Dim st As ComImpl.ComRegOverrideState Ptr = @ComImpl.gRegOverride
 	If (Not st->active) Then Return True
 	If (st->tempKey <> NULL) Then
 		RegCloseKey(st->tempKey)
 		st->tempKey = NULL
 	End If
-	Com_regDeleteTreeA(HKCU, "Software\RegFreeCOM")
+	Com_regDeleteTreeA(HKEY_CURRENT_USER, "Software\RegFreeCOM")
 	If (st->hActCtx <> NULL) Then
 		If (st->active) Then DeactivateActCtx(0, st->cookie)
 		ReleaseActCtx(st->hActCtx)
@@ -2181,11 +2033,11 @@ Function ComRegOverride_End() As Boolean
 	Return True
 End Function
 
-Function ComRegOverride_GetTempPath() As String
+Private Function ComRegOverride_GetTempPath() As String
 	Return "HKCU\Software\RegFreeCOM"
 End Function
 
-Function ComRegOverride_RegisterServer(ByVal clsid As String, _
+Private Function ComRegOverride_RegisterServer(ByVal clsid As String, _
 	ByVal progid As String, _
 	ByVal dllPath As String, _
 	ByVal desc As String = "", _
@@ -2203,7 +2055,7 @@ Function ComRegOverride_RegisterServer(ByVal clsid As String, _
 	If (ext = ".exe") Then isDll = False
 
 	Dim clsidPath As String = basePath & "\CLSID\{" & clsid & "}"
-	If (RegCreateKeyExA(HKCU, StrPtr(clsidPath), 0, NULL, _
+	If (RegCreateKeyExA(HKEY_CURRENT_USER, StrPtr(clsidPath), 0, NULL, _
 		REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, NULL, @hKey, @disp) = ERROR_SUCCESS) Then
 		If (Len(desc) > 0) Then
 			RegSetValueExA(hKey, NULL, 0, REG_SZ, Cast(UByte Ptr, StrPtr(desc)), Len(desc) + 1)
@@ -2212,7 +2064,7 @@ Function ComRegOverride_RegisterServer(ByVal clsid As String, _
 	End If
 
 	Dim serverKey As String = clsidPath & IIf(isDll, "\InprocServer32", "\LocalServer32")
-	If (RegCreateKeyExA(HKCU, StrPtr(serverKey), 0, NULL, _
+	If (RegCreateKeyExA(HKEY_CURRENT_USER, StrPtr(serverKey), 0, NULL, _
 		REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, NULL, @hKey, @disp) = ERROR_SUCCESS) Then
 		RegSetValueExA(hKey, NULL, 0, REG_SZ, Cast(UByte Ptr, StrPtr(dllPath)), Len(dllPath) + 1)
 		If (isDll) Then
@@ -2224,7 +2076,7 @@ Function ComRegOverride_RegisterServer(ByVal clsid As String, _
 
 	If (Len(progid) > 0) Then
 		Dim progidBase As String = basePath & "\" & progid
-		If (RegCreateKeyExA(HKCU, StrPtr(progidBase), 0, NULL, _
+		If (RegCreateKeyExA(HKEY_CURRENT_USER, StrPtr(progidBase), 0, NULL, _
 			REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, NULL, @hKey, @disp) = ERROR_SUCCESS) Then
 			Dim clsidVal As String = "CLSID\{" & clsid & "}"
 			RegSetValueExA(hKey, NULL, 0, REG_SZ, _
@@ -2233,7 +2085,7 @@ Function ComRegOverride_RegisterServer(ByVal clsid As String, _
 		End If
 
 		Dim progidKey As String = clsidPath & "\ProgID"
-		If (RegCreateKeyExA(HKCU, StrPtr(progidKey), 0, NULL, _
+		If (RegCreateKeyExA(HKEY_CURRENT_USER, StrPtr(progidKey), 0, NULL, _
 			REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, NULL, @hKey, @disp) = ERROR_SUCCESS) Then
 			RegSetValueExA(hKey, NULL, 0, REG_SZ, Cast(UByte Ptr, StrPtr(progid)), Len(progid) + 1)
 			RegCloseKey(hKey)
@@ -2243,7 +2095,7 @@ Function ComRegOverride_RegisterServer(ByVal clsid As String, _
 	Return True
 End Function
 
-Function ComRegOverride_UnregisterServer(ByVal clsid As String, ByVal progid As String = "") As Boolean
+Private Function ComRegOverride_UnregisterServer(ByVal clsid As String, ByVal progid As String = "") As Boolean
 	Dim st As ComImpl.ComRegOverrideState Ptr = @ComImpl.gRegOverride
 	If (Not st->active) Then Return False
 
@@ -2252,11 +2104,11 @@ Function ComRegOverride_UnregisterServer(ByVal clsid As String, ByVal progid As 
 
 	If (Len(progid) > 0) Then
 		Dim progidBase As String = basePath & "\" & progid
-		Com_regDeleteTreeA(HKCU, StrPtr(progidBase))
-		RegDeleteKeyA(HKCU, StrPtr(progidBase))
+		Com_regDeleteTreeA(HKEY_CURRENT_USER, StrPtr(progidBase))
+		RegDeleteKeyA(HKEY_CURRENT_USER, StrPtr(progidBase))
 	End If
 
-	Com_regDeleteTreeA(HKCU, StrPtr(clsidPath))
+	Com_regDeleteTreeA(HKEY_CURRENT_USER, StrPtr(clsidPath))
 	Return True
 End Function
 
@@ -2264,7 +2116,7 @@ End Function
 ' ============================================================================
 ' Create a COM object from an embedded manifest XML string
 ' ============================================================================
-Function ComCreateFromEmbedded(ByVal manifestXml As String, _
+Private Function ComCreateFromEmbedded(ByVal manifestXml As String, _
 	ByVal clsid As String, _
 	ByVal riid As Const GUID Ptr = @IID_IDispatch, _
 	ByVal asmDir As String = "") As IDispatch Ptr
@@ -2309,7 +2161,7 @@ End Function
 
 ' ComCreateAuto: one-shot COM object creation
 '   Tries in order: DLL/OCX -> EXE -> system registry -> SxS manifest
-Function ComCreateAuto(ByVal clsidStr As String, _
+Private Function ComCreateAuto(ByVal clsidStr As String, _
 	ByVal serverPath As String, _
 	ByVal riid As Const GUID Ptr = @IID_IDispatch, _
 	ByVal progid As String = "", _
@@ -2405,7 +2257,7 @@ Function ComCreateAuto(ByVal clsidStr As String, _
 End Function
 
 ' ComCreateAutoManifest: goes exclusively through the SxS manifest path
-Function ComCreateAutoManifest(ByVal clsidStr As String, _
+Private Function ComCreateAutoManifest(ByVal clsidStr As String, _
 	ByVal serverPath As String, _
 	ByVal progid As String = "", _
 	ByVal riid As Const GUID Ptr = @IID_IDispatch) As IDispatch Ptr
@@ -2434,8 +2286,16 @@ End Function
 '       boolean (VT_BOOL), string (VT_BSTR), VARIANT (passed through),
 '       IDispatch ptr (VT_DISPATCH, AddRef'd automatically).
 ' Note: ComArg has no destructor and transfers no ownership; passing a VARIANT does not transfer ownership.
+' Ownership: a ComArg owns its VARIANT (vval) and, when psaOwned is set, its SAFEARRAY
+' (parray); copies are deep and the destructor frees them. An IDispatch pointer (kind 8)
+' and the pointers of ComRef/ComArgOut are borrowed.
 Type ComArg
 	Declare Constructor()
+	Declare Constructor(ByRef rhs As ComArg)
+	Declare Destructor()
+	Declare Operator let(ByRef rhs As ComArg)
+	Declare Constructor(ByRef s As WString)
+	Declare Operator let(ByRef s As WString)
 	Declare Constructor(ByVal v As Long)
 	Declare Constructor(ByVal v As LongInt)
 	Declare Constructor(ByVal v As Single)
@@ -2465,54 +2325,105 @@ Type ComArg
 	vval As VARIANT
 	parray As SAFEARRAY Ptr
 	cyVal As CURRENCY
+	psaOwned As Boolean  ' parray was built for this argument and is destroyed with it
 	refvt As UShort      ' for kind 13 (typed byref): the VT_xxx of the referenced FB variable
 End Type
-Constructor ComArg()
+Private Constructor ComArg()
 	kind = 0
 End Constructor
-Constructor ComArg(ByVal v As Long)
+Private Constructor ComArg(ByRef rhs As ComArg)
+	This = rhs
+End Constructor
+Private Destructor ComArg()
+	Dim isObj As Boolean = (vval.vt = VT_DISPATCH) OrElse (vval.vt = VT_UNKNOWN)
+	If (gComClosed = False) OrElse (isObj = False) Then VariantClear(@vval)
+	If (psaOwned) AndAlso (parray <> NULL) Then SafeArrayDestroy(parray)
+	parray = NULL
+End Destructor
+Private Operator ComArg.let(ByRef rhs As ComArg)
+	If (@This = @rhs) Then Return
+	If (psaOwned) AndAlso (parray <> NULL) Then SafeArrayDestroy(parray)
+	kind = rhs.kind
+	ival = rhs.ival
+	lval = rhs.lval
+	dval = rhs.dval
+	bval = rhs.bval
+	sval = rhs.sval
+	oval = rhs.oval
+	cyVal = rhs.cyVal
+	refvt = rhs.refvt
+	parray = rhs.parray
+	psaOwned = rhs.psaOwned
+	If (psaOwned) AndAlso (parray <> NULL) Then
+		Dim psaCopy As SAFEARRAY Ptr = NULL
+		If (SafeArrayCopy(rhs.parray, @psaCopy) <> S_OK) Then psaCopy = NULL
+		parray = psaCopy
+	End If
+	VariantClear(@vval)
+	If (rhs.kind = 7) Then VariantCopy(@vval, @rhs.vval)
+End Operator
+' the text goes to COM as it is, no code page conversion
+Private Constructor ComArg(ByRef s As WString)
+	This = s
+End Constructor
+Private Operator ComArg.let(ByRef s As WString)
+	VariantClear(@vval)
+	kind = 7
+	vval.vt = VT_BSTR
+	vval.bstrVal = SysAllocString(@s)
+End Operator
+Private Constructor ComArg(ByVal v As Long)
 	kind = 1
 	ival = v
 End Constructor
-Constructor ComArg(ByVal v As LongInt)
+Private Constructor ComArg(ByVal v As LongInt)
 	kind = 2
 	lval = v
 End Constructor
-Constructor ComArg(ByVal v As Single)
+Private Constructor ComArg(ByVal v As Single)
 	kind = 3
 	dval = v
 End Constructor
-Constructor ComArg(ByVal v As Double)
+Private Constructor ComArg(ByVal v As Double)
 	kind = 4
 	dval = v
 End Constructor
-Constructor ComArg(ByVal v As Boolean)
+Private Constructor ComArg(ByVal v As Boolean)
 	kind = 5
 	bval = v
 End Constructor
-Constructor ComArg(ByVal s As String)
+Private Constructor ComArg(ByVal s As String)
 	kind = 6
 	sval = s
 End Constructor
-Constructor ComArg(ByVal v As VARIANT)
+Private Constructor ComArg(ByVal v As VARIANT)
 	kind = 7
-	vval = v
+	VariantCopy(@vval, @v)
 End Constructor
-Constructor ComArg(ByVal p As IDispatch Ptr)
+Private Constructor ComArg(ByVal p As IDispatch Ptr)
 	kind = 8
 	oval = p
 End Constructor
-Constructor ComArg(ByVal v As CURRENCY)
+Private Constructor ComArg(ByVal v As CURRENCY)
 	kind = 12
 	cyVal = v
 End Constructor
-Constructor ComArg(ByVal psa As SAFEARRAY Ptr)
+Private Constructor ComArg(ByVal psa As SAFEARRAY Ptr)
 	kind = 9
 	parray = psa
 End Constructor
 
+' Take over a SAFEARRAY: it is destroyed with the ComArg
+Private Function ComArgTakePsa(ByVal psa As SAFEARRAY Ptr) As ComArg
+	Dim a As ComArg
+	a.kind = 9
+	a.parray = psa
+	a.psaOwned = True
+	Return a
+End Function
+
 ' Build a byref output ComArg: points at the caller's VARIANT v (the server writes it, read v after the call)
-Function ComArgOut(ByRef v As VARIANT) As ComArg
+Private Function ComArgOut(ByRef v As VARIANT) As ComArg
 	Dim a As ComArg
 	a.kind = 11
 	a.oval = Cast(IDispatch Ptr, @v)
@@ -2527,7 +2438,7 @@ End Function
 '     dim rd() as ComVal : rng["Value"].Arr2D(rd())   ' read
 '     print rd(1,1)                          ' cast turns it into string/double/... automatically
 '   A ComVal element is a native FB value internally (strings are managed), no VariantClear/BSTR needed.
-'   Note: assigning a VARIANT element (let byval VARIANT) is a shallow copy, the source must stay valid until Set is called.
+'   Note: a VARIANT is copied, the caller still clears its own one; cast() As VARIANT returns a copy too.
 ' ============================================================================
 Type ComVal
 	' ---- in: build from any FB native, object or string pointer ----
@@ -2538,6 +2449,7 @@ Type ComVal
 	Declare Constructor(ByVal v As Double)
 	Declare Constructor(ByVal v As Boolean)
 	Declare Constructor(ByVal v As String)
+	Declare Constructor(ByRef v As WString)
 	Declare Constructor(ByVal v As ZString Ptr)
 	Declare Constructor(ByVal v As WString Ptr)
 	Declare Constructor(ByVal v As CURRENCY)
@@ -2555,6 +2467,7 @@ Type ComVal
 	Declare Operator let(ByVal v As VARIANT)
 	Declare Operator let(ByVal v As CURRENCY)
 	Declare Operator let(ByVal p As IDispatch Ptr)
+	Declare Operator let(ByRef s As WString)
 	' ---- out: FB picks the right conversion from the context ----
 	Declare Operator cast() As Long
 	Declare Operator cast() As LongInt
@@ -2566,6 +2479,9 @@ Type ComVal
 	Declare Operator cast() As VARIANT
 	Declare Operator cast() As IDispatch Ptr
 	Declare Operator cast() As ComArg        ' lets a ComVal be passed anywhere a ComArg is expected
+	' the text without the loss of a code page conversion; the reference is valid until
+	' the next call for the same ComVal or its end
+	Declare Function ToWString() ByRef As WString
 	' ---- inspection ----
 	Declare Function VT() As UShort
 	Declare Function TypeName() As String
@@ -2580,102 +2496,108 @@ Type ComVal
 	Declare Function Count() As Long           ' element count of a SAFEARRAY
 	Declare Function CopyTo(ByVal dst As Any Ptr, ByVal maxBytes As Long = 0) As Long  ' copy a SAFEARRAY into a raw FB buffer
 	arg As ComArg
+	txt As ComArg                              ' holds the text returned by ToWString
 End Type
+' Take over the VARIANT returned by a call (v is emptied)
+Declare Function ComValTake(ByRef v As VARIANT) As ComVal
 ' ---- constructors: build from any FB native, object or string pointer ----
-Constructor ComVal()
+Private Constructor ComVal()
 End Constructor
-Constructor ComVal(ByVal v As Long)
+Private Constructor ComVal(ByVal v As Long)
 	arg.kind = 1
 	arg.ival = v
 End Constructor
-Constructor ComVal(ByVal v As LongInt)
+Private Constructor ComVal(ByVal v As LongInt)
 	arg.kind = 2
 	arg.lval = v
 End Constructor
-Constructor ComVal(ByVal v As Single)
+Private Constructor ComVal(ByVal v As Single)
 	arg.kind = 3
 	arg.dval = v
 End Constructor
-Constructor ComVal(ByVal v As Double)
+Private Constructor ComVal(ByVal v As Double)
 	arg.kind = 4
 	arg.dval = v
 End Constructor
-Constructor ComVal(ByVal v As Boolean)
+Private Constructor ComVal(ByVal v As Boolean)
 	arg.kind = 5
 	arg.bval = v
 End Constructor
-Constructor ComVal(ByVal v As String)
+Private Constructor ComVal(ByVal v As String)
 	arg.kind = 6
 	arg.sval = v
 End Constructor
-Constructor ComVal(ByVal v As ZString Ptr)
+Private Constructor ComVal(ByVal v As ZString Ptr)
 	arg.kind = 6
 	If (v <> NULL) Then arg.sval = *v Else arg.sval = ""
 End Constructor
-Constructor ComVal(ByVal v As WString Ptr)
+Private Constructor ComVal(ByVal v As WString Ptr)
 	arg.kind = 6
-	If (v <> NULL) Then arg.sval = *v Else arg.sval = ""
+	If (v <> NULL) Then arg = *v Else arg.sval = ""
 End Constructor
-Constructor ComVal(ByVal v As CURRENCY)
+Private Constructor ComVal(ByRef v As WString)
+	arg = v
+End Constructor
+Private Constructor ComVal(ByVal v As CURRENCY)
 	arg.kind = 12
 	arg.cyVal = v
 End Constructor
-Constructor ComVal(ByVal v As VARIANT)
-	arg.kind = 7
-	arg.vval = v
+Private Constructor ComVal(ByVal v As VARIANT)
+	arg = v
 End Constructor
-Constructor ComVal(ByVal p As VARIANT Ptr)
+Private Constructor ComVal(ByVal p As VARIANT Ptr)
 	If (p <> NULL) Then
-		arg.kind = 7
-		arg.vval = *p
+		arg = *p
 	End If
 End Constructor
-Constructor ComVal(ByVal p As IDispatch Ptr)
+Private Constructor ComVal(ByVal p As IDispatch Ptr)
 	arg.kind = 8
 	arg.oval = p
 End Constructor
-Constructor ComVal(ByVal psa As SAFEARRAY Ptr)
+Private Constructor ComVal(ByVal psa As SAFEARRAY Ptr)
 	arg.kind = 9
 	arg.parray = psa
 End Constructor
 
-Operator ComVal.let(ByVal v As Long)
+Private Operator ComVal.let(ByVal v As Long)
 	arg.kind = 1
 	arg.ival = v
 End Operator
-Operator ComVal.let(ByVal v As LongInt)
+Private Operator ComVal.let(ByVal v As LongInt)
 	arg.kind = 2
 	arg.lval = v
 End Operator
-Operator ComVal.let(ByVal v As Single)
+Private Operator ComVal.let(ByVal v As Single)
 	arg.kind = 3
 	arg.dval = v
 End Operator
-Operator ComVal.let(ByVal v As Double)
+Private Operator ComVal.let(ByVal v As Double)
 	arg.kind = 4
 	arg.dval = v
 End Operator
-Operator ComVal.let(ByVal v As Boolean)
+Private Operator ComVal.let(ByVal v As Boolean)
 	arg.kind = 5
 	arg.bval = v
 End Operator
-Operator ComVal.let(ByVal s As String)
+Private Operator ComVal.let(ByVal s As String)
 	arg.kind = 6
 	arg.sval = s
 End Operator
-Operator ComVal.let(ByVal v As VARIANT)
-	arg.kind = 7
-	arg.vval = v
+Private Operator ComVal.let(ByVal v As VARIANT)
+	arg = v
 End Operator
-Operator ComVal.let(ByVal v As CURRENCY)
+Private Operator ComVal.let(ByRef s As WString)
+	arg = s
+End Operator
+Private Operator ComVal.let(ByVal v As CURRENCY)
 	arg.kind = 12
 	arg.cyVal = v
 End Operator
-Operator ComVal.let(ByVal p As IDispatch Ptr)
+Private Operator ComVal.let(ByVal p As IDispatch Ptr)
 	arg.kind = 8
 	arg.oval = p
 End Operator
-Operator ComVal.cast() As Long
+Private Operator ComVal.cast() As Long
 	Select Case arg.kind
 		Case 1 : Return arg.ival
 		Case 2 : Return arg.lval
@@ -2686,7 +2608,7 @@ Operator ComVal.cast() As Long
 	End Select
 	Return 0
 End Operator
-Operator ComVal.cast() As LongInt
+Private Operator ComVal.cast() As LongInt
 	Select Case arg.kind
 		Case 1 : Return arg.ival
 		Case 2 : Return arg.lval
@@ -2697,7 +2619,7 @@ Operator ComVal.cast() As LongInt
 	End Select
 	Return 0
 End Operator
-Operator ComVal.cast() As Single
+Private Operator ComVal.cast() As Single
 	Select Case arg.kind
 		Case 1 : Return arg.ival
 		Case 2 : Return arg.lval
@@ -2708,7 +2630,7 @@ Operator ComVal.cast() As Single
 	End Select
 	Return 0
 End Operator
-Operator ComVal.cast() As Double
+Private Operator ComVal.cast() As Double
 	Select Case arg.kind
 		Case 1 : Return arg.ival
 		Case 2 : Return arg.lval
@@ -2719,7 +2641,7 @@ Operator ComVal.cast() As Double
 	End Select
 	Return 0
 End Operator
-Operator ComVal.cast() As Boolean
+Private Operator ComVal.cast() As Boolean
 	Select Case arg.kind
 		Case 1 : Return (arg.ival <> 0)
 		Case 2 : Return (arg.lval <> 0)
@@ -2730,7 +2652,7 @@ Operator ComVal.cast() As Boolean
 	End Select
 	Return False
 End Operator
-Operator ComVal.cast() As String
+Private Operator ComVal.cast() As String
 	Select Case arg.kind
 		Case 1 : Return Str(arg.ival)
 		Case 2 : Return Str(arg.lval)
@@ -2745,7 +2667,7 @@ Operator ComVal.cast() As String
 	End Select
 	Return ""
 End Operator
-Operator ComVal.cast() As CURRENCY
+Private Operator ComVal.cast() As CURRENCY
 	Select Case arg.kind
 		Case 12 : Return arg.cyVal
 	End Select
@@ -2753,8 +2675,32 @@ Operator ComVal.cast() As CURRENCY
 	Return zeroCcy
 End Operator
 
+Private Function ComValTake(ByRef v As VARIANT) As ComVal
+	Dim c As ComVal
+	c.arg.kind = 7
+	c.arg.vval = v
+	v.vt = VT_EMPTY
+	Return c
+End Function
+
+Private Function ComVal.ToWString() ByRef As WString
+	Static emptyText As WString * 2
+	If (arg.kind = 7) AndAlso (arg.vval.vt = VT_BSTR) Then
+		If (arg.vval.bstrVal <> NULL) Then Return *Cast(WString Ptr, arg.vval.bstrVal)
+		Return emptyText
+	End If
+	VariantClear(@txt.vval)
+	txt.kind = 7
+	If (arg.kind = 7) AndAlso ((arg.vval.vt And VT_BYREF) <> 0) Then
+		VariantCopyInd(@txt.vval, @arg.vval)
+	End If
+	If (txt.vval.vt <> VT_BSTR) Then txt = WStr(Cast(String, This))
+	If (txt.vval.bstrVal = NULL) Then Return emptyText
+	Return *Cast(WString Ptr, txt.vval.bstrVal)
+End Function
+
 ' ---- inspection: look at a value without converting it ----
-Function ComVal.VT() As UShort
+Private Function ComVal.VT() As UShort
 	Select Case arg.kind
 		Case 1 : Return VT_I4
 		Case 2 : Return VT_I8
@@ -2772,7 +2718,7 @@ Function ComVal.VT() As UShort
 	End Select
 	Return VT_EMPTY
 End Function
-Function ComVal.TypeName() As String
+Private Function ComVal.TypeName() As String
 	If (Missing()) Then Return "Missing"
 	If ((VT() And VT_ARRAY) <> 0) Then Return "Array(" & Count() & ")"
 	Select Case (VT() And VT_TYPEMASK)
@@ -2793,31 +2739,31 @@ Function ComVal.TypeName() As String
 	End Select
 	Return "Variant"
 End Function
-Function ComVal.IsEmpty() As Boolean
+Private Function ComVal.IsEmpty() As Boolean
 	If (arg.kind = 7) Then Return ((arg.vval.vt And VT_TYPEMASK) = VT_EMPTY)
 	Return (arg.kind = 0)
 End Function
-Function ComVal.IsNull() As Boolean
+Private Function ComVal.IsNull() As Boolean
 	If (arg.kind = 7) Then Return ((arg.vval.vt And VT_TYPEMASK) = VT_NULL)
 	Return False
 End Function
-Function ComVal.IsObj() As Boolean
+Private Function ComVal.IsObj() As Boolean
 	If (arg.kind = 8) Then Return (arg.oval <> NULL)
 	If (arg.kind = 7) Then Return ((arg.vval.vt And VT_TYPEMASK) = VT_DISPATCH)
 	Return False
 End Function
-Function ComVal.IsArray() As Boolean
+Private Function ComVal.IsArray() As Boolean
 	If (arg.kind = 9) Then Return (arg.parray <> NULL)
 	If (arg.kind = 7) Then Return ((arg.vval.vt And VT_ARRAY) <> 0)
 	Return False
 End Function
-Function ComVal.Missing() As Boolean
+Private Function ComVal.Missing() As Boolean
 	Return (arg.kind = 10)
 End Function
 
 ' ---- pointer interop ----
 ' Raw pointer carried inside the value: an object pointer, a byref slot, or SAFEARRAY data.
-Function ComVal.RawPtr() As Any Ptr
+Private Function ComVal.RawPtr() As Any Ptr
 	Select Case arg.kind
 		Case 8, 11, 13 : Return arg.oval
 		Case 9 : Return Data()
@@ -2831,13 +2777,13 @@ Private Function comval_psa(ByRef c As ComVal) As SAFEARRAY Ptr
 	Return NULL
 End Function
 ' Direct pointer to the SAFEARRAY payload -- no copy, valid while this ComVal is alive.
-Function ComVal.Data() As Any Ptr
+Private Function ComVal.Data() As Any Ptr
 	Dim psa As SAFEARRAY Ptr = comval_psa(This)
 	If (psa <> NULL) Then Return psa->pvData
 	Return NULL
 End Function
 ' Element count of a SAFEARRAY (total across all dimensions).
-Function ComVal.Count() As Long
+Private Function ComVal.Count() As Long
 	Dim psa As SAFEARRAY Ptr = comval_psa(This)
 	If (psa = NULL) Then Return 0
 	Dim nd As Long = SafeArrayGetDim(psa)
@@ -2854,7 +2800,7 @@ End Function
 ' Copy the SAFEARRAY payload into a raw FB buffer -- the pointer bridge out of COM.
 '   dim buf(0 to 99) as byte : v.CopyTo(@buf(0), 100)
 ' Returns the number of bytes copied, or -1 when the value is not an array.
-Function ComVal.CopyTo(ByVal dst As Any Ptr, ByVal maxBytes As Long = 0) As Long
+Private Function ComVal.CopyTo(ByVal dst As Any Ptr, ByVal maxBytes As Long = 0) As Long
 	Dim psa As SAFEARRAY Ptr = comval_psa(This)
 	Dim p As Any Ptr = Data()
 	If (p = NULL) OrElse (dst = NULL) OrElse (psa = NULL) Then Return -1
@@ -2874,7 +2820,7 @@ End Function
 
 ' Missing argument sentinel: pass ComMiss() to mean "this argument was not supplied" (becomes VT_ERROR/DISP_E_PARAMNOTFOUND).
 ' Useful to skip a middle optional argument: obj.Invoke("Foo", "a", ComMiss, "c")
-Function ComMiss() As ComArg
+Private Function ComMiss() As ComArg
 	Dim r As ComArg
 	r.kind = 10
 	Return r
@@ -2901,15 +2847,15 @@ Type ComNA
 	Declare Constructor(ByVal a As ComArg)
 	Declare Constructor(ByVal n As String, ByVal a As ComArg)
 End Type
-Constructor ComNA()
+Private Constructor ComNA()
 	name = ""
 	arg = ComArg()
 End Constructor
-Constructor ComNA(ByVal a As ComArg)
+Private Constructor ComNA(ByVal a As ComArg)
 	name = ""
 	arg = a
 End Constructor
-Constructor ComNA(ByVal n As String, ByVal a As ComArg)
+Private Constructor ComNA(ByVal n As String, ByVal a As ComArg)
 	name = n
 	arg = a
 End Constructor
@@ -2925,18 +2871,18 @@ End Constructor
 '   Positional argument: NamedPos("First") or simply ComNA("First")
 '   Note: takes a ComArg and passes it straight through, avoiding ambiguous implicit VARIANT conversion
 ' ============================================================================
-Function Named(ByVal n As String, ByVal a As ComArg) As ComNA
+Private Function Named(ByVal n As String, ByVal a As ComArg) As ComNA
 	Return ComNA(n, a)
 End Function
 ' Positional argument shorthand
-Function NamedPos(ByVal a As ComArg) As ComNA
+Private Function NamedPos(ByVal a As ComArg) As ComNA
 	Return ComNA(a)
 End Function
 
 ' ComArg -> VARIANT (the caller must VariantClear the result; strings/objects are independent references)
 Namespace ComImpl
 
-Function ComArgToVariant(ByRef a As ComArg) As VARIANT
+Private Function ComArgToVariant(ByRef a As ComArg) As VARIANT
 	Dim v As VARIANT
 	VariantInit(@v)
 	Select Case a.kind
@@ -2966,7 +2912,9 @@ Function ComArgToVariant(ByRef a As ComArg) As VARIANT
 			If (a.oval <> NULL) Then a.oval->lpVtbl->AddRef(a.oval)
 		Case 9
 			If (a.parray <> NULL) Then
-				v.vt = VT_ARRAY Or VT_VARIANT
+				Dim elemVt As VARTYPE = VT_VARIANT
+				SafeArrayGetVartype(a.parray, @elemVt)
+				v.vt = VT_ARRAY Or elemVt
 				' SafeArrayCopy makes sure the VARIANT owns an independent copy, so VariantClear cannot damage the original array
 				If (SafeArrayCopy(a.parray, @v.parray) <> S_OK) Then
 					v.vt = VT_EMPTY
@@ -3000,23 +2948,8 @@ End Function
 
 ' Fixed size ComArg array (natural order) -> reversed VARIANT array -> Invoke
 	' pResult: result output (pass NULL for a property write); returns the HRESULT of Invoke
-	Public Function Com_invokeArgs(ByVal o As IDispatch Ptr, ByVal pname As String, ByVal flags As UINT, ByVal pArgv As ComArg Ptr, ByVal n As Long, ByVal pResult As VARIANT Ptr) As HRESULT
+	Private Function Com_invokeArgsId(ByVal o As IDispatch Ptr, ByVal id As DISPID, ByVal flags As UINT, ByVal pArgv As ComArg Ptr, ByVal n As Long, ByVal pResult As VARIANT Ptr) As HRESULT
 		If (pResult <> NULL) Then VariantInit(pResult)
-		If (o = NULL) Then
-			ComLastError.hr = E_FAIL
-			ComLastError.description = "ComObject is null"
-			ComRaiseError(E_FAIL)
-			g_comLastHr = E_FAIL
-			Return E_FAIL
-		End If
-		Dim id As DISPID = Com_memberId(o, pname)
-		If (id = DISPID_UNKNOWN) Then
-			ComLastError.hr = E_FAIL
-			ComLastError.description = "Member not found: " & pname
-			ComRaiseError(E_FAIL)
-			g_comLastHr = E_FAIL
-			return E_FAIL
-		end if
 		if (n = 0) then
 
 			return Com_invoke(o, id, flags, NULL, 0, pResult)
@@ -3052,36 +2985,39 @@ End Function
 		return hr
 	end function
 	
-' Dual interface smart wrapper around Com_invokeArgs:
-	' look up the global cache first (filled by Com_memberId); currently this always falls back to Com_invokeArgs (IDispatch::Invoke).
-	' The DISPID cache already removes repeated GetIDsOfNames calls, which is the main performance win.
-	' Direct vtable dispatch has to match native COM method signatures (BSTR*, long*, and so on),
-	' which is beyond this generic VARIANT based wrapper, so it is left for a future enhancement.
-		public function Com_invokeArgsSmart(byval o as IDispatch ptr, byval pname as string, byval flags as UINT, byval pArgv as ComArg ptr, byval n as long, byval pResult as VARIANT ptr) as HRESULT
-			' Com_memberId does GetIDsOfNames + dual interface detection + global cache insertion
+	' Call a member by its name: resolve the DISPID once, then invoke it
+		Private function Com_invokeArgsSmart(byval o as IDispatch ptr, byref pname as string, byval flags as UINT, byval pArgv as ComArg ptr, byval n as long, byval pResult as VARIANT ptr) as HRESULT
+			if (o = NULL) then
+				if (pResult <> NULL) then VariantInit(pResult)
+				ComLastError.hr = E_FAIL
+				ComLastError.description = "ComObject is null"
+				ComRaiseError(E_FAIL)
+				g_comLastHr = E_FAIL
+				return E_FAIL
+			end if
 			dim id as DISPID = Com_memberId(o, pname)
 			if (id = DISPID_UNKNOWN) then
 				if (pResult <> NULL) then VariantInit(pResult)
 				ComLastError.hr = E_FAIL
-			ComLastError.description = "Member not found: " & pname
-			ComRaiseError(E_FAIL)
-			g_comLastHr = E_FAIL
-			return E_FAIL
-		end if
-			' always fall back to the IDispatch::Invoke path (type safe; vtable dispatch needs native type signatures)
+				ComLastError.description = "Member not found: " & pname
+				ComRaiseError(E_FAIL)
+				g_comLastHr = E_FAIL
+				return E_FAIL
+			end if
 			' VBA/VB behavior: when a member is not found, retry automatically with other flag combinations
 			'   pure METHOD fails -> METHOD|PROPERTYGET (some servers only accept the combined flags)
 			'   pure PROPERTYGET fails -> PROPERTYGET|METHOD (the member is really a Function, e.g. VBScript classes)
 			'   the snapshot is taken before the first call: if a retry succeeds, all traces of the first failure are erased
 			' Word/Office servers raise DISP_E_EXCEPTION ("Item is not a property") for a
 			' method-style Item called with a pure PROPERTYGET instead of MEMBERNOTFOUND,
-			' so the retry must trigger on EXCEPTION too
+			' so the retry must trigger on EXCEPTION too. A method which raised an
+			' exception is not called again: it has already run, e.g. saved a file
 			dim saved as ComErrorInfo = ComLastError
 			dim savedErrNum as long = ComErr.Number
 			dim savedErrDesc as string = ComErr.Description
 			dim savedErrSrc as string = ComErr.Source
-			dim hr as HRESULT = Com_invokeArgs(o, pname, flags, pArgv, n, pResult)
-			if (hr = DISP_E_MEMBERNOTFOUND) orelse (hr = DISP_E_EXCEPTION) then
+			dim hr as HRESULT = Com_invokeArgsId(o, id, flags, pArgv, n, pResult)
+			if (hr = DISP_E_MEMBERNOTFOUND) orelse ((hr = DISP_E_EXCEPTION) andalso ((flags and (DISPATCH_METHOD or DISPATCH_PROPERTYGET)) = DISPATCH_PROPERTYGET)) then
 				dim fl as UINT = (flags and (DISPATCH_METHOD or DISPATCH_PROPERTYGET))
 				dim f2 as UINT = 0
 				if (fl = DISPATCH_METHOD) then
@@ -3090,7 +3026,7 @@ End Function
 					f2 = flags or DISPATCH_METHOD
 				end if
 				if (f2 <> 0) then
-					hr = Com_invokeArgs(o, pname, f2, pArgv, n, pResult)
+					hr = Com_invokeArgsId(o, id, f2, pArgv, n, pResult)
 					if (hr = S_OK) then
 						ComLastError = saved   ' retry succeeded, erase all traces of the first failure
 						ComErr.Number = savedErrNum : ComErr.Description = savedErrDesc : ComErr.Source = savedErrSrc
@@ -3209,7 +3145,7 @@ private function Com_invokeNamedDp(byval o as IDispatch ptr, byval memid as DISP
 	dp.rgvarg = iif(nArgs > 0, pArgs, NULL)
 	dim as EXCEPINFO ex
 	dim as UINT uErr
-	dim as HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, LOCALE_SYSTEM_DEFAULT, flags, @dp, pResult, @ex, @uErr)
+	dim as HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, ComLocale, flags, @dp, pResult, @ex, @uErr)
 	if (hr = DISP_E_EXCEPTION) then
 		ComLastError.hr = hr
 		ComLastError.scode = ex.scode
@@ -3246,7 +3182,7 @@ private function Com_invokePutNamed(byval o as IDispatch ptr, byval memid as DIS
 	dp.rgvarg = iif(nArgs > 0, pArgs, NULL)
 	dim as EXCEPINFO ex
 	dim as UINT uErr
-	dim as HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, LOCALE_SYSTEM_DEFAULT, DISPATCH_PROPERTYPUT, @dp, pResult, @ex, @uErr)
+	dim as HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, ComLocale, DISPATCH_PROPERTYPUT, @dp, pResult, @ex, @uErr)
 	deallocate(full)
 	if (hr = DISP_E_EXCEPTION) then
 		ComLastError.hr = hr
@@ -3266,11 +3202,11 @@ end function
 end namespace
 
 ' ---- ComVal -> VARIANT / IDispatch (needs ComArgToVariant, so defined here) ----
-operator ComVal.cast() as VARIANT
-	if (arg.kind = 7) then return arg.vval
+Private operator ComVal.cast() as VARIANT
+	' an independent value: the caller clears it with VariantClear
 	return ComImpl.ComArgToVariant(arg)
 end operator
-operator ComVal.cast() as IDispatch ptr
+Private operator ComVal.cast() as IDispatch ptr
 	select case arg.kind
 		case 8 : return arg.oval
 		case 7 : if ((arg.vval.vt and VT_TYPEMASK) = VT_DISPATCH) then return arg.vval.pdispVal
@@ -3279,7 +3215,7 @@ operator ComVal.cast() as IDispatch ptr
 end operator
 
 ' ComVal -> ComArg: lets a unified value be passed anywhere an argument is expected.
-operator ComVal.cast() as ComArg
+Private operator ComVal.cast() as ComArg
 	return arg
 end operator
 
@@ -3293,7 +3229,7 @@ end operator
 '   dim row as long : grid.Invoke("GetRow", ComRef(@row))   ' defaults to VT_I4
 '   dim d as double : obj.Invoke("GetVal", ComRef(@d, VT_R8))
 ' Note: FreeBasic cannot overload on pointer types, so the VT is an explicit argument.
-function ComRef(byval p as any ptr, byval vt as ushort = VT_I4) as ComArg
+Private function ComRef(byval p as any ptr, byval vt as ushort = VT_I4) as ComArg
 	dim a as ComArg
 	if (p = NULL) then return a
 	if (vt = VT_VARIANT) then
@@ -3309,7 +3245,7 @@ end function
 ' Publish a raw FB buffer to COM as a one dimensional SAFEARRAY.
 '   dim buf(0 to 99) as byte
 '   obj.Put("Data", ComWrap(@buf(0), 100, VT_UI1))
-function ComWrap(byval p as any ptr, byval nElems as long, byval vt as ushort = VT_UI1) as ComVal
+Private function ComWrap(byval p as any ptr, byval nElems as long, byval vt as ushort = VT_UI1) as ComVal
 	dim r as ComVal
 	if (p = NULL) orelse (nElems <= 0) then return r
 	dim b as SAFEARRAYBOUND
@@ -3319,6 +3255,7 @@ function ComWrap(byval p as any ptr, byval nElems as long, byval vt as ushort = 
 	if (psa = NULL) then return r
 	r.arg.kind = 9
 	r.arg.parray = psa
+	r.arg.psaOwned = true
 	dim dst as any ptr = NULL
 	if (SafeArrayAccessData(psa, @dst) = S_OK) then
 		memcpy(dst, p, nElems * psa->cbElements)
@@ -3342,7 +3279,7 @@ end sub
 
 ' Build a SAFEARRAY(VT_VARIANT) from an FB array; supports 1-D (one row) and 2-D (rows x columns)
 #macro MAKE_PSA_FN(NAME, ATYPE, PUT1D, PUT2D)
-function NAME Overload (a() as ATYPE) as SAFEARRAY ptr
+Private function NAME Overload (a() as ATYPE) as SAFEARRAY ptr
 	dim r1 as long = lbound(a, 1)
 	dim r2 as long = ubound(a, 1)
 	dim c1 as long = lbound(a, 2)
@@ -3401,42 +3338,43 @@ end namespace
 
 ' Arrays are unified on the ComVal element kind -- build m() as ComVal and pass it directly.
 ' The only remaining array constructor is the raw ComArg array (already-marshalled per-element values).
-constructor ComArg(ca() as ComArg)
+Private constructor ComArg(ca() as ComArg)
 	kind = 9
 	parray = ComImpl.ComArrToPsa(ca())
+	psaOwned = True
 end constructor
 
 ' ComArg array assignment (zero ceremony mixed writes): m(1,1) = 1.5 / m(1,2) = "s12" / m(1,3) = true ...
 ' operator let picks the type automatically (same as the matching constructor); an unassigned element is kind 0 = VT_EMPTY.
-operator ComArg.let(byval v as long)
+Private operator ComArg.let(byval v as long)
 	kind = 1
 	ival = v
 end operator
-operator ComArg.let(byval v as longint)
+Private operator ComArg.let(byval v as longint)
 	kind = 2
 	lval = v
 end operator
-operator ComArg.let(byval v as single)
+Private operator ComArg.let(byval v as single)
 	kind = 3
 	dval = v
 end operator
-operator ComArg.let(byval v as double)
+Private operator ComArg.let(byval v as double)
 	kind = 4
 	dval = v
 end operator
-operator ComArg.let(byval v as boolean)
+Private operator ComArg.let(byval v as boolean)
 	kind = 5
 	bval = v
 end operator
-operator ComArg.let(byval s as string)
+Private operator ComArg.let(byval s as string)
 	kind = 6
 	sval = s
 end operator
-operator ComArg.let(byval v as VARIANT)
+Private operator ComArg.let(byval v as VARIANT)
 	kind = 7
-	vval = v
+	VariantCopy(@vval, @v)
 end operator
-operator ComArg.let(byval v as CURRENCY)
+Private operator ComArg.let(byval v as CURRENCY)
 	kind = 12
 	cyVal = v
 end operator
@@ -3524,6 +3462,13 @@ end sub
 private dim shared gComChainArg(0 to 31) as ComArg
 private dim shared gComChainArgN as long = 0
 
+Private sub ComChainArgsClear()
+	for i as long = 0 to 31
+		gComChainArg(i) = ComArg()
+	next
+	gComChainArgN = 0
+end sub
+
 private function ComChainIsArgTok(byref k as string) as boolean
 	return (k = "A" orelse k = "S" orelse k = "D" orelse k = "B" orelse k = "G" orelse k = "E")
 end function
@@ -3575,12 +3520,14 @@ type ComChain
 		declare operator let(byval v as double)
 		declare operator let(byval v as boolean)
 		declare operator let(byval v as string)
+		declare operator let(byref v as WString)
 		declare operator let(byval v as VARIANT)
 		declare operator let(byval p as IDispatch ptr)
 		declare sub Set(byval v as long)
 		declare sub Set(byval v as double)
 		declare sub Set(byval v as boolean)
 		declare sub Set(byval v as string)
+		declare sub Set(byref v as WString)
 		declare sub Set(byval v as VARIANT)
 		declare sub Set(byval p as IDispatch ptr)
 declare sub Set(ca() as ComArg)
@@ -3592,6 +3539,9 @@ declare sub Arr2D(a() as ComVal)
 		declare operator cast() as boolean
 		declare operator cast() as string
 		declare operator cast() as ComVal
+		' the result as a ComVal: Dim v As ComVal = <chain> goes through the String
+		' conversion, this one keeps the type and the Unicode text
+		declare function Value() as ComVal
 end type
 
 ' ============================================================================
@@ -3756,6 +3706,7 @@ type ComObject
 		declare operator let(byval v as double)
 		declare operator let(byval v as boolean)
 		declare operator let(byval v as string)
+		declare operator let(byref v as WString)
 		declare operator let(byval v as VARIANT)
 		declare operator let(byval p as IDispatch ptr)
 		declare operator cast() as long
@@ -3779,7 +3730,7 @@ type ComObject
 	end type
 
 	' object reference argument: kind = 8 (marshalled as VT_BYREF|VT_VARIANT)
-	operator ComObject.cast() as ComArg
+	Private operator ComObject.cast() as ComArg
 		dim a as ComArg
 		if (disp = NULL) then return a
 		a.kind = 8
@@ -3815,7 +3766,7 @@ end function
 ' CreateObject and two module-level functions may not share the name (standalone
 ' com.bi users keep the VBA form; define __FB_COM_IN_MFF__ nowhere yourself)
 #ifndef __FB_COM_IN_MFF__
-function CreateObject(byval progid as string) as ComObject
+Private function CreateObject(byval progid as string) as ComObject
 	dim r as ComObject
 	r.Create(progid)
 	return r
@@ -3827,7 +3778,7 @@ end function
 ' ComGetObject("", "Excel.Application")  -- attach to an already running Excel
 ' ComGetObject("C:\doc.xlsx")          -- open a file and return the OLE object
 ' ComGetObject("C:\doc.xlsx", "Excel.Sheet") -- open a file with an explicit class
-function ComGetObject(byval pathname as string, byval progid as string = "") as ComObject
+Private function ComGetObject(byval pathname as string, byval progid as string = "") as ComObject
 	dim result as ComObject
 	' ProgID only (no path): try to attach to a running instance
 	if (len(pathname) = 0) andalso (len(progid) > 0) then
@@ -4004,22 +3955,7 @@ end function
 ' ============================================================================
 private sub ComObjectTryDefaultPut(byval disp as IDispatch ptr, byval v as ComArg)
 	if (disp = NULL) then return
-	' convert the ComArg into a VARIANT
-	dim vVar as VARIANT
-	VariantInit(@vVar)
-	' ComArg to VARIANT conversion: simplified here, only the common types are supported
-	select case v.kind
-		case 1: vVar.vt = VT_I4 : vVar.lVal = v.ival
-		case 2: vVar.vt = VT_I8 : vVar.llVal = v.lval
-		case 3: vVar.vt = VT_R4 : vVar.fltVal = v.dval
-		case 4: vVar.vt = VT_R8 : vVar.dblVal = v.dval
-		case 5: vVar.vt = VT_BOOL : vVar.boolVal = iif(v.bval, -1, 0)
-		case 6: vVar.vt = VT_BSTR : vVar.bstrVal = ComImpl.ComToBstr(v.sval)
-		case 7: vVar = v.vval
-		case 8: vVar.vt = VT_DISPATCH : vVar.pdispVal = v.oval
-		case 9: vVar.vt = VT_ARRAY or VT_VARIANT : SafeArrayCopy(v.parray, @vVar.parray)
-		case else: vVar.vt = VT_EMPTY
-	end select
+	dim vVar as VARIANT = ComImpl.ComArgToVariant(v)
 	dim rv as VARIANT
 	VariantInit(@rv)
 	ComImpl.Com_invoke(disp, 0, DISPATCH_PROPERTYPUT, @vVar, 1, @rv)
@@ -4035,43 +3971,46 @@ private function ComObjectTryDefaultGet(byval disp as IDispatch ptr) as VARIANT
 	ComTryDefault(src, r)   ' includes the PROPERTYGET -> METHOD|PROPERTYGET -> METHOD fallback ladder
 	return r
 end function
-operator ComObject.let(byval v as long)
+Private operator ComObject.let(byval v as long)
 	ComObjectTryDefaultPut(this.Handle, ComArg(v))
 end operator
-operator ComObject.let(byval v as double)
+Private operator ComObject.let(byval v as double)
 	ComObjectTryDefaultPut(this.Handle, ComArg(v))
 end operator
-operator ComObject.let(byval v as boolean)
+Private operator ComObject.let(byval v as boolean)
 	ComObjectTryDefaultPut(this.Handle, ComArg(v))
 end operator
-operator ComObject.let(byval v as string)
+Private operator ComObject.let(byval v as string)
 	ComObjectTryDefaultPut(this.Handle, ComArg(v))
 end operator
-operator ComObject.let(byval v as VARIANT)
+Private operator ComObject.let(byref v as WString)
 	ComObjectTryDefaultPut(this.Handle, ComArg(v))
 end operator
-operator ComObject.let(byval p as IDispatch ptr)
+Private operator ComObject.let(byval v as VARIANT)
+	ComObjectTryDefaultPut(this.Handle, ComArg(v))
+end operator
+Private operator ComObject.let(byval p as IDispatch ptr)
 	ComObjectTryDefaultPut(this.Handle, ComArg(p))
 end operator
-operator ComObject.cast() as long
+Private operator ComObject.cast() as long
 	dim v as VARIANT = ComObjectTryDefaultGet(this.Handle)
 	dim r as long = VarToInt(v)
 	VariantClear(@v)
 	return r
 end operator
-operator ComObject.cast() as double
+Private operator ComObject.cast() as double
 	dim v as VARIANT = ComObjectTryDefaultGet(this.Handle)
 	dim r as double = VarToNum(v)
 	VariantClear(@v)
 	return r
 end operator
-operator ComObject.cast() as boolean
+Private operator ComObject.cast() as boolean
 	dim v as VARIANT = ComObjectTryDefaultGet(this.Handle)
 	dim r as boolean = VarToBool(v)
 	VariantClear(@v)
 	return r
 end operator
-operator ComObject.cast() as string
+Private operator ComObject.cast() as string
 	dim v as VARIANT = ComObjectTryDefaultGet(this.Handle)
 	dim r as string = VarToStr(v)
 	VariantClear(@v)
@@ -4083,25 +4022,25 @@ end operator
 '   SetObj: object reference assignment (Set semantics) - adopts/copies the IDispatch pointer
 '   LetValue: value assignment (Let semantics) - writes the default member (same as operator let)
 ' ============================================================================
-sub ComObject.SetObj(byval o as IDispatch ptr, byval takeOwnership as boolean = true)
+Private sub ComObject.SetObj(byval o as IDispatch ptr, byval takeOwnership as boolean = true)
 	this.Attach(o, takeOwnership)
 end sub
-sub ComObject.SetObj(byref o as ComObject)
+Private sub ComObject.SetObj(byref o as ComObject)
 	this.Attach(o.Handle, false)  ' copies the reference, ownership is not transferred
 end sub
-sub ComObject.LetValue(byval v as VARIANT)
+Private sub ComObject.LetValue(byval v as VARIANT)
 	this = v  ' reuse the default member operator let(VARIANT)
 end sub
-sub ComObject.LetValue(byval v as long)
+Private sub ComObject.LetValue(byval v as long)
 	this = v
 end sub
-sub ComObject.LetValue(byval v as double)
+Private sub ComObject.LetValue(byval v as double)
 	this = v
 end sub
-sub ComObject.LetValue(byval v as boolean)
+Private sub ComObject.LetValue(byval v as boolean)
 	this = v
 end sub
-sub ComObject.LetValue(byval v as string)
+Private sub ComObject.LetValue(byval v as string)
 	this = v
 end sub
 
@@ -4114,22 +4053,22 @@ end sub
 ' ============================================================================
 #ifndef __FB_COM_IN_MFF__
 ' IsNothing: the object is empty (NULL IDispatch)
-function IsNothing(byref o as ComObject) as boolean
+Private function IsNothing(byref o as ComObject) as boolean
 	return (o.Handle = NULL)
 end function
 
 ' IsEmpty: the VARIANT is VT_EMPTY
-function IsEmpty(byval v as VARIANT) as boolean
+Private function IsEmpty(byval v as VARIANT) as boolean
 	return (v.vt = VT_EMPTY)
 end function
 
 ' VarType: returns the VARENUM integer (compatible with VBA VarType)
-function VarType(byval v as VARIANT) as ushort
+Private function VarType(byval v as VARIANT) as ushort
 	return v.vt
 end function
 
 ' TypeName: returns the type name string (scalar VARIANT)
-function TypeName(byval v as VARIANT) as string
+Private function TypeName(byval v as VARIANT) as string
 	select case v.vt
 		case VT_EMPTY: return "Empty"
 		case VT_NULL: return "Null"
@@ -4155,23 +4094,23 @@ function TypeName(byval v as VARIANT) as string
 end function
 
 ' TypeNameObj: for a ComObject (returns "Object" or "Nothing")
-function TypeNameObj(byref o as ComObject) as string
+Private function TypeNameObj(byref o as ComObject) as string
 	if (o.Handle = NULL) then return "Nothing"
 	return "Object"
 end function
 
 ' IsObject: the VARIANT holds an object (VT_DISPATCH / VT_UNKNOWN)
-function IsObject(byval v as VARIANT) as boolean
+Private function IsObject(byval v as VARIANT) as boolean
 	return (v.vt = VT_DISPATCH) orelse (v.vt = VT_UNKNOWN)
 end function
 
 ' IsNull: the VARIANT is VT_NULL
-function IsNull(byval v as VARIANT) as boolean
+Private function IsNull(byval v as VARIANT) as boolean
 	return (v.vt = VT_NULL)
 end function
 
 ' IsArray: the VARIANT holds an array
-function IsArray(byval v as VARIANT) as boolean
+Private function IsArray(byval v as VARIANT) as boolean
 	return ((v.vt and VT_ARRAY) <> 0)
 end function
 #endif ' __FB_COM_IN_MFF__ (the VBA-style diagnostics above)
@@ -4203,7 +4142,7 @@ end sub
 
 ' Copy constructor: shares the underlying COM reference (AddRef), both sides release once, no double Release
 
-constructor ComObject(byref rhs as ComObject)
+Private constructor ComObject(byref rhs as ComObject)
 		disp = rhs.disp
 		owned = rhs.owned
 		if (owned) andalso (disp <> NULL) then disp->lpVtbl->AddRef(disp)
@@ -4211,20 +4150,20 @@ constructor ComObject(byref rhs as ComObject)
 end constructor
 
 
-constructor ComObject()
+Private constructor ComObject()
 		disp = NULL
 		owned = false
 		ComRegAdd(@this)
 	end constructor
 	
-	constructor ComObject(byval progid as string)
+	Private constructor ComObject(byval progid as string)
 		disp = NULL
 		owned = false
 		Create(progid)
 		ComRegAdd(@this)
 	end constructor
 	
-	constructor ComObject(byval o as IDispatch ptr, byval takeOwnership as boolean = true)
+	Private constructor ComObject(byval o as IDispatch ptr, byval takeOwnership as boolean = true)
 		disp = NULL
 		owned = false
 		Attach(o, takeOwnership)
@@ -4233,7 +4172,7 @@ constructor ComObject()
 	
 	' steal the object out of a VARIANT returned by Get/Invoke (takes pdispVal and empties v;
 	'   do not VariantClear v afterwards or it is a double release; a non-object result yields an empty ComObject)
-	constructor ComObject(byref v as VARIANT)
+	Private constructor ComObject(byref v as VARIANT)
 		disp = NULL
 		owned = false
 		if (v.vt = VT_DISPATCH) andalso (v.pdispVal <> NULL) then
@@ -4251,12 +4190,16 @@ constructor ComObject()
 	' build a ComObject straight out of a ComVal (object result): steal the dispatch
 	'   pointer out of the ComVal and empty it; a non-object ComVal yields an empty ComObject.
 	'   dim wb as ComObject = xl.Get("Workbooks")   /   xl.Invoke("Open", file)
-	constructor ComObject(byref cv as ComVal)
+	Private constructor ComObject(byref cv as ComVal)
 		disp = NULL
 		owned = false
 		select case cv.arg.kind
 			case 8   ' IDispatch / IUnknown pointer carried inside the ComVal
-				if (cv.arg.oval <> NULL) then Attach(cast(IDispatch ptr, cv.arg.oval), true)
+				if (cv.arg.oval <> NULL) then
+					' borrowed by the ComVal: take a reference of our own
+					cv.arg.oval->lpVtbl->AddRef(cv.arg.oval)
+					Attach(cv.arg.oval, true)
+				end if
 			case 7   ' VARIANT result
 				if (cv.arg.vval.vt = VT_DISPATCH) andalso (cv.arg.vval.pdispVal <> NULL) then
 					disp = cv.arg.vval.pdispVal
@@ -4271,7 +4214,7 @@ constructor ComObject()
 		ComRegAdd(@this)
 	end constructor
 
-destructor ComObject()
+Private destructor ComObject()
 	ComRegRemove(@this)
 	if (ocxHostData <> NULL) then
 		if (g_Com_ocxCleanup <> NULL) then g_Com_ocxCleanup(ocxHostData)
@@ -4280,14 +4223,14 @@ destructor ComObject()
 	Release()
 end destructor
 
-function ComObject.Create(byval progid as string) as boolean
+Private function ComObject.Create(byval progid as string) as boolean
 	Release()
 	disp = ComImpl.ComCreate(progid)
 	owned = (disp <> NULL)
 	return (disp <> NULL)
 end function
 
-function ComObject.Attach(byval o as IDispatch ptr, byval takeOwnership as boolean = true) as boolean
+Private function ComObject.Attach(byval o as IDispatch ptr, byval takeOwnership as boolean = true) as boolean
 	if (o = NULL) then return false
 	Release()
 	disp = o
@@ -4299,7 +4242,7 @@ end function
 '   clsid: CLSID string, e.g. "{3705B4E2-8FCB-4A21-8CCE-5D6A98C32456}";
 '   dll: full DLL/OCX path; riid defaults to IID_IDispatch.
 ' Returns false on failure, ComLastError.hr holds the HRESULT; this object stays empty (IsNull = true).
-function ComObject.CreateFromDll(byval clsid as string, byval dll as string, byval riid as const GUID ptr = @IID_IDispatch) as boolean
+Private function ComObject.CreateFromDll(byval clsid as string, byval dll as string, byval riid as const GUID ptr = @IID_IDispatch) as boolean
 	Release()
 	dim p as IDispatch ptr = NULL
 	dim hr as HRESULT = ComImpl.ComCreateFromDll(clsid, dll, riid, @p)
@@ -4316,7 +4259,7 @@ end function
 '   manifestPath: manifest XML path; clsid: CLSID string;
 '   asmDir: component directory (relative <file name> entries resolve against it, may be empty).
 ' Returns false on failure, ComLastError.hr holds the HRESULT; this object stays empty (IsNull = true).
-function ComObject.CreateFromManifest(byval manifestPath as string, byval clsid as string, byval riid as const GUID ptr = @IID_IDispatch, byval asmDir as string = "") as boolean
+Private function ComObject.CreateFromManifest(byval manifestPath as string, byval clsid as string, byval riid as const GUID ptr = @IID_IDispatch, byval asmDir as string = "") as boolean
 	Release()
 	dim p as IDispatch ptr = NULL
 	dim hr as HRESULT = ComImpl.ComCreateFromManifest(manifestPath, clsid, riid, @p, asmDir)
@@ -4334,7 +4277,7 @@ end function
 '   Order: system registry (ProgID) -> system registry (CLSID) -> DllGetClassObject (DLL/OCX)
 ' Returns false on failure, ComLastError.hr holds the error.
 ' ============================================================================
-function ComObject.CreateAuto(byval clsid as string, byval serverPath as string = "", _
+Private function ComObject.CreateAuto(byval clsid as string, byval serverPath as string = "", _
 	byval riid as const GUID ptr = @IID_IDispatch, byval progid as string = "") as boolean
 	Release()
 	if (len(progid) > 0) then
@@ -4367,7 +4310,7 @@ function ComObject.CreateAuto(byval clsid as string, byval serverPath as string 
 end function
 
 ' ComObject.CreateAutoManifest: the DllGetClassObject path (the full SxS flow is in the global ComCreateAutoManifest)
-function ComObject.CreateAutoManifest(byval clsid as string, byval serverPath as string, _
+Private function ComObject.CreateAutoManifest(byval clsid as string, byval serverPath as string, _
 	byval progid as string = "", byval riid as const GUID ptr = @IID_IDispatch) as boolean
 	Release()
 	if (len(clsid) = 0) orelse (len(serverPath) = 0) then
@@ -4386,7 +4329,7 @@ function ComObject.CreateAutoManifest(byval clsid as string, byval serverPath as
 end function
 
 ' ComObject.CreateFromEmbeddedXml: write a temporary manifest file -> activation context -> CoCreateInstance
-function ComObject.CreateFromEmbeddedXml(byval manifestXml as string, byval clsid as string, _
+Private function ComObject.CreateFromEmbeddedXml(byval manifestXml as string, byval clsid as string, _
 	byval riid as const GUID ptr = @IID_IDispatch, byval asmDir as string = "") as boolean
 	Release()
 	dim p as IDispatch ptr = NULL
@@ -4400,7 +4343,7 @@ function ComObject.CreateFromEmbeddedXml(byval manifestXml as string, byval clsi
 	return true
 end function
 
-function ComObject.Detach() as IDispatch ptr
+Private function ComObject.Detach() as IDispatch ptr
 	dim p as IDispatch ptr = disp
 	events.DisconnectAll()
 	disp = NULL
@@ -4408,8 +4351,8 @@ function ComObject.Detach() as IDispatch ptr
 	return p
 end function
 
-' Release a ComObject: disconnect events, release the COM object, clear the member cache
-sub ComObject.Release()
+' Release a ComObject: disconnect events, release the COM object
+Private sub ComObject.Release()
 		events.DisconnectAll()
 		if (ocxHostData <> NULL) then
 			if (g_Com_ocxCleanup <> NULL) then g_Com_ocxCleanup(ocxHostData)
@@ -4424,7 +4367,7 @@ sub ComObject.Release()
 
 ' Release every live ComObject (called by ComUninit): Release each one and set disp to NULL,
 ' afterwards the destructors are no-ops, so nothing is released twice.
-sub ComAutoReleaseAll()
+Private sub ComAutoReleaseAll()
 	dim n as ComRegNode ptr = gComRegHead
 	do while (n <> NULL)
 		cast(ComObject ptr, n->obj)->Release()
@@ -4450,129 +4393,129 @@ sub ComAutoReleaseAll()
 end sub
 
 ' ==================== Put (write a property, value last) ====================
-function ComObject.Put(byval pname as string, byval a as ComArg) as HRESULT
+Private function ComObject.Put(byval pname as string, byval a as ComArg) as HRESULT
 	if (disp = NULL) then return E_FAIL
 	dim as ComArg aa(1 - 1) = { a }
 	return ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYPUT, @aa(0), 1, NULL)
 end function
-function ComObject.Put(byval pname as string, byval a as ComArg, byval b as ComArg) as HRESULT
+Private function ComObject.Put(byval pname as string, byval a as ComArg, byval b as ComArg) as HRESULT
 	if (disp = NULL) then return E_FAIL
 	dim as ComArg aa(2 - 1) = { a, b }
 	return ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYPUT, @aa(0), 2, NULL)
 end function
-function ComObject.Put(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) as HRESULT
+Private function ComObject.Put(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) as HRESULT
 	if (disp = NULL) then return E_FAIL
 	dim as ComArg aa(3 - 1) = { a, b, c }
 	return ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYPUT, @aa(0), 3, NULL)
 end function
-function ComObject.Put(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg) as HRESULT
+Private function ComObject.Put(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg) as HRESULT
 	if (disp = NULL) then return E_FAIL
 	dim as ComArg aa(4 - 1) = { a, b, c, d }
 	return ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYPUT, @aa(0), 4, NULL)
 end function
 ' ComVal array write: rng.Put "Value", m() (the unified public value type, converted to a VT_VARIANT SafeArray)
-function ComObject.Put(byval pname as string, v() as ComVal) as HRESULT
+Private function ComObject.Put(byval pname as string, v() as ComVal) as HRESULT
 	if (disp = NULL) then return E_FAIL
-	return Put(pname, ComArg(ComImpl.ComArrToPsa(v())))
+	return Put(pname, ComArgTakePsa(ComImpl.ComArrToPsa(v())))
 end function
 ' ==================== Get (read a property, 0~3 indexes, returns a VARIANT) ====================
-function ComObject.Get(byval pname as string) as ComVal
+Private function ComObject.Get(byval pname as string) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYGET, NULL, 0, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Get(byval pname as string, byval a as ComArg) as ComVal
+Private function ComObject.Get(byval pname as string, byval a as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(1 - 1) = { a }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYGET, @aa(0), 1, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Get(byval pname as string, byval a as ComArg, byval b as ComArg) as ComVal
+Private function ComObject.Get(byval pname as string, byval a as ComArg, byval b as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(2 - 1) = { a, b }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYGET, @aa(0), 2, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Get(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) as ComVal
+Private function ComObject.Get(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(3 - 1) = { a, b, c }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_PROPERTYGET, @aa(0), 3, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
 ' ==================== Invoke (call a method, 0~6 arguments, returns a VARIANT) ====================
-function ComObject.Invoke(byval pname as string) as ComVal
+Private function ComObject.Invoke(byval pname as string) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_METHOD, NULL, 0, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg) as ComVal
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(1 - 1) = { a }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_METHOD, @aa(0), 1, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg) as ComVal
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(2 - 1) = { a, b }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_METHOD, @aa(0), 2, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) as ComVal
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(3 - 1) = { a, b, c }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_METHOD, @aa(0), 3, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg) as ComVal
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(4 - 1) = { a, b, c, d }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_METHOD, @aa(0), 4, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg, byval e as ComArg) as ComVal
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg, byval e as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(5 - 1) = { a, b, c, d, e }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_METHOD, @aa(0), 5, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg, byval e as ComArg, byval f as ComArg) as ComVal
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg, byval e as ComArg, byval f as ComArg) as ComVal
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then
 		dim as ComArg aa(6 - 1) = { a, b, c, d, e, f }
 		ComImpl.Com_invokeArgsSmart(disp, pname, DISPATCH_METHOD, @aa(0), 6, @r)
 	end if
-	return r
+	return ComValTake(r)
 end function
 ' ============================================================================
 ' Get / Invoke return ComVal (the unified value type); FB auto-converts it to the
@@ -4580,23 +4523,23 @@ end function
 ' ============================================================================
 
 ' ============================================================================
-' ComVal array used directly as an argument (syntactic sugar for ComArg(ComImpl.ComArrToPsa(v()))):
+' ComVal array used directly as an argument (syntactic sugar for ComArgTakePsa(ComImpl.ComArrToPsa(v()))):
 '   obj.Invoke("Sum", m())            ' the array is the only argument
 '   to mix it with other arguments use ComArr(): obj.Invoke("F", x, ComArr(m()))
 ' ============================================================================
-function ComObject.Invoke(byval pname as string, v() as ComVal) as ComVal
-	return Invoke(pname, ComArg(ComImpl.ComArrToPsa(v())))
+Private function ComObject.Invoke(byval pname as string, v() as ComVal) as ComVal
+	return Invoke(pname, ComArgTakePsa(ComImpl.ComArrToPsa(v())))
 end function
 
 ' Array last: 1~3 leading scalars plus a ComVal array passed directly (no ComArr wrapper needed)
-function ComObject.Invoke(byval pname as string, byval a as ComArg, v() as ComVal) as ComVal
-	return Invoke(pname, a, ComArg(ComImpl.ComArrToPsa(v())))
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, v() as ComVal) as ComVal
+	return Invoke(pname, a, ComArgTakePsa(ComImpl.ComArrToPsa(v())))
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, v() as ComVal) as ComVal
-	return Invoke(pname, a, b, ComArg(ComImpl.ComArrToPsa(v())))
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, v() as ComVal) as ComVal
+	return Invoke(pname, a, b, ComArgTakePsa(ComImpl.ComArrToPsa(v())))
 end function
-function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, v() as ComVal) as ComVal
-	return Invoke(pname, a, b, c, ComArg(ComImpl.ComArrToPsa(v())))
+Private function ComObject.Invoke(byval pname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, v() as ComVal) as ComVal
+	return Invoke(pname, a, b, c, ComArgTakePsa(ComImpl.ComArrToPsa(v())))
 end function
 
 
@@ -4613,59 +4556,59 @@ end function
 ' ==================== Named / optional arguments (ComNA) ====================
 ' Syntax mirrors VBA: obj.InvokeNamed("Foo", na()) is VBA's obj.Foo positional..., named:=value
 ' Optional arguments: the named form naturally supports passing only what you need; positionally use ComMiss() to skip middle items.
-function ComObject.InvokeNamed(byval pname as string, na() as ComNA) as VARIANT
+Private function ComObject.InvokeNamed(byval pname as string, na() as ComNA) as VARIANT
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then ComImpl.Com_invokeNamed(disp, pname, DISPATCH_METHOD, na(), @r)
 	return r
 end function
-function ComObject.InvokeNamedStr(byval pname as string, na() as ComNA) as string
+Private function ComObject.InvokeNamedStr(byval pname as string, na() as ComNA) as string
 	dim v as VARIANT = InvokeNamed(pname, na())
 	dim r as string = VarToStr(v)
 	VariantClear(@v)
 	return r
 end function
-function ComObject.InvokeNamedNum(byval pname as string, na() as ComNA) as double
+Private function ComObject.InvokeNamedNum(byval pname as string, na() as ComNA) as double
 	dim v as VARIANT = InvokeNamed(pname, na())
 	dim r as double = VarToNum(v)
 	VariantClear(@v)
 	return r
 end function
-function ComObject.InvokeNamedInt(byval pname as string, na() as ComNA) as long
+Private function ComObject.InvokeNamedInt(byval pname as string, na() as ComNA) as long
 	dim v as VARIANT = InvokeNamed(pname, na())
 	dim r as long = VarToInt(v)
 	VariantClear(@v)
 	return r
 end function
-function ComObject.InvokeNamedBool(byval pname as string, na() as ComNA) as boolean
+Private function ComObject.InvokeNamedBool(byval pname as string, na() as ComNA) as boolean
 	dim v as VARIANT = InvokeNamed(pname, na())
 	dim r as boolean = VarToBool(v)
 	VariantClear(@v)
 	return r
 end function
-function ComObject.GetNamed(byval pname as string, na() as ComNA) as VARIANT
+Private function ComObject.GetNamed(byval pname as string, na() as ComNA) as VARIANT
 	dim r as VARIANT
 	VariantInit(@r)
 	if (disp <> NULL) then ComImpl.Com_invokeNamed(disp, pname, DISPATCH_PROPERTYGET, na(), @r)
 	return r
 end function
-function ComObject.PutNamed(byval pname as string, na() as ComNA) as HRESULT
+Private function ComObject.PutNamed(byval pname as string, na() as ComNA) as HRESULT
 	if (disp = NULL) then return E_FAIL
 	return ComImpl.Com_invokeNamed(disp, pname, DISPATCH_PROPERTYPUT, na(), NULL)
 end function
 
 ' ==================== Events / properties ====================
 
-function ComObject.BindEvents(byval riid as const GUID ptr, byval fallback as ComEventCallback = NULL) as boolean
+Private function ComObject.BindEvents(byval riid as const GUID ptr, byval fallback as ComEventCallback = NULL) as boolean
 	if (disp = NULL) then return false
 	return events.Connect(disp, riid, fallback)
 end function
 
-function ComObject.OnEvent(byval dispid as long, byval handler as ComEventHandler, byval user as any ptr = NULL) as boolean
+Private function ComObject.OnEvent(byval dispid as long, byval handler as ComEventHandler, byval user as any ptr = NULL) as boolean
 	return events.Bind(dispid, handler, user)
 end function
 
-function ComObject.OnEventFull(byval dispid as long, byval handler as ComEventCallback, byval user as any ptr = NULL) as boolean
+Private function ComObject.OnEventFull(byval dispid as long, byval handler as ComEventCallback, byval user as any ptr = NULL) as boolean
 	return events.BindFull(dispid, handler, user)
 end function
 
@@ -4673,7 +4616,7 @@ end function
 ' With tlb.bi included the name resolves through the coclass's default source
 ' (event) interface first (ComTlbFindEventHook), otherwise the name-walk
 ' heuristic below is used.
-function ComObject.On(byval evtName as string, byval handler as ComEventHandler, byval user as any ptr = NULL) as boolean
+Private function ComObject.On(byval evtName as string, byval handler as ComEventHandler, byval user as any ptr = NULL) as boolean
 	if (disp = NULL) orelse (handler = NULL) orelse (len(evtName) = 0) then return false
 	dim iid as GUID
 	dim dispid as DISPID = 0
@@ -4691,20 +4634,20 @@ function ComObject.On(byval evtName as string, byval handler as ComEventHandler,
 	return (events.Subscribe(@iid, dispid, handler, user) <> 0)
 end function
 
-sub ComObject.UnbindEvents()
+Private sub ComObject.UnbindEvents()
 	events.DisconnectAll()
 end sub
 
-property ComObject.Handle() as IDispatch ptr
+Private property ComObject.Handle() as IDispatch ptr
 	return disp
 end property
 
-property ComObject.IsNull() as boolean
+Private property ComObject.IsNull() as boolean
 	return (disp = NULL)
 end property
 ' ==================== [] chained navigation (ComChain) ====================
 
-operator ComObject.[](byref s as string) byref as ComChain
+Private operator ComObject.[](byref s as string) byref as ComChain
 
 	' when disp is NULL root is NULL too, ComChainExec then returns an empty value safely
 
@@ -4715,7 +4658,7 @@ operator ComObject.[](byref s as string) byref as ComChain
 	operator = ch
 end operator
 
-operator ComObject.[](byref n as long) byref as ComChain
+Private operator ComObject.[](byref n as long) byref as ComChain
 
 	' when disp is NULL root is NULL too, ComChainExec then returns an empty value safely
 
@@ -4726,29 +4669,29 @@ operator ComObject.[](byref n as long) byref as ComChain
 	operator = ch
 end operator
 
-operator ComChain.[](byref s as string) byref as ComChain
+Private operator ComChain.[](byref s as string) byref as ComChain
 	path = path & ComChainTok("P", s)
 	operator = this
 end operator
 
-operator ComChain.[](byref n as long) byref as ComChain
+Private operator ComChain.[](byref n as long) byref as ComChain
 	path = path & ComChainTok("A", str(n))
 	operator = this
 end operator
 
 ' Explicit argument step: .Ix(...) produces an S (string) / A (integer) / D (float) argument token,
 ' and the property step right before it becomes a call with arguments -- this solves intermediate string indexes (VBA Sheets("Sheet1") style)
-function ComChain.Ix(byref s as string) byref as ComChain
+Private function ComChain.Ix(byref s as string) byref as ComChain
 	path = path & ComChainTok("S", s)
 	return this
 end function
 
-function ComChain.Ix(byval n as long) byref as ComChain
+Private function ComChain.Ix(byval n as long) byref as ComChain
 	path = path & ComChainTok("A", str(n))
 	return this
 end function
 
-function ComChain.Ix(byval d as double) byref as ComChain
+Private function ComChain.Ix(byval d as double) byref as ComChain
 	path = path & ComChainTok("D", str(d))
 	return this
 end function
@@ -4757,23 +4700,23 @@ end function
 ' alive, so the method result can be read, assigned, or navigated further:
 '   dim wb as ComObject = xl["Workbooks"].Invoke("Add")
 '   xl["Workbooks"].Invoke("Open", "c:\\x.xlsx")["Sheets"][1]["Name"] = "report"
-function ComChain.Invoke(byref mname as string) byref as ComChain
+Private function ComChain.Invoke(byref mname as string) byref as ComChain
 	path = path & ComChainTok("M", mname)
 	return this
 end function
-function ComChain.Invoke(byref mname as string, byval a as ComArg) byref as ComChain
+Private function ComChain.Invoke(byref mname as string, byval a as ComArg) byref as ComChain
 	path = path & ComChainTok("M", mname) & ComChainArgTok(a)
 	return this
 end function
-function ComChain.Invoke(byref mname as string, byval a as ComArg, byval b as ComArg) byref as ComChain
+Private function ComChain.Invoke(byref mname as string, byval a as ComArg, byval b as ComArg) byref as ComChain
 	path = path & ComChainTok("M", mname) & ComChainArgTok(a) & ComChainArgTok(b)
 	return this
 end function
-function ComChain.Invoke(byref mname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) byref as ComChain
+Private function ComChain.Invoke(byref mname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg) byref as ComChain
 	path = path & ComChainTok("M", mname) & ComChainArgTok(a) & ComChainArgTok(b) & ComChainArgTok(c)
 	return this
 end function
-function ComChain.Invoke(byref mname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg) byref as ComChain
+Private function ComChain.Invoke(byref mname as string, byval a as ComArg, byval b as ComArg, byval c as ComArg, byval d as ComArg) byref as ComChain
 	path = path & ComChainTok("M", mname) & ComChainArgTok(a) & ComChainArgTok(b) & ComChainArgTok(c) & ComChainArgTok(d)
 	return this
 end function
@@ -4905,7 +4848,7 @@ private function ComChainGetFinal(byref c as ComChain) as VARIANT
 end function
 
 ' Resolve a ComObject out of a [] chain: the final object is stolen (a chain must live within a single expression)
-constructor ComObject(byref ch as ComChain)
+Private constructor ComObject(byref ch as ComChain)
 	disp = NULL
 	owned = false
 	dim res as VARIANT = ComChainGetFinal(ch)
@@ -4938,34 +4881,37 @@ private sub ComChainDoPut(byref c as ComChain, byval v as ComArg)
 	VariantClear(@resVar)
 end sub
 
-sub ComChain.Set(byval v as long)
+Private sub ComChain.Set(byval v as long)
 	ComChainDoPut(this, ComArg(v))
 end sub
-sub ComChain.Set(byval v as double)
+Private sub ComChain.Set(byval v as double)
 	ComChainDoPut(this, ComArg(v))
 end sub
-sub ComChain.Set(byval v as boolean)
+Private sub ComChain.Set(byval v as boolean)
 	ComChainDoPut(this, ComArg(v))
 end sub
-sub ComChain.Set(byval v as string)
+Private sub ComChain.Set(byval v as string)
 	ComChainDoPut(this, ComArg(v))
 end sub
-sub ComChain.Set(byval v as VARIANT)
+Private sub ComChain.Set(byref v as WString)
 	ComChainDoPut(this, ComArg(v))
 end sub
-sub ComChain.Set(byval p as IDispatch ptr)
+Private sub ComChain.Set(byval v as VARIANT)
+	ComChainDoPut(this, ComArg(v))
+end sub
+Private sub ComChain.Set(byval p as IDispatch ptr)
 	ComChainDoPut(this, ComArg(p))
 end sub
 
 ' Array write (VT_VARIANT SafeArray): rng["Value"].Set(m()) with m() as ComVal -- mixed content OK.
 ' (FB 1.10 operator let does not accept array arguments, so rng["Value"] = arr cannot be written)
 ' ComArg array write: raw already-built ComArg values (advanced); normally use a ComVal array instead.
-sub ComChain.Set(ca() as ComArg)
+Private sub ComChain.Set(ca() as ComArg)
 	ComChainDoPut(this, ComArg(ca()))
 end sub
 ' ComVal array write: the unified public value type, m(1,1)=1.5 / m(1,2)="s12" mixed directly
-sub ComChain.Set(v() as ComVal)
-	ComChainDoPut(this, ComArg(ComImpl.ComArrToPsa(v())))
+Private sub ComChain.Set(v() as ComVal)
+	ComChainDoPut(this, ComArgTakePsa(ComImpl.ComArrToPsa(v())))
 end sub
 
 ' Array read: rng["Value"].Arr1D(a()) / .Arr2D(a(any,any)) and the standalone ComVariantToArr1D/2D.
@@ -5014,7 +4960,7 @@ private sub saToComValArr2(byval sa as SAFEARRAY ptr, a() as ComVal)
 	next
 end sub
 
-sub ComChain.Arr1D(a() as ComVal)
+Private sub ComChain.Arr1D(a() as ComVal)
 	dim res as VARIANT = ComChainGetFinal(this)
 	if ((res.vt and VT_ARRAY) = 0) orelse ((res.vt and VT_TYPEMASK) <> VT_VARIANT) then
 		VariantClear(@res)
@@ -5023,7 +4969,7 @@ sub ComChain.Arr1D(a() as ComVal)
 	saToComValArr1(res.parray, a())
 	VariantClear(@res)
 end sub
-sub ComChain.Arr2D(a() as ComVal)
+Private sub ComChain.Arr2D(a() as ComVal)
 	dim res as VARIANT = ComChainGetFinal(this)
 	if ((res.vt and VT_ARRAY) = 0) orelse ((res.vt and VT_TYPEMASK) <> VT_VARIANT) then
 		VariantClear(@res)
@@ -5042,7 +4988,7 @@ end sub
 '     print rd(1,1)
 '   ComVal elements carry their own cast, no VariantClear/BSTR needed.
 ' ============================================================================
-sub ComVariantToArr1D(byval v as VARIANT, a() as ComVal)
+Private sub ComVariantToArr1D(byval v as VARIANT, a() as ComVal)
 	dim sa as SAFEARRAY ptr = NULL
 	if ((v.vt and VT_ARRAY) <> 0) then
 		sa = v.parray
@@ -5051,7 +4997,7 @@ sub ComVariantToArr1D(byval v as VARIANT, a() as ComVal)
 	end if
 	saToComValArr1(sa, a())
 end sub
-sub ComVariantToArr2D(byval v as VARIANT, a() as ComVal)
+Private sub ComVariantToArr2D(byval v as VARIANT, a() as ComVal)
 	dim sa as SAFEARRAY ptr = NULL
 	if ((v.vt and VT_ARRAY) <> 0) then
 		sa = v.parray
@@ -5064,52 +5010,59 @@ end sub
 ' ============================================================================
 ' ComChain explicit path assignment/read (original semantics): obj["prop"] = x / dim x = obj["prop"]
 ' ============================================================================
-operator ComChain.let(byval v as long)
+Private operator ComChain.let(byval v as long)
 	ComChainDoPut(this, ComArg(v))
 end operator
-operator ComChain.let(byval v as double)
+Private operator ComChain.let(byval v as double)
 	ComChainDoPut(this, ComArg(v))
 end operator
-operator ComChain.let(byval v as boolean)
+Private operator ComChain.let(byval v as boolean)
 	ComChainDoPut(this, ComArg(v))
 end operator
-operator ComChain.let(byval v as string)
+Private operator ComChain.let(byval v as string)
 	ComChainDoPut(this, ComArg(v))
 end operator
-operator ComChain.let(byval v as VARIANT)
+Private operator ComChain.let(byref v as WString)
 	ComChainDoPut(this, ComArg(v))
 end operator
-operator ComChain.let(byval p as IDispatch ptr)
+Private operator ComChain.let(byval v as VARIANT)
+	ComChainDoPut(this, ComArg(v))
+end operator
+Private operator ComChain.let(byval p as IDispatch ptr)
 	ComChainDoPut(this, ComArg(p))
 end operator
-operator ComChain.cast() as long
+Private operator ComChain.cast() as long
 	dim v as VARIANT = ComChainGetFinal(this)
 	dim r as long = VarToInt(v)
 	VariantClear(@v)
 	return r
 end operator
-operator ComChain.cast() as double
+Private operator ComChain.cast() as double
 	dim v as VARIANT = ComChainGetFinal(this)
 	dim r as double = VarToNum(v)
 	VariantClear(@v)
 	return r
 end operator
-operator ComChain.cast() as boolean
+Private operator ComChain.cast() as boolean
 	dim v as VARIANT = ComChainGetFinal(this)
 	dim r as boolean = VarToBool(v)
 	VariantClear(@v)
 	return r
 end operator
-operator ComChain.cast() as string
+Private operator ComChain.cast() as string
 	dim v as VARIANT = ComChainGetFinal(this)
 	dim r as string = VarToStr(v)
 	VariantClear(@v)
 	return r
 end operator
-' Unified value result: dim v as ComVal = xl["Visible"] / xl["Workbooks"].Invoke("Add")
-operator ComChain.cast() as ComVal
+private function ComChain.Value() as ComVal
 	dim v as VARIANT = ComChainGetFinal(this)
-	return v
+	return ComValTake(v)
+end function
+' Unified value result: dim v as ComVal = xl["Visible"] / xl["Workbooks"].Invoke("Add")
+Private operator ComChain.cast() as ComVal
+	dim v as VARIANT = ComChainGetFinal(this)
+	return ComValTake(v)
 end operator
 
 ' ============================================================================
@@ -5135,7 +5088,7 @@ end operator
 
 
 ' Get IEnumVARIANT from a collection object (QI first, otherwise _NewEnum)
-function ComEnumFromDisp(byval disp as IDispatch ptr) as IEnumVARIANT ptr
+Private function ComEnumFromDisp(byval disp as IDispatch ptr) as IEnumVARIANT ptr
 	if (disp = NULL) then return NULL
 	dim ie as IEnumVARIANT ptr = NULL
 	if (disp->lpVtbl->QueryInterface(disp, @IID_IEnumVARIANT, @ie) = S_OK) then return ie
@@ -5168,7 +5121,7 @@ end function
 
 ' Usage: if IsTypeOf(obj, "Excel.Application") then ...
 
-function IsTypeOf(byref obj as ComObject, byval progid as string) as boolean
+Private function IsTypeOf(byref obj as ComObject, byval progid as string) as boolean
 
 	if obj.Handle = NULL then return false
 
@@ -5211,7 +5164,7 @@ end function
 
 ' Usage: print ComTypeName(obj)  ' prints: Excel.Application
 
-function ComTypeName(byref obj as ComObject) as string
+Private function ComTypeName(byref obj as ComObject) as string
 
 	if obj.Handle = NULL then return "Nothing"
 
@@ -5266,17 +5219,17 @@ type ComEnum
 		declare function AsLong(byref v as VARIANT) as long
 		declare function AsBool(byref v as VARIANT) as boolean
 end type
-constructor ComEnum()
+Private constructor ComEnum()
 	ie = NULL
 end constructor
-constructor ComEnum(byref src as ComObject)
+Private constructor ComEnum(byref src as ComObject)
 	ie = NULL
 	Start(src)
 end constructor
-destructor ComEnum()
+Private destructor ComEnum()
 	Release()
 end destructor
-function ComEnum.Start(byref src as ComObject) as boolean
+Private function ComEnum.Start(byref src as ComObject) as boolean
 	Release()
 	ie = ComEnumFromDisp(src.Handle)
 	if (ie = NULL) then
@@ -5286,7 +5239,7 @@ function ComEnum.Start(byref src as ComObject) as boolean
 	end if
 	return (ie <> NULL)
 end function
-function ComEnum.MoveNext(byref v as VARIANT) as boolean
+Private function ComEnum.MoveNext(byref v as VARIANT) as boolean
 	VariantInit(@v)
 	if (ie = NULL) then return false
 	dim fetched as ULONG = 0
@@ -5298,7 +5251,7 @@ function ComEnum.MoveNext(byref v as VARIANT) as boolean
 	return true
 end function
 ' advance to the next object element and adopt it straight into o (leaves o untouched at end of iteration)
-function ComEnum.MoveNextObj(byref o as ComObject) as boolean
+Private function ComEnum.MoveNextObj(byref o as ComObject) as boolean
 	dim v as VARIANT
 	if (not MoveNext(v)) then return false
 	select case v.vt
@@ -5322,31 +5275,31 @@ function ComEnum.MoveNextObj(byref o as ComObject) as boolean
 			return false
 	end select
 end function
-sub ComEnum.Release()
+Private sub ComEnum.Release()
 	if (ie <> NULL) then
 		ie->lpVtbl->Release(ie)
 		ie = NULL
 	end if
 end sub
-property ComEnum.IsValid() as boolean
+Private property ComEnum.IsValid() as boolean
 	return (ie <> NULL)
 end property
-function ComEnum.AsStr(byref v as VARIANT) as string
+Private function ComEnum.AsStr(byref v as VARIANT) as string
 	dim r as string = VarToStr(v)
 	VariantClear(@v)
 	return r
 end function
-function ComEnum.AsNum(byref v as VARIANT) as double
+Private function ComEnum.AsNum(byref v as VARIANT) as double
 	dim r as double = VarToNum(v)
 	VariantClear(@v)
 	return r
 end function
-function ComEnum.AsLong(byref v as VARIANT) as long
+Private function ComEnum.AsLong(byref v as VARIANT) as long
 	dim r as long = VarToInt(v)
 	VariantClear(@v)
 	return r
 end function
-function ComEnum.AsBool(byref v as VARIANT) as boolean
+Private function ComEnum.AsBool(byref v as VARIANT) as boolean
 	dim r as boolean = VarToBool(v)
 	VariantClear(@v)
 	return r
@@ -5357,7 +5310,7 @@ end function
 ' Get/Invoke and empty v (never VariantClear v afterwards - that would double-release).
 ' Used when a child facade wraps a returned value (see ComTakeDisp / ComKeepDisp).
 ' ============================================================================
-function ComTakeDisp(byref v as VARIANT) as IDispatch ptr
+Private function ComTakeDisp(byref v as VARIANT) as IDispatch ptr
 	dim d as IDispatch ptr = NULL
 	if (v.vt = VT_DISPATCH) andalso (v.pdispVal <> NULL) then
 		d = v.pdispVal
@@ -5372,7 +5325,7 @@ end function
 ' Steals the object the same way as ComTakeDisp, but registers the reference in the orphan registry so ComUninit releases it.
 ' Used when a child facade wraps a return value: the facade only borrows (take=false), it does not take ownership, which avoids
 ' the premature/double release that FB causes when returning destructor types by value; the object lives until ComUninit.
-function ComKeepDisp(byref v as VARIANT) as IDispatch ptr
+Private function ComKeepDisp(byref v as VARIANT) as IDispatch ptr
 	dim d as IDispatch ptr = ComTakeDisp(v)
 	if (d = NULL) then return NULL
 	dim n as ComOrphanNode ptr = callocate(sizeof(ComOrphanNode))
@@ -5394,8 +5347,8 @@ end function
 ' ============================================================================
 ' (the parameter is not named m: the IDE exports a global Sub m, and a
 ' parameter may not shadow a module-level procedure)
-function ComArr overload (vals() as ComVal) as ComArg
-	return ComArg(ComImpl.ComArrToPsa(vals()))
+Private function ComArr overload (vals() as ComVal) as ComArg
+	return ComArgTakePsa(ComImpl.ComArrToPsa(vals()))
 end function
 
 #endif

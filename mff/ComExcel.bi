@@ -23,7 +23,7 @@
 '#  With ws.Range("A1") ... End With  With ws.Range("A1") ... End With            #
 '#  arr = rng.Value                   rng.ReadArray(arr())                        #
 '#  rng.Cells(1, 2).Value = "x"       rng.Cells(1, 2).Value = "x"                 #
-'#  For Each ws In wb.Sheets          For Each ws As ExcelWorksheet In wb.Sheets  #
+'#  For Each ws In wb.Sheets          wb.Sheets.GetIterator() (MoveNext / Value)  #
 '#                                                                                #
 '#  Every wrapper owns one IDispatch reference (ComVB6Decl/Impl); collections     #
 '#  get Count / Item(i) / GetIterator from ComVB6CollectionDecl/Impl.             #
@@ -42,10 +42,10 @@ Type ExcelFont
 	Declare Property Bold(ByVal v As ComVal)
 End Type
 ComVB6Impl(ExcelFont)
-Property ExcelFont.Bold() As ComVal
+Private Property ExcelFont.Bold() As ComVal
 	Return ComVB6Get(disp, "Bold")
 End Property
-Property ExcelFont.Bold(ByVal v As ComVal)
+Private Property ExcelFont.Bold(ByVal v As ComVal)
 	ComVB6Put(disp, "Bold", Cast(ComArg, v))
 End Property
 
@@ -56,10 +56,10 @@ Type ExcelInterior
 	Declare Property Color(ByVal v As ComVal)
 End Type
 ComVB6Impl(ExcelInterior)
-Property ExcelInterior.Color() As ComVal
+Private Property ExcelInterior.Color() As ComVal
 	Return ComVB6Get(disp, "Color")
 End Property
-Property ExcelInterior.Color(ByVal v As ComVal)
+Private Property ExcelInterior.Color(ByVal v As ComVal)
 	ComVB6Put(disp, "Color", Cast(ComArg, v))
 End Property
 
@@ -81,43 +81,43 @@ Type ExcelRange
 	Declare Sub WriteArray(arr() As ComVal)
 End Type
 ComVB6Impl(ExcelRange)
-Property ExcelRange.Value() As ComVal
+Private Property ExcelRange.Value() As ComVal
 	Return ComVB6Get(disp, "Value")
 End Property
-Property ExcelRange.Value(ByVal v As ComVal)
+Private Property ExcelRange.Value(ByVal v As ComVal)
 	ComVB6Put(disp, "Value", Cast(ComArg, v))
 End Property
-Property ExcelRange.Formula() As ComVal
+Private Property ExcelRange.Formula() As ComVal
 	Return ComVB6Get(disp, "Formula")
 End Property
-Property ExcelRange.Formula(ByVal v As ComVal)
+Private Property ExcelRange.Formula(ByVal v As ComVal)
 	ComVB6Put(disp, "Formula", Cast(ComArg, v))
 End Property
-Property ExcelRange.NumberFormat() As ComVal
+Private Property ExcelRange.NumberFormat() As ComVal
 	Return ComVB6Get(disp, "NumberFormat")
 End Property
-Property ExcelRange.NumberFormat(ByVal v As ComVal)
+Private Property ExcelRange.NumberFormat(ByVal v As ComVal)
 	ComVB6Put(disp, "NumberFormat", Cast(ComArg, v))
 End Property
-Property ExcelRange.ColumnWidth() As ComVal
+Private Property ExcelRange.ColumnWidth() As ComVal
 	Return ComVB6Get(disp, "ColumnWidth")
 End Property
-Property ExcelRange.ColumnWidth(ByVal v As ComVal)
+Private Property ExcelRange.ColumnWidth(ByVal v As ComVal)
 	ComVB6Put(disp, "ColumnWidth", Cast(ComArg, v))
 End Property
-Property ExcelRange.Font() As ExcelFont
+Private Property ExcelRange.Font() As ExcelFont
 	Return ExcelFont(ComVB6Child(disp, "Font"))
 End Property
-Property ExcelRange.Interior() As ExcelInterior
+Private Property ExcelRange.Interior() As ExcelInterior
 	Return ExcelInterior(ComVB6Child(disp, "Interior"))
 End Property
-Function ExcelRange.Cells(ByVal rowIdx As ComArg, ByVal colIdx As ComArg) As ExcelRange
+Private Function ExcelRange.Cells(ByVal rowIdx As ComArg, ByVal colIdx As ComArg) As ExcelRange
 	Return ExcelRange(ComVB6Child(disp, "Cells", rowIdx, colIdx))
 End Function
-Function ExcelRange.ReadArray(arr() As ComVal) As Boolean
+Private Function ExcelRange.ReadArray(arr() As ComVal) As Boolean
 	Return ComVB6GetArr2D(disp, "Value", arr())
 End Function
-Sub ExcelRange.WriteArray(arr() As ComVal)
+Private Sub ExcelRange.WriteArray(arr() As ComVal)
 	ComVB6PutArr(disp, "Value", arr())
 End Sub
 
@@ -129,7 +129,7 @@ Type ExcelListObject
 	Declare Sub Resize(ByRef rng As ExcelRange)
 End Type
 ComVB6Impl(ExcelListObject)
-Sub ExcelListObject.Resize(ByRef rng As ExcelRange)
+Private Sub ExcelListObject.Resize(ByRef rng As ExcelRange)
 	Dim objArg As ComArg = ComArg(rng.Handle)
 	ComVB6Call(disp, "Resize", objArg)
 End Sub
@@ -148,10 +148,10 @@ Type ExcelChartTitle
 	Declare Property Text(ByVal v As ComVal)
 End Type
 ComVB6Impl(ExcelChartTitle)
-Property ExcelChartTitle.Text() As ComVal
+Private Property ExcelChartTitle.Text() As ComVal
 	Return ComVB6Get(disp, "Text")
 End Property
-Property ExcelChartTitle.Text(ByVal v As ComVal)
+Private Property ExcelChartTitle.Text(ByVal v As ComVal)
 	ComVB6Put(disp, "Text", Cast(ComArg, v))
 End Property
 
@@ -166,22 +166,22 @@ Type ExcelChart
 	Declare Sub SetSourceData(ByRef src As ExcelRange)
 End Type
 ComVB6Impl(ExcelChart)
-Property ExcelChart.ChartType() As ComVal
+Private Property ExcelChart.ChartType() As ComVal
 	Return ComVB6Get(disp, "ChartType")
 End Property
-Property ExcelChart.ChartType(ByVal v As ComVal)
+Private Property ExcelChart.ChartType(ByVal v As ComVal)
 	ComVB6Put(disp, "ChartType", Cast(ComArg, v))
 End Property
-Property ExcelChart.HasTitle() As ComVal
+Private Property ExcelChart.HasTitle() As ComVal
 	Return ComVB6Get(disp, "HasTitle")
 End Property
-Property ExcelChart.HasTitle(ByVal v As ComVal)
+Private Property ExcelChart.HasTitle(ByVal v As ComVal)
 	ComVB6Put(disp, "HasTitle", Cast(ComArg, v))
 End Property
-Property ExcelChart.ChartTitle() As ExcelChartTitle
+Private Property ExcelChart.ChartTitle() As ExcelChartTitle
 	Return ExcelChartTitle(ComVB6Child(disp, "ChartTitle"))
 End Property
-Sub ExcelChart.SetSourceData(ByRef src As ExcelRange)
+Private Sub ExcelChart.SetSourceData(ByRef src As ExcelRange)
 	Dim objArg As ComArg = ComArg(src.Handle)
 	ComVB6Call(disp, "SetSourceData", objArg)
 End Sub
@@ -192,7 +192,7 @@ Type ExcelChartObject
 	Declare Property Chart() As ExcelChart
 End Type
 ComVB6Impl(ExcelChartObject)
-Property ExcelChartObject.Chart() As ExcelChart
+Private Property ExcelChartObject.Chart() As ExcelChart
 	Return ExcelChart(ComVB6Child(disp, "Chart"))
 End Property
 
@@ -204,7 +204,7 @@ Type ExcelChartObjects
 End Type
 ComVB6Impl(ExcelChartObjects)
 ComVB6CollectionImpl(ExcelChartObjects, ExcelChartObject)
-Function ExcelChartObjects.Add(ByVal leftPos As ComArg, ByVal topPos As ComArg, ByVal wid As ComArg, ByVal hei As ComArg) As ExcelChartObject
+Private Function ExcelChartObjects.Add(ByVal leftPos As ComArg, ByVal topPos As ComArg, ByVal wid As ComArg, ByVal hei As ComArg) As ExcelChartObject
 	Return ExcelChartObject(ComVB6CallObj(disp, "Add", leftPos, topPos, wid, hei))
 End Function
 
@@ -219,22 +219,22 @@ Type ExcelWorksheet
 	Declare Property Cells() As ExcelRange
 End Type
 ComVB6Impl(ExcelWorksheet)
-Property ExcelWorksheet.Name() As ComVal
+Private Property ExcelWorksheet.Name() As ComVal
 	Return ComVB6Get(disp, "Name")
 End Property
-Property ExcelWorksheet.Name(ByVal v As ComVal)
+Private Property ExcelWorksheet.Name(ByVal v As ComVal)
 	ComVB6Put(disp, "Name", Cast(ComArg, v))
 End Property
-Property ExcelWorksheet.Range(ByRef addr As String) As ExcelRange
+Private Property ExcelWorksheet.Range(ByRef addr As String) As ExcelRange
 	Return ExcelRange(ComVB6Child(disp, "Range", addr))
 End Property
-Property ExcelWorksheet.ChartObjects() As ExcelChartObjects
+Private Property ExcelWorksheet.ChartObjects() As ExcelChartObjects
 	Return ExcelChartObjects(ComVB6Child(disp, "ChartObjects"))
 End Property
-Property ExcelWorksheet.ListObjects() As ExcelListObjects
+Private Property ExcelWorksheet.ListObjects() As ExcelListObjects
 	Return ExcelListObjects(ComVB6Child(disp, "ListObjects"))
 End Property
-Property ExcelWorksheet.Cells() As ExcelRange
+Private Property ExcelWorksheet.Cells() As ExcelRange
 	Return ExcelRange(ComVB6Child(disp, "Cells"))
 End Property
 
@@ -246,7 +246,7 @@ Type ExcelSheets
 End Type
 ComVB6Impl(ExcelSheets)
 ComVB6CollectionImpl(ExcelSheets, ExcelWorksheet)
-Function ExcelSheets.Add() As ExcelWorksheet
+Private Function ExcelSheets.Add() As ExcelWorksheet
 	Return ExcelWorksheet(ComVB6CallObj0(disp, "Add"))
 End Function
 
@@ -261,29 +261,29 @@ Type ExcelWorkbook
 	Declare Sub Close(ByVal saveChanges As ComArg)
 End Type
 ComVB6Impl(ExcelWorkbook)
-Property ExcelWorkbook.Sheets() As ExcelSheets
+Private Property ExcelWorkbook.Sheets() As ExcelSheets
 	Return ExcelSheets(ComVB6Child(disp, "Sheets"))
 End Property
-Property ExcelWorkbook.Sheets(ByVal idx As ComArg) As ExcelWorksheet
+Private Property ExcelWorkbook.Sheets(ByVal idx As ComArg) As ExcelWorksheet
 	Return ExcelWorksheet(ComVB6Child(disp, "Sheets", idx))
 End Property
-Sub ExcelWorkbook.SaveAs(ByVal fileName As ComArg, ByVal fileFormat As ComArg)
+Private Sub ExcelWorkbook.SaveAs(ByVal fileName As ComArg, ByVal fileFormat As ComArg)
 	ComVB6Call(disp, "SaveAs", fileName, fileFormat)
 End Sub
 ' VBA: wb.SaveAs Filename:="x.xlsx", FileFormat:=51
 ' Named arguments are tried first; servers that reject them fall back to the
 ' positional form, so this stays as reliable as SaveAs().
-Sub ExcelWorkbook.SaveAsNamed(ByVal fileName As ComArg, ByVal fileFormat As ComArg)
+Private Sub ExcelWorkbook.SaveAsNamed(ByVal fileName As ComArg, ByVal fileFormat As ComArg)
 	Dim nameArgs(1 To 2) As ComNA
 	nameArgs(1) = Named("Filename", fileName)
 	nameArgs(2) = Named("FileFormat", fileFormat)
 	Dim savedRes As ComVal = ComVB6CallNamed(disp, "SaveAs", nameArgs())
 	If ComLastHResult() <> 0 Then ComVB6Call(disp, "SaveAs", fileName, fileFormat)
 End Sub
-Sub ExcelWorkbook.Save()
+Private Sub ExcelWorkbook.Save()
 	Dim unused As ComVal = ComVB6Call0(disp, "Save")
 End Sub
-Sub ExcelWorkbook.Close(ByVal saveChanges As ComArg)
+Private Sub ExcelWorkbook.Close(ByVal saveChanges As ComArg)
 	ComVB6Call(disp, "Close", saveChanges)
 End Sub
 
@@ -296,10 +296,10 @@ Type ExcelWorkbooks
 End Type
 ComVB6Impl(ExcelWorkbooks)
 ComVB6CollectionImpl(ExcelWorkbooks, ExcelWorkbook)
-Function ExcelWorkbooks.Add() As ExcelWorkbook
+Private Function ExcelWorkbooks.Add() As ExcelWorkbook
 	Return ExcelWorkbook(ComVB6CallObj0(disp, "Add"))
 End Function
-Function ExcelWorkbooks.Open(ByVal fileName As ComArg) As ExcelWorkbook
+Private Function ExcelWorkbooks.Open(ByVal fileName As ComArg) As ExcelWorkbook
 	Return ExcelWorkbook(ComVB6CallObj(disp, "Open", fileName))
 End Function
 
@@ -314,27 +314,27 @@ Type ExcelApplication
 	Declare Sub Quit()
 End Type
 ComVB6Impl(ExcelApplication)
-Property ExcelApplication.Visible() As ComVal
+Private Property ExcelApplication.Visible() As ComVal
 	Return ComVB6Get(disp, "Visible")
 End Property
-Property ExcelApplication.Visible(ByVal v As ComVal)
+Private Property ExcelApplication.Visible(ByVal v As ComVal)
 	ComVB6Put(disp, "Visible", Cast(ComArg, v))
 End Property
-Property ExcelApplication.DisplayAlerts() As ComVal
+Private Property ExcelApplication.DisplayAlerts() As ComVal
 	Return ComVB6Get(disp, "DisplayAlerts")
 End Property
-Property ExcelApplication.DisplayAlerts(ByVal v As ComVal)
+Private Property ExcelApplication.DisplayAlerts(ByVal v As ComVal)
 	ComVB6Put(disp, "DisplayAlerts", Cast(ComArg, v))
 End Property
-Property ExcelApplication.Workbooks() As ExcelWorkbooks
+Private Property ExcelApplication.Workbooks() As ExcelWorkbooks
 	Return ExcelWorkbooks(ComVB6Child(disp, "Workbooks"))
 End Property
-Sub ExcelApplication.Quit()
+Private Sub ExcelApplication.Quit()
 	Dim unused As ComVal = ComVB6Call0(disp, "Quit")
 End Sub
 
 ' VB6 CreateObject("Excel.Application") equivalent.
-Function CreateExcelApplication(ByRef progid As String = "Excel.Application") As ExcelApplication
+Private Function CreateExcelApplication(ByRef progid As String = "Excel.Application") As ExcelApplication
 	Return ExcelApplication(ComVB6Create(progid))
 End Function
 

@@ -9,7 +9,7 @@
 '#    5. 在报表页插入 Chart 图表 (xlColumnClustered) 并设标题                     #
 '#    6. 另存为 .xlsx、关闭                                                       #
 '#    7. 重新打开已存文件 -> 读取 -> 修改 -> 保存 (读取/修改/保存完整闭环)         #
-'#    8. VB6 集合遍历：For Each ws In wb.Sheets（编译器迭代器协议 + 泛型迭代器）  #
+'#    8. VB6 集合遍历：For Each ws In wb.Sheets（GetIterator / MoveNext / Value）  #
 '#                                                                              #
 '#  写法对照（旧的通用晚绑定 API -> 本示例）：                                    #
 '#    xlApp.Put("Visible", True)              ->  xlApp.Visible = True          #
@@ -90,7 +90,7 @@ With xlS1.Range("A1:C1")                          ' VBA: With ... .Prop = ... En
 End With
 
 ' 数据行
-Dim names(1 To 4) As String = {"张三", "李四", "王五", "赵六"}
+Dim names(1 To 4) As WString * 8 = {"张三", "李四", "王五", "赵六"}
 Dim chin(1 To 4) As Double = {88, 92, 75, 64}
 Dim math(1 To 4) As Double = {79, 85, 90, 71}
 For i As Long = 1 To 4
@@ -149,10 +149,12 @@ CheckIt(sheetCnt >= 2, "新建工作表[报表]")
 
 ' VB6 的 For Each ws In wb.Sheets：集合直接写成临时表达式，迭代器自行持有引用
 Dim seenNames As String = ""
-For Each oneSheet As ExcelWorksheet In xlBook.Sheets
+Dim sheetIter As ComVB6Iterator = xlBook.Sheets.GetIterator()
+While sheetIter.MoveNext()
+	Dim oneSheet As ExcelWorksheet = ExcelWorksheet(sheetIter.Value)
 	Dim oneName As String = oneSheet.Name
 	seenNames &= oneName & " "
-Next
+Wend
 LogIt "  For Each 遍历工作表: " & seenNames
 CheckIt(InStr(seenNames, "成绩") > 0 AndAlso InStr(seenNames, "报表") > 0, "For Each 遍历工作表集合")
 
@@ -193,9 +195,9 @@ CheckIt(Not xlBook2.IsNothing, "重新打开已存文件")
 
 ' 读取
 Dim sh2 As ExcelWorksheet = xlBook2.Sheets("成绩")
-Dim sA2 As String = sh2.Range("A2").Value
-LogIt "  读取 A2 = " & sA2
-CheckIt(sA2 = "张三", "读回 A2 = 张三")
+Dim vA2 As ComVal = sh2.Range("A2").Value
+LogIt "  读取 A2 = " & Cast(String, vA2)
+CheckIt(vA2.ToWString() = "张三", "读回 A2 = 张三")
 
 ' 修改: 追加一行并新增记录表
 sh2.Range("A8").Value = "新同学"

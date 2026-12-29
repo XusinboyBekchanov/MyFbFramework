@@ -33,7 +33,7 @@
 '#    obj.Method a, b                 obj.Method a, b  (Sub: parentheses off)  #
 '#    obj.Method x:=1, y:=2           ComVB6CallNamed(...)  (自动回退位置参数)   #
 '#    obj.Method(a, , c)              obj.Method(a, ComVB6Missing(), c)        #
-'#    For Each ws In wb.Worksheets    For Each ws As ExcelWorksheet In wb.Sheets#
+'#    For Each ws In wb.Worksheets    wb.Sheets.GetIterator() (MoveNext / Value)#
 '#    (服务器枚举器有缺陷时)          ComVB6UseEnumerator = False                #
 '#    coll.Count / coll(i)            coll.Count / coll.Item(i)                #
 '#    arr = rng.Value                 ComVB6GetArr2D(rng.Handle, "Value", arr())#
@@ -46,7 +46,7 @@
 '#  wrappers, plus the VBA compatibility helpers below. Macros:                 #
 '#  ComVB6Decl/Impl(T) for a wrapper, ComVB6CollectionDecl/Impl(T,E) for a VBA- #
 '#  style collection.                                                            #
-'#  ComVB6Iterator(Of T) implements the compiler's iterator protocol and walks  #
+'#  ComVB6Iterator (MoveNext / Value, see below) walks                          #
 '#  collections through IEnumVARIANT/_NewEnum (VBA For Each), falling back to   #
 '#  Count / Item(i) for servers that do not expose an enumerator.               #
 '#  See ComExcel.bi for a complete wrapper set built with this layer.           #
@@ -76,7 +76,7 @@ End Function
 
 ' Create a COM object by ProgID and hand out one owned IDispatch reference
 ' (the local ComObject releases its own reference on exit).
-Function ComVB6Create(ByRef progid As String) As IDispatch Ptr
+Private Function ComVB6Create(ByRef progid As String) As IDispatch Ptr
 	Dim raw As ComObject = ComObject(progid)
 	Dim p As IDispatch Ptr = raw.Handle
 	If p <> NULL Then p->lpVtbl->AddRef(p)
@@ -111,7 +111,7 @@ Const vbNullString As String = ""
 
 ' VBA GetObject: attach to a running COM instance, or open a document by path.
 ' Returns an owned IDispatch reference (the local ComObject releases its own).
-Function ComVB6GetObject(ByRef pathName As String, ByRef progid As String = "") As IDispatch Ptr
+Private Function ComVB6GetObject(ByRef pathName As String, ByRef progid As String = "") As IDispatch Ptr
 	Dim raw As ComObject = ComGetObject(pathName, progid)
 	Dim p As IDispatch Ptr = raw.Handle
 	If p <> NULL Then p->lpVtbl->AddRef(p)
@@ -119,14 +119,14 @@ Function ComVB6GetObject(ByRef pathName As String, ByRef progid As String = "") 
 End Function
 
 ' VBA TypeName(obj): "Nothing" for an empty wrapper, otherwise the COM coclass name.
-Function ComVB6TypeName(ByVal pDisp As IDispatch Ptr) As String
+Private Function ComVB6TypeName(ByVal pDisp As IDispatch Ptr) As String
 	If pDisp = NULL Then Return "Nothing"
 	Dim borrowed As ComObject = ComObject(pDisp, False)
 	Return ComTypeName(borrowed)
 End Function
 
 ' VBA optional argument placeholder: obj.Method(a, ComVB6Missing(), c)
-Function ComVB6Missing() As ComArg
+Private Function ComVB6Missing() As ComArg
 	Return ComMiss()
 End Function
 
@@ -176,17 +176,18 @@ End Function
 '   Dim na(1 To 2) As ComNA
 '   na(1) = Named("Arg1", v1) : na(2) = Named("Arg2", v2)
 '   ComVB6CallNamed(obj.Handle, "Method", na())
-Function ComVB6CallNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String, na() As ComNA) As ComVal
+Private Function ComVB6CallNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String, na() As ComNA) As ComVal
 	Dim emptyVal As ComVal
 	If pDisp = NULL Then Return emptyVal
 	If Not ComVB6NamesResolved(pDisp, na()) Then
-		Return ComVB6CallPositional(pDisp, mName, na(), DISPATCH_METHOD)
+		Dim posRes As VARIANT = ComVB6CallPositional(pDisp, mName, na(), DISPATCH_METHOD)
+		Return ComValTake(posRes)
 	End If
 	Dim borrowed As ComObject = ComObject(pDisp, False)
 	Dim r As VARIANT = borrowed.InvokeNamed(mName, na())
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6CallObjNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String, na() As ComNA) As IDispatch Ptr
+Private Function ComVB6CallObjNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String, na() As ComNA) As IDispatch Ptr
 	If pDisp = NULL Then Return NULL
 	Dim r As VARIANT
 	If Not ComVB6NamesResolved(pDisp, na()) Then
@@ -197,7 +198,7 @@ Function ComVB6CallObjNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String,
 	End If
 	Return ComVB6Steal(r)
 End Function
-Sub ComVB6PutNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String, na() As ComNA)
+Private Sub ComVB6PutNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String, na() As ComNA)
 	If pDisp = NULL Then Return
 	If ComVB6NamesResolved(pDisp, na()) Then
 		Dim borrowed As ComObject = ComObject(pDisp, False)
@@ -209,51 +210,49 @@ Sub ComVB6PutNamed(ByVal pDisp As IDispatch Ptr, ByRef mName As String, na() As 
 End Sub
 
 ' VBA "If a Is b Then" (object identity on wrapper types).
-Function ComVB6Is(Of T)(ByRef a As T, ByRef b As T) As Boolean
-	Return (a.disp = b.disp)
-End Function
+#define ComVB6Is(a, b) ((a).Handle = (b).Handle)
 
 ' ---- property read (0..2 index arguments) ----
-Function ComVB6Get Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As ComVal
+Private Function ComVB6Get Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As ComVal
 	Dim r As VARIANT
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, NULL, 0, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6Get Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As ComVal
+Private Function ComVB6Get Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As ComVal
 	Dim r As VARIANT
 	Dim aa(0) As ComArg = { a }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, @aa(0), 1, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6Get Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As ComVal
+Private Function ComVB6Get Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As ComVal
 	Dim r As VARIANT
 	Dim aa(1) As ComArg = { a, b }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, @aa(0), 2, @r)
-	Return r
+	Return ComValTake(r)
 End Function
 
 ' ---- property write (the value is always the last argument) ----
-Sub ComVB6Put Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal v As ComArg)
+Private Sub ComVB6Put Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal v As ComArg)
 	Dim aa(0) As ComArg = { v }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYPUT, @aa(0), 1, NULL)
 End Sub
-Sub ComVB6Put Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal v As ComArg)
+Private Sub ComVB6Put Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal v As ComArg)
 	Dim aa(1) As ComArg = { a, v }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYPUT, @aa(0), 2, NULL)
 End Sub
-Sub ComVB6Put Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal v As ComArg)
+Private Sub ComVB6Put Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal v As ComArg)
 	Dim aa(2) As ComArg = { a, b, v }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYPUT, @aa(0), 3, NULL)
 End Sub
 ' VB6 Set obj.Prop = x: object-valued property write (DISPATCH_PROPERTYPUTREF)
-Sub ComVB6PutRef Overload (ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal v As ComArg)
+Private Sub ComVB6PutRef Overload (ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal v As ComArg)
 	Dim aa(0) As ComArg = { v }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYPUTREF, @aa(0), 1, NULL)
 End Sub
 
 ' Arbitrary-argument property access, used by ComVB6Gen.bi generated wrappers
 ' (type libraries can declare more parameters than the fixed 0..N overloads).
-Function ComVB6GetArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, getArgs() As ComArg) As ComVal
+Private Function ComVB6GetArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, getArgs() As ComArg) As ComVal
 	Dim r As VARIANT
 	VariantInit(@r)
 	Dim lo As Long = LBound(getArgs)
@@ -261,7 +260,7 @@ Function ComVB6GetArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, getA
 	Dim argCount As Long = hi - lo + 1
 	If argCount <= 0 Then
 		ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, NULL, 0, @r)
-		Return r
+		Return ComValTake(r)
 	End If
 	If argCount > 32 Then argCount = 32
 	Dim packed(0 To 31) As ComArg
@@ -269,9 +268,9 @@ Function ComVB6GetArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, getA
 		packed(idx) = getArgs(lo + idx)
 	Next
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, @packed(0), argCount, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Sub ComVB6PutArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, putArgs() As ComArg)
+Private Sub ComVB6PutArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, putArgs() As ComArg)
 	Dim lo As Long = LBound(putArgs)
 	Dim hi As Long = UBound(putArgs)
 	Dim argCount As Long = hi - lo + 1
@@ -287,28 +286,28 @@ End Sub
 ' ---- fixed-slot core, used by ComVB6Gen.bi generated wrappers ----
 ' Exactly nArgs leading slots of pArgs are sent, so a wrapper can declare one
 ' array for the longest signature and pass only the supplied optional args.
-Function ComVB6CallN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long) As ComVal
+Private Function ComVB6CallN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long) As ComVal
 	Dim r As VARIANT
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, pArgs, nArgs, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6GetN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long) As ComVal
+Private Function ComVB6GetN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long) As ComVal
 	Dim r As VARIANT
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, pArgs, nArgs, @r)
-	Return r
+	Return ComValTake(r)
 End Function
 ' Child object behind a member (PROPERTYGET or DISPATCH_METHOD): the returned
 ' reference is stolen out of the VARIANT, the wrapper that receives it owns it
-Function ComVB6ObjN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal flags As UINT, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long) As IDispatch Ptr
+Private Function ComVB6ObjN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal flags As UINT, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long) As IDispatch Ptr
 	Dim r As VARIANT
 	ComVB6Invoke(pDisp, mName, flags, pArgs, nArgs, @r)
 	Return ComVB6Steal(r)
 End Function
-Sub ComVB6PutN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long)
+Private Sub ComVB6PutN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long)
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYPUT, pArgs, nArgs, NULL)
 End Sub
 ' VB6 Set obj.Prop = x (object-valued property): DISPATCH_PROPERTYPUTREF
-Sub ComVB6PutRefN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long)
+Private Sub ComVB6PutRefN(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal pArgs As ComArg Ptr, ByVal nArgs As Long)
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYPUTREF, pArgs, nArgs, NULL)
 End Sub
 
@@ -341,6 +340,7 @@ Type ComVB6PropRef
 		argVals(0 To 7) As ComArg
 		argCount As Long
 		Declare Operator Let(ByRef v As String)
+		Declare Operator Let(ByRef v As WString)
 		Declare Operator Let(ByVal v As Long)
 		Declare Operator Let(ByVal v As Double)
 		Declare Operator Let(ByVal v As Boolean)
@@ -377,11 +377,11 @@ Private Sub ComVB6RefSlot(ByRef pr As ComVB6PropRef, ByVal slotIdx As Long, ByVa
 	End If
 End Sub
 
-Function ComVB6RefRead(ByRef pr As ComVB6PropRef) As ComVal
+Private Function ComVB6RefRead(ByRef pr As ComVB6PropRef) As ComVal
 	Return ComVB6GetN(pr.disp, pr.propName, @pr.argVals(0), pr.argCount)
 End Function
 
-Sub ComVB6RefWrite(ByRef pr As ComVB6PropRef, ByVal v As ComArg)
+Private Sub ComVB6RefWrite(ByRef pr As ComVB6PropRef, ByVal v As ComArg)
 	Dim packed(0 To 8) As ComArg
 	For k As Long = 0 To pr.argCount - 1
 		packed(k) = pr.argVals(k)
@@ -390,76 +390,79 @@ Sub ComVB6RefWrite(ByRef pr As ComVB6PropRef, ByVal v As ComArg)
 	ComVB6PutN(pr.disp, pr.propName, @packed(0), pr.argCount + 1)
 End Sub
 
-Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String) ByRef As ComVB6PropRef
+Private Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String) ByRef As ComVB6PropRef
 	ComVB6RefReset(pr, pDisp, mName)
 	Return pr
 End Function
-Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg) ByRef As ComVB6PropRef
+Private Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg) ByRef As ComVB6PropRef
 	ComVB6RefReset(pr, pDisp, mName)
 	ComVB6RefSlot(pr, 0, a1)
 	Return pr
 End Function
-Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg) ByRef As ComVB6PropRef
+Private Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg) ByRef As ComVB6PropRef
 	ComVB6RefReset(pr, pDisp, mName)
 	ComVB6RefSlot(pr, 0, a1) : ComVB6RefSlot(pr, 1, a2)
 	Return pr
 End Function
-Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg, ByVal a3 As ComArg) ByRef As ComVB6PropRef
+Private Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg, ByVal a3 As ComArg) ByRef As ComVB6PropRef
 	ComVB6RefReset(pr, pDisp, mName)
 	ComVB6RefSlot(pr, 0, a1) : ComVB6RefSlot(pr, 1, a2) : ComVB6RefSlot(pr, 2, a3)
 	Return pr
 End Function
-Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg, ByVal a3 As ComArg, ByVal a4 As ComArg) ByRef As ComVB6PropRef
+Private Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg, ByVal a3 As ComArg, ByVal a4 As ComArg) ByRef As ComVB6PropRef
 	ComVB6RefReset(pr, pDisp, mName)
 	ComVB6RefSlot(pr, 0, a1) : ComVB6RefSlot(pr, 1, a2) : ComVB6RefSlot(pr, 2, a3) : ComVB6RefSlot(pr, 3, a4)
 	Return pr
 End Function
-Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg, ByVal a3 As ComArg, ByVal a4 As ComArg, ByVal a5 As ComArg) ByRef As ComVB6PropRef
+Private Function ComVB6RefSetup Overload (ByRef pr As ComVB6PropRef, ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a1 As ComArg, ByVal a2 As ComArg, ByVal a3 As ComArg, ByVal a4 As ComArg, ByVal a5 As ComArg) ByRef As ComVB6PropRef
 	ComVB6RefReset(pr, pDisp, mName)
 	ComVB6RefSlot(pr, 0, a1) : ComVB6RefSlot(pr, 1, a2) : ComVB6RefSlot(pr, 2, a3) : ComVB6RefSlot(pr, 3, a4) : ComVB6RefSlot(pr, 4, a5)
 	Return pr
 End Function
 
-Operator ComVB6PropRef.Let(ByRef v As String)
+Private Operator ComVB6PropRef.Let(ByRef v As String)
 	ComVB6RefWrite(This, ComArg(v))
 End Operator
-Operator ComVB6PropRef.Let(ByVal v As Long)
+Private Operator ComVB6PropRef.Let(ByRef v As WString)
 	ComVB6RefWrite(This, ComArg(v))
 End Operator
-Operator ComVB6PropRef.Let(ByVal v As Double)
+Private Operator ComVB6PropRef.Let(ByVal v As Long)
 	ComVB6RefWrite(This, ComArg(v))
 End Operator
-Operator ComVB6PropRef.Let(ByVal v As Boolean)
+Private Operator ComVB6PropRef.Let(ByVal v As Double)
 	ComVB6RefWrite(This, ComArg(v))
 End Operator
-Operator ComVB6PropRef.Let(ByRef v As ComVal)
+Private Operator ComVB6PropRef.Let(ByVal v As Boolean)
+	ComVB6RefWrite(This, ComArg(v))
+End Operator
+Private Operator ComVB6PropRef.Let(ByRef v As ComVal)
 	ComVB6RefWrite(This, Cast(ComArg, v))
 End Operator
-Operator ComVB6PropRef.Cast() As String
+Private Operator ComVB6PropRef.Cast() As String
 	Return Cast(String, ComVB6RefRead(This))
 End Operator
-Operator ComVB6PropRef.Cast() As Long
+Private Operator ComVB6PropRef.Cast() As Long
 	Return Cast(Long, ComVB6RefRead(This))
 End Operator
-Operator ComVB6PropRef.Cast() As Double
+Private Operator ComVB6PropRef.Cast() As Double
 	Return Cast(Double, ComVB6RefRead(This))
 End Operator
-Operator ComVB6PropRef.Cast() As Boolean
+Private Operator ComVB6PropRef.Cast() As Boolean
 	Return Cast(Boolean, ComVB6RefRead(This))
 End Operator
-Operator ComVB6PropRef.Cast() As ComVal
+Private Operator ComVB6PropRef.Cast() As ComVal
 	Return ComVB6RefRead(This)
 End Operator
-Operator ComVB6PropRef.Cast() As ComArg
+Private Operator ComVB6PropRef.Cast() As ComArg
 	Return Cast(ComArg, ComVB6RefRead(This))
 End Operator
-Operator ComVB6PropRef.Cast() As IDispatch Ptr
+Private Operator ComVB6PropRef.Cast() As IDispatch Ptr
 	Return Cast(IDispatch Ptr, ComVB6RefRead(This))
 End Operator
 
 ' VBA 2-D array property: arr = rng.Value / rng.Value = arr
 ' arr() is a ComVal array (1-based in both dimensions, see com.bi's Arr2D).
-Function ComVB6GetArr2D(ByVal pDisp As IDispatch Ptr, ByRef mName As String, arr() As ComVal) As Boolean
+Private Function ComVB6GetArr2D(ByVal pDisp As IDispatch Ptr, ByRef mName As String, arr() As ComVal) As Boolean
 	Dim r As VARIANT = Cast(VARIANT, ComVB6Get(pDisp, mName))
 	If ((r.vt And VT_ARRAY) = 0) Then
 		VariantClear(@r)
@@ -469,16 +472,15 @@ Function ComVB6GetArr2D(ByVal pDisp As IDispatch Ptr, ByRef mName As String, arr
 	VariantClear(@r)
 	Return True
 End Function
-Sub ComVB6PutArr(ByVal pDisp As IDispatch Ptr, ByRef mName As String, arr() As ComVal)
-	Dim arrayPtr As SAFEARRAY Ptr = ComImpl.ComArrToPsa(arr())
-	Dim arrayArg As ComArg = ComArg(arrayPtr)
+Private Sub ComVB6PutArr(ByVal pDisp As IDispatch Ptr, ByRef mName As String, arr() As ComVal)
+	Dim arrayArg As ComArg = ComArgTakePsa(ComImpl.ComArrToPsa(arr()))
 	ComVB6Put(pDisp, mName, arrayArg)
 End Sub
 
 ' VBA method call with an arbitrary number of positional arguments.
 ' Useful for long optional-argument lists (Word Find.Execute): pass ComMiss()
 ' or ComVB6Missing() for skipped middle parameters.
-Function ComVB6CallArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, callArgs() As ComArg) As ComVal
+Private Function ComVB6CallArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, callArgs() As ComArg) As ComVal
 	Dim r As VARIANT
 	VariantInit(@r)
 	Dim lo As Long = LBound(callArgs)
@@ -486,7 +488,7 @@ Function ComVB6CallArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, cal
 	Dim argCount As Long = hi - lo + 1
 	If argCount <= 0 Then
 		ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, NULL, 0, @r)
-		Return r
+		Return ComValTake(r)
 	End If
 	If argCount > 32 Then argCount = 32
 	Dim packed(0 To 31) As ComArg
@@ -494,53 +496,53 @@ Function ComVB6CallArgs(ByVal pDisp As IDispatch Ptr, ByRef mName As String, cal
 		packed(idx) = callArgs(lo + idx)
 	Next
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @packed(0), argCount, @r)
-	Return r
+	Return ComValTake(r)
 End Function
 
 ' ---- method call (0..4 arguments), result is a value ----
-Function ComVB6Call0(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As ComVal
+Private Function ComVB6Call0(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As ComVal
 	Dim r As VARIANT
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, NULL, 0, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As ComVal
+Private Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As ComVal
 	Dim r As VARIANT
 	Dim aa(0) As ComArg = { a }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 1, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As ComVal
+Private Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As ComVal
 	Dim r As VARIANT
 	Dim aa(1) As ComArg = { a, b }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 2, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg) As ComVal
+Private Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg) As ComVal
 	Dim r As VARIANT
 	Dim aa(2) As ComArg = { a, b, c }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 3, @r)
-	Return r
+	Return ComValTake(r)
 End Function
-Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg, ByVal d As ComArg) As ComVal
+Private Function ComVB6Call Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg, ByVal d As ComArg) As ComVal
 	Dim r As VARIANT
 	Dim aa(3) As ComArg = { a, b, c, d }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 4, @r)
-	Return r
+	Return ComValTake(r)
 End Function
 
 ' ---- child object returned by a property (0..2 arguments) ----
-Function ComVB6Child Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As IDispatch Ptr
+Private Function ComVB6Child Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As IDispatch Ptr
 	Dim r As VARIANT
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, NULL, 0, @r)
 	Return ComVB6Steal(r)
 End Function
-Function ComVB6Child Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As IDispatch Ptr
+Private Function ComVB6Child Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As IDispatch Ptr
 	Dim r As VARIANT
 	Dim aa(0) As ComArg = { a }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, @aa(0), 1, @r)
 	Return ComVB6Steal(r)
 End Function
-Function ComVB6Child Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As IDispatch Ptr
+Private Function ComVB6Child Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As IDispatch Ptr
 	Dim r As VARIANT
 	Dim aa(1) As ComArg = { a, b }
 	ComVB6Invoke(pDisp, mName, DISPATCH_PROPERTYGET, @aa(0), 2, @r)
@@ -548,30 +550,30 @@ Function ComVB6Child Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As Strin
 End Function
 
 ' ---- child object returned by a method (0..4 arguments) ----
-Function ComVB6CallObj0(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As IDispatch Ptr
+Private Function ComVB6CallObj0(ByVal pDisp As IDispatch Ptr, ByRef mName As String) As IDispatch Ptr
 	Dim r As VARIANT
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, NULL, 0, @r)
 	Return ComVB6Steal(r)
 End Function
-Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As IDispatch Ptr
+Private Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg) As IDispatch Ptr
 	Dim r As VARIANT
 	Dim aa(0) As ComArg = { a }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 1, @r)
 	Return ComVB6Steal(r)
 End Function
-Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As IDispatch Ptr
+Private Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg) As IDispatch Ptr
 	Dim r As VARIANT
 	Dim aa(1) As ComArg = { a, b }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 2, @r)
 	Return ComVB6Steal(r)
 End Function
-Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg) As IDispatch Ptr
+Private Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg) As IDispatch Ptr
 	Dim r As VARIANT
 	Dim aa(2) As ComArg = { a, b, c }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 3, @r)
 	Return ComVB6Steal(r)
 End Function
-Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg, ByVal d As ComArg) As IDispatch Ptr
+Private Function ComVB6CallObj Overload(ByVal pDisp As IDispatch Ptr, ByRef mName As String, ByVal a As ComArg, ByVal b As ComArg, ByVal c As ComArg, ByVal d As ComArg) As IDispatch Ptr
 	Dim r As VARIANT
 	Dim aa(3) As ComArg = { a, b, c, d }
 	ComVB6Invoke(pDisp, mName, DISPATCH_METHOD, @aa(0), 4, @r)
@@ -611,56 +613,60 @@ End Function
 #endmacro
 
 #macro ComVB6Impl(T)
-	Constructor T()
+	Private Constructor T()
 		disp = NULL
 	End Constructor
-	Constructor T(ByVal p As IDispatch Ptr)
+	Private Constructor T(ByVal p As IDispatch Ptr)
 		disp = p
 	End Constructor
-	Constructor T(ByRef cv As ComVal)
+	Private Constructor T(ByRef cv As ComVal)
+		' the ComVal keeps its reference, the wrapper takes one of its own
 		disp = Cast(IDispatch Ptr, cv)
+		If disp <> NULL Then disp->lpVtbl->AddRef(disp)
 	End Constructor
-	Constructor T(ByRef rhs As T)
+	Private Constructor T(ByRef rhs As T)
 		disp = rhs.disp
 		If disp <> NULL Then disp->lpVtbl->AddRef(disp)
 	End Constructor
-	Operator T.Let(ByRef rhs As T)
+	Private Operator T.Let(ByRef rhs As T)
 		If (This.disp = rhs.disp) Then Return
 		If This.disp <> NULL Then This.disp->lpVtbl->Release(This.disp)
 		This.disp = rhs.disp
 		If This.disp <> NULL Then This.disp->lpVtbl->AddRef(This.disp)
 	End Operator
-	Destructor T()
-		If disp <> NULL Then disp->lpVtbl->Release(disp)
+	Private Destructor T()
+		' after ComUninit the server is unloaded (a wrapper of the main module)
+		If (disp <> NULL) AndAlso (gComClosed = False) Then disp->lpVtbl->Release(disp)
 		disp = NULL
 	End Destructor
-	Sub T.Release()
-		If disp <> NULL Then disp->lpVtbl->Release(disp)
+	Private Sub T.Release()
+		' after ComUninit the server is unloaded (a wrapper of the main module)
+		If (disp <> NULL) AndAlso (gComClosed = False) Then disp->lpVtbl->Release(disp)
 		disp = NULL
 	End Sub
-	Property T.IsNull() As Boolean
+	Private Property T.IsNull() As Boolean
 		Return (disp = NULL)
 	End Property
-	Property T.Handle() As IDispatch Ptr
+	Private Property T.Handle() As IDispatch Ptr
 		Return disp
 	End Property
-	Function T.Create(ByRef progid As String) As Boolean
+	Private Function T.Create(ByRef progid As String) As Boolean
 		Release()
 		disp = ComVB6Create(progid)
 		Return (disp <> NULL)
 	End Function
-	Function T.AttachRunning(ByRef pathName As String, ByRef progid As String) As Boolean
+	Private Function T.AttachRunning(ByRef pathName As String, ByRef progid As String) As Boolean
 		Release()
 		disp = ComVB6GetObject(pathName, progid)
 		Return (disp <> NULL)
 	End Function
-	Sub T.SetNothing()
+	Private Sub T.SetNothing()
 		Release()
 	End Sub
-	Property T.IsNothing() As Boolean
+	Private Property T.IsNothing() As Boolean
 		Return (disp = NULL)
 	End Property
-	Property T.TypeName() As String
+	Private Property T.TypeName() As String
 		Return ComVB6TypeName(disp)
 	End Property
 #endmacro
@@ -674,18 +680,18 @@ End Function
 #macro ComVB6CollectionDecl(E)
 	Declare Property Count() As Long
 	Declare Property Item(ByVal idx As ComArg) As E
-	Declare Function GetIterator() As ComVB6Iterator(Of E)
+	Declare Function GetIterator() As ComVB6Iterator
 #endmacro
 
 #macro ComVB6CollectionImpl(T, E)
-	Property T.Count() As Long
+	Private Property T.Count() As Long
 		Return Cast(Long, ComVB6Get(disp, "Count"))
 	End Property
-	Property T.Item(ByVal idx As ComArg) As E
+	Private Property T.Item(ByVal idx As ComArg) As E
 		Return E(ComVB6Child(disp, "Item", idx))
 	End Property
-	Function T.GetIterator() As ComVB6Iterator(Of E)
-		Return ComVB6Iterator(Of E)(disp)
+	Private Function T.GetIterator() As ComVB6Iterator
+		Return ComVB6Iterator(disp)
 	End Function
 #endmacro
 
@@ -695,16 +701,21 @@ End Function
 Dim Shared ComVB6UseEnumerator As Boolean = True
 
 ' ============================================================================
-' VB6 "For Each ws In wb.Worksheets" support through the compiler's iterator
-' protocol (GetIterator -> IsValid / Value / MoveNext).
+' VB6 "For Each ws In wb.Worksheets". FreeBASIC has no For Each: a collection
+' gives an iterator, MoveNext goes to the next element (the first call to the
+' first one) and Value is its object, for the constructor of a wrapper:
+'     Dim it As ComVB6Iterator = wb.Sheets.GetIterator()
+'     While it.MoveNext()
+'         Dim ws As ExcelWorksheet = ExcelWorksheet(it.Value)
+'         Print ws.Name
+'     Wend
 '
 ' VBA For Each is built on the collection's _NewEnum / IEnumVARIANT, so that is
 ' tried first: it also covers collections without Count or a numeric Item(i)
 ' (Scripting.Dictionary, Folder.Files, ...). Servers without an enumerator fall
 ' back to the classic Count + Item(i) walk (1-based, the Office convention).
 '
-' For Each lowers to a hidden iterator variable and calls the copy constructor
-' once, so every copy shares one reference-counted state object. The enumerator,
+' Copies of an iterator share one reference-counted state object. The enumerator,
 ' the current VARIANT and the fallback collection reference are released exactly
 ' once, when the last copy dies.
 ' ============================================================================
@@ -713,123 +724,111 @@ Private Type ComVB6IterState
 	enumPtr As IEnumVARIANT Ptr
 	collDisp As IDispatch Ptr
 	curVar As VARIANT
-	hasCur As Boolean
 	curIdx As Long
 	maxIdx As Long
 End Type
-
-' Fetch the next element into the shared state (enumerator mode).
-Private Sub ComVB6IterFetch(ByVal st As ComVB6IterState Ptr)
-	If st = NULL Then Return
-	VariantClear(@st->curVar)
-	st->hasCur = False
-	If st->enumPtr = NULL Then Return
-	Dim fetched As ULONG = 0
-	Dim hResult As HRESULT = st->enumPtr->lpVtbl->Next(st->enumPtr, 1, @st->curVar, @fetched)
-	If (hResult = S_OK) AndAlso (fetched > 0) Then st->hasCur = True
-End Sub
 
 ' Drop one reference to the shared state; dispose it with the last one.
 Private Sub ComVB6IterRelease(ByVal st As ComVB6IterState Ptr)
 	If st = NULL Then Return
 	st->refCount -= 1
 	If st->refCount > 0 Then Return
-	VariantClear(@st->curVar)
-	If st->enumPtr <> NULL Then st->enumPtr->lpVtbl->Release(st->enumPtr)
-	If st->collDisp <> NULL Then st->collDisp->lpVtbl->Release(st->collDisp)
+	' after ComUninit the server is unloaded (an iterator of the main module)
+	If gComClosed = False Then
+		VariantClear(@st->curVar)
+		If st->enumPtr <> NULL Then st->enumPtr->lpVtbl->Release(st->enumPtr)
+		If st->collDisp <> NULL Then st->collDisp->lpVtbl->Release(st->collDisp)
+	End If
 	Deallocate(st)
 End Sub
 
-Type ComVB6Iterator(Of T)
+Type ComVB6Iterator
 	Public:
 		state As ComVB6IterState Ptr
 		Declare Constructor()
 		Declare Constructor(ByVal pColl As IDispatch Ptr)
-		Declare Constructor(ByRef rhs As ComVB6Iterator(Of T))
-		Declare Operator Let(ByRef rhs As ComVB6Iterator(Of T))
+		Declare Constructor(ByRef rhs As ComVB6Iterator)
+		Declare Operator Let(ByRef rhs As ComVB6Iterator)
 		Declare Destructor()
-		Declare Function IsValid() As Boolean
-		Declare Function Value() As T
-		Declare Sub MoveNext()
+		' go to the next element: False after the last one
+		Declare Function MoveNext() As Boolean
+		' the object of the current element: an owned reference (for the constructor of
+		' a ComVB6 wrapper), NULL when the element is not an object
+		Declare Function Value() As IDispatch Ptr
+		' the current element as a value (the keys of a Scripting.Dictionary, ...)
+		Declare Function Item() As ComVal
 End Type
 
-Constructor ComVB6Iterator(Of T)()
-	state = Cast(ComVB6IterState Ptr, CAllocate(SizeOf(ComVB6IterState)))
-	If state = NULL Then Return
-	state->refCount = 1
-	VariantInit(@state->curVar)
+Private Constructor ComVB6Iterator()
+	state = NULL
 End Constructor
 
-Constructor ComVB6Iterator(Of T)(ByVal pColl As IDispatch Ptr)
+Private Constructor ComVB6Iterator(ByVal pColl As IDispatch Ptr)
+	state = NULL
+	If pColl = NULL Then Return
 	state = Cast(ComVB6IterState Ptr, CAllocate(SizeOf(ComVB6IterState)))
 	If state = NULL Then Return
 	state->refCount = 1
 	VariantInit(@state->curVar)
-	If pColl = NULL Then Return
 	' VBA For Each: try IEnumVARIANT / _NewEnum first. A failed probe must not
-	' look like a failed user call, so the error state is saved and restored.
+	' look like a failed user call, so the error state is saved and restored and
+	' the error callback is not called.
 	Dim savedErr As ComErrorInfo = ComLastError
+	Dim savedCallback As ComErrorHandler = ComErrorCallback
+	Dim savedThrow As Boolean = ComThrowOnError
+	ComErrorCallback = NULL : ComThrowOnError = True
 	If ComVB6UseEnumerator Then state->enumPtr = ComEnumFromDisp(pColl)
+	ComErrorCallback = savedCallback : ComThrowOnError = savedThrow
 	ComLastError = savedErr
-	If state->enumPtr <> NULL Then
-		ComVB6IterFetch(state)
-		Return
-	End If
+	If state->enumPtr <> NULL Then Return
 	' Fallback: Count + Item(i) (1-based, Office collections).
 	state->collDisp = pColl
 	state->collDisp->lpVtbl->AddRef(state->collDisp)
-	state->curIdx = 1
-	Dim cntVal As ComVal = ComVB6Get(state->collDisp, "Count")
-	state->maxIdx = Cast(Long, cntVal)
-	state->hasCur = (state->curIdx <= state->maxIdx)
+	state->maxIdx = Cast(Long, ComVB6Get(state->collDisp, "Count"))
 End Constructor
 
-Constructor ComVB6Iterator(Of T)(ByRef rhs As ComVB6Iterator(Of T))
+Private Constructor ComVB6Iterator(ByRef rhs As ComVB6Iterator)
 	state = rhs.state
 	If state <> NULL Then state->refCount += 1
 End Constructor
 
-Operator ComVB6Iterator(Of T).Let(ByRef rhs As ComVB6Iterator(Of T))
+Private Operator ComVB6Iterator.Let(ByRef rhs As ComVB6Iterator)
 	If (This.state = rhs.state) Then Return
 	ComVB6IterRelease(This.state)
 	This.state = rhs.state
 	If This.state <> NULL Then This.state->refCount += 1
 End Operator
 
-Destructor ComVB6Iterator(Of T)()
+Private Destructor ComVB6Iterator()
 	ComVB6IterRelease(state)
 	state = NULL
 End Destructor
 
-Function ComVB6Iterator(Of T).IsValid() As Boolean
-	Return (state <> NULL) AndAlso state->hasCur
+Private Function ComVB6Iterator.MoveNext() As Boolean
+	If state = NULL Then Return False
+	VariantClear(@state->curVar)
+	If state->enumPtr <> NULL Then
+		Dim fetched As ULONG = 0
+		Return (state->enumPtr->lpVtbl->Next(state->enumPtr, 1, @state->curVar, @fetched) = S_OK) AndAlso (fetched > 0)
+	End If
+	If (state->curIdx >= state->maxIdx) Then Return False
+	state->curIdx += 1
+	Dim idxArg As ComArg = ComArg(state->curIdx)
+	Return (ComVB6Invoke(state->collDisp, "Item", DISPATCH_PROPERTYGET, @idxArg, 1, @state->curVar) = S_OK)
 End Function
 
-Function ComVB6Iterator(Of T).Value() As T
+Private Function ComVB6Iterator.Value() As IDispatch Ptr
 	Dim itemDisp As IDispatch Ptr = NULL
-	If state = NULL Then Return T(itemDisp)
-	If state->enumPtr <> NULL Then
-		Select Case state->curVar.vt
-			Case VT_DISPATCH
-				itemDisp = state->curVar.pdispVal
-			Case VT_UNKNOWN
-				state->curVar.punkVal->lpVtbl->QueryInterface(state->curVar.punkVal, @IID_IDispatch, @itemDisp)
-		End Select
-		' the shared VARIANT keeps owning its reference: AddRef for the wrapper
-		If itemDisp <> NULL Then itemDisp->lpVtbl->AddRef(itemDisp)
-		Return T(itemDisp)
+	If state = NULL Then Return NULL
+	If ((state->curVar.vt = VT_DISPATCH) OrElse (state->curVar.vt = VT_UNKNOWN)) AndAlso (state->curVar.punkVal <> NULL) Then
+		If state->curVar.punkVal->lpVtbl->QueryInterface(state->curVar.punkVal, @IID_IDispatch, @itemDisp) <> S_OK Then itemDisp = NULL
 	End If
-	Return T(ComVB6Child(state->collDisp, "Item", state->curIdx))
+	Return itemDisp
 End Function
 
-Sub ComVB6Iterator(Of T).MoveNext()
-	If state = NULL Then Return
-	If state->enumPtr <> NULL Then
-		ComVB6IterFetch(state)
-	Else
-		state->curIdx += 1
-		state->hasCur = (state->curIdx <= state->maxIdx)
-	End If
-End Sub
+Private Function ComVB6Iterator.Item() As ComVal
+	If state = NULL Then Return ComVal()
+	Return ComVal(state->curVar)
+End Function
 
 #endif

@@ -155,9 +155,9 @@ End Sub
 
 Private Sub EndTest(ByRef caption As WString)
 	bTesting = False
-	Dim sLine As WString = caption & " -> captured " & Str(evtCaptured.Count) & " events:"
+	Dim sLine As UString = caption & " -> captured " & Str(evtCaptured.Count) & " events:"
 	FlexLog(sLine)
-	Dim sEvt As WString
+	Dim sEvt As UString
 	For i As Long = 0 To evtCaptured.Count - 1
 		sEvt = evtCaptured.Item(i)
 		sLine = "  " & sEvt
@@ -173,18 +173,18 @@ Private Function FlexGrid() As ComObject
 End Function
 
 Private Sub FlexCheckLong(ByRef o As ComObject, ByRef propName As String, ByVal expect As Long)
-	Dim sLine As WString = propName & " = " & Str(CLng(o.Get(propName))) & " (set " & Str(expect) & ")"
+	Dim sLine As UString = propName & " = " & Str(CLng(o.Get(propName))) & " (set " & Str(expect) & ")"
 	FlexLog(sLine)
 End Sub
 
 Private Sub Form1Type.cmdProps_Click(ByRef Sender As Control)
 	Dim o As ComObject = FlexGrid()
 	If o.Handle = NULL Then
-		Dim sErr As WString = "FlexCell.Grid is not connected yet."
+		Dim sErr As UString = "FlexCell.Grid is not connected yet."
 		FlexLog(sErr)
 		Exit Sub
 	End If
-	Dim sLine As WString = "--- Grid properties ---"
+	Dim sLine As UString = "--- Grid properties ---"
 	FlexLog(sLine)
 	BeginTest()
 
@@ -233,17 +233,17 @@ End Sub
 Private Sub Form1Type.cmdCells_Click(ByRef Sender As Control)
 	Dim o As ComObject = FlexGrid()
 	If o.Handle = NULL Then
-		Dim sErr As WString = "FlexCell.Grid is not connected yet."
+		Dim sErr As UString = "FlexCell.Grid is not connected yet."
 		FlexLog(sErr)
 		Exit Sub
 	End If
-	Dim sLine As WString = "--- Cell / Column / Row properties ---"
+	Dim sLine As UString = "--- Cell / Column / Row properties ---"
 	FlexLog(sLine)
 	BeginTest()
 
 	' Header row
 	Dim col As Long
-	Dim sText As WString
+	Dim sText As UString
 	For col = 1 To 5
 		Dim hc As ComObject = o.Invoke("Cell", 0, col)
 		sText = "Column " & Str(col)
@@ -271,13 +271,13 @@ Private Sub Form1Type.cmdCells_Click(ByRef Sender As Control)
 	FlexLog(sLine)
 	sLine = "  BackColor=" & Str(CLng(c.Get("BackColor"))) & ", ForeColor=" & Str(CLng(c.Get("ForeColor"))) & ", FontSize=" & Str(CLng(c.Get("FontSize")))
 	FlexLog(sLine)
-	Dim sFontName As WString = c.Get("FontName")
+	Dim sFontName As UString = c.Get("FontName")
 	sLine = "  FontName=" & sFontName & ", FontBold=" & CBool(c.Get("FontBold"))
 	FlexLog(sLine)
 	sLine = "  Alignment=" & Str(CLng(c.Get("Alignment"))) & ", WrapText=" & CBool(c.Get("WrapText"))
 	FlexLog(sLine)
-	Dim sTag As WString = c.Get("Tag")
-	Dim sComment As WString = c.Get("Comment")
+	Dim sTag As UString = c.Get("Tag")
+	Dim sComment As UString = c.Get("Comment")
 	sLine = "  Tag=" & sTag & ", Comment=" & sComment
 	FlexLog(sLine)
 
@@ -325,11 +325,11 @@ End Sub
 Private Sub Form1Type.cmdMethods_Click(ByRef Sender As Control)
 	Dim o As ComObject = FlexGrid()
 	If o.Handle = NULL Then
-		Dim sErr As WString = "FlexCell.Grid is not connected yet."
+		Dim sErr As UString = "FlexCell.Grid is not connected yet."
 		FlexLog(sErr)
 		Exit Sub
 	End If
-	Dim sLine As WString = "--- Methods ---"
+	Dim sLine As UString = "--- Methods ---"
 	FlexLog(sLine)
 	BeginTest()
 
@@ -359,7 +359,7 @@ Private Sub Form1Type.cmdMethods_Click(ByRef Sender As Control)
 	o.Invoke("Sort", 0, 1) ' sort ascending by column 1
 	sLine = "Sort -> Cell(1,1)=" & c1.Get("Text")
 	FlexLog(sLine)
-	Dim sErrMsg As WString = o.Get("LastErrorMessage")
+	Dim sErrMsg As UString = o.Get("LastErrorMessage")
 	sLine = "LastErrorMessage=" & sErrMsg
 	FlexLog(sLine)
 
@@ -373,9 +373,9 @@ End Sub
 Private Sub Form1Type.cmdEvents_Click(ByRef Sender As Control)
 	Dim evtList As WStringList
 	fForm1.ComControl1.GetEventNames(evtList)
-	Dim sLine As WString = "--- _IGridEvents (" & Str(evtList.Count) & " events) ---"
+	Dim sLine As UString = "--- _IGridEvents (" & Str(evtList.Count) & " events) ---"
 	FlexLog(sLine)
-	Dim sName As WString
+	Dim sName As UString
 	For i As Long = 0 To evtList.Count - 1
 		sName = evtList.Item(i)
 		sLine = "  " & Str(i + 1) & ". " & sName
@@ -394,21 +394,21 @@ Private Sub Form1Type.ComControl1_Event(ByRef Sender As ComControl, ByRef EventN
 	Dim sEvLower As String = LCase(EventName)
 	If (sEvLower = "mousemove") OrElse (sEvLower = "mousehover") Then Exit Sub
 
-	Dim sEvt As WString = EventName
-	Dim sCount As WString = Str(Args.Count())
+	Dim sEvt As UString = EventName
+	Dim sCount As UString = Str(Args.Count())
 	If bTesting Then
-		Dim sCap As WString = sEvt & " (" & sCount & ")"
+		Dim sCap As UString = sEvt & " (" & sCount & ")"
 		evtCaptured.Add(sCap)
 		Exit Sub
 	End If
 
-	Dim sArgs As WString = ""
-	Dim sVal As WString
+	Dim sArgs As UString = ""
+	Dim sVal As UString
 	For i As Long = 0 To Args.Count() - 1
 		sVal = Args.At(i)
 		If i > 0 Then sArgs &= ", "
 		sArgs &= sVal
 	Next
-	Dim sLine As WString = Time & "  " & sEvt & " (" & sCount & "): " & sArgs
+	Dim sLine As UString = Time & "  " & sEvt & " (" & sCount & "): " & sArgs
 	FlexLog(sLine)
 End Sub

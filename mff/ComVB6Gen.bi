@@ -21,7 +21,7 @@
 '#    grid.Cell(1, 2).CellType = cellCheckBox     ' typelib enums as constants #
 '#    Print FLX_EventSignature("CellChange")      ' VB6 event signature        #
 '#    ' hosted in a ComControl on a form:                                       #
-'#    Dim g As VSF_IVSFlexGrid = ComControlWrap(Of VSF_IVSFlexGrid)(ComControl1)#
+'#    Dim g As VSF_IVSFlexGrid = ComControlWrap(VSF_IVSFlexGrid, ComControl1)#
 '#                                                                              #
 '#  Public API:                                                                 #
 '#    ComVB6GenFromTypeLib(tlbPath, outPath, prefix [, typeFilter [, maxTypes]])#
@@ -427,7 +427,8 @@ Private Function ComVB6GenParamDecl(paramInfo As ComVB6GenParam, ByVal slotIdx A
 	Case COMVB6GEN_POPTIONAL
 		Return "ByVal " & argTxt & " As ComArg = ComArg()"
 	Case COMVB6GEN_PREFSCALAR
-		Return "ByRef " & argTxt & " As " & IIf(paramInfo.ptype.fbType = "Integer", "Short", paramInfo.ptype.fbType)
+		If paramInfo.ptype.fbType = "Integer" Then Return "ByRef " & argTxt & " As Short"
+		Return "ByRef " & argTxt & " As " & paramInfo.ptype.fbType
 	Case COMVB6GEN_PREFBOOL
 		Return "ByRef " & argTxt & " As Boolean"
 	Case COMVB6GEN_PREFSTR
@@ -565,7 +566,7 @@ Private Sub ComVB6GenEmitPack(ByVal fileHandle As Long, params(Any) As ComVB6Gen
 		Case COMVB6GEN_PREFVAR
 			Print #fileHandle, Chr(9) & "Dim refV" & Str(pIdx) & " As VARIANT = Cast(VARIANT, " & argTxt & ")"
 			Print #fileHandle, Chr(9) & "packed(" & Str(pIdx) & ") = ComRef(@refV" & Str(pIdx) & ", VT_VARIANT) : nPacked += 1"
-			postText &= Chr(9) & argTxt & " = refV" & Str(pIdx) & Chr(10)
+			postText &= Chr(9) & argTxt & " = refV" & Str(pIdx) & " : VariantClear(@refV" & Str(pIdx) & ")" & Chr(10)
 		Case Else
 			Print #fileHandle, Chr(9) & "packed(" & Str(pIdx) & ") = Cast(ComArg, " & argTxt & ") : nPacked += 1"
 		End Select
@@ -1297,7 +1298,7 @@ Private Function ComVB6GenWrite(ByRef typeLib As ComTypeLib, ByRef outPath As St
 	If (Len(hintProg) = 0) Then hintProg = "<ProgID>"
 	Print #fileHandle, "' VB6                                              FreeBASIC (this file)"
 	Print #fileHandle, "' Set g = CreateObject(" & ComVB6GenQuoted(hintProg) & ")        Dim g As " & rootWrap & " : g.Create(" & ComVB6GenQuoted(hintProg) & ")"
-	Print #fileHandle, "' Set g = Control.Object                    Dim g As " & rootWrap & " = ComControlWrap(Of " & rootWrap & ")(ComControl1)"
+	Print #fileHandle, "' Set g = Control.Object                    Dim g As " & rootWrap & " = ComControlWrap(" & rootWrap & ", ComControl1)"
 	Print #fileHandle, "' Private Sub Control_AfterEdit(...)         " & prefixText & "_EventSignature(" & ComVB6GenQuoted("AfterEdit") & ")"
 	Print #fileHandle, "#include once " & ComVB6GenQuoted("mff/ComVB6.bi")
 	Print #fileHandle, "#include once " & ComVB6GenQuoted("mff/tlb.bi")
@@ -1321,7 +1322,7 @@ End Function
 ' ============================================================================
 ' Generate from an explicit type library file (VB6 "Browse..." reference).
 ' ============================================================================
-Function ComVB6GenFromTypeLib(ByRef tlbPath As String, ByRef outPath As String, ByRef prefix As String, ByRef typeFilter As String = "", ByVal maxTypes As Long = 40) As Boolean
+Private Function ComVB6GenFromTypeLib(ByRef tlbPath As String, ByRef outPath As String, ByRef prefix As String, ByRef typeFilter As String = "", ByVal maxTypes As Long = 40) As Boolean
 	Dim typeLib As ComTypeLib
 	If Not typeLib.LoadFromFile(tlbPath) Then Return False
 	Dim typeCount As Long = 0, memberCount As Long = 0
@@ -1371,7 +1372,7 @@ End Function
 ' with a server file fallback. Office type libraries are not 1.0, so a
 ' small version range is scanned.
 ' ============================================================================
-Function ComVB6GenFromProgId(ByRef progid As String, ByRef outPath As String, ByRef prefix As String, ByRef typeFilter As String = "", ByVal maxTypes As Long = 40) As Boolean
+Private Function ComVB6GenFromProgId(ByRef progid As String, ByRef outPath As String, ByRef prefix As String, ByRef typeFilter As String = "", ByVal maxTypes As Long = 40) As Boolean
 	Dim clsidText As String = ComProgIdToClsidStr(progid)
 	If Len(clsidText) = 0 Then Return False
 	Dim typeLib As ComTypeLib
