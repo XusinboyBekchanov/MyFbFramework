@@ -2420,7 +2420,18 @@ static void mffSnapshot(NSString *base, int step) {
 		NSView *v = [[w contentView] superview] ?: [w contentView];
 		NSBitmapImageRep *rep = [v bitmapImageRepForCachingDisplayInRect:[v bounds]];
 		if (!rep) continue;
+		/* The first drawing out of the screen can leave the tabs of NSTabView empty: the second one is saved */
 		[v cacheDisplayInRect:[v bounds] toBitmapImageRep:rep];
+		rep = [v bitmapImageRepForCachingDisplayInRect:[v bounds]];
+		[v cacheDisplayInRect:[v bounds] toBitmapImageRep:rep];
+		/* These tabs are translucent: the color of the window under them, without it they are white in a viewer of pictures */
+		[NSGraphicsContext saveGraphicsState];
+		[NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:rep]];
+		[[w effectiveAppearance] performAsCurrentDrawingAppearance:^{
+			[[NSColor windowBackgroundColor] setFill];
+			NSRectFillUsingOperation(NSMakeRect(0, 0, [rep size].width, [rep size].height), NSCompositingOperationDestinationOver);
+		}];
+		[NSGraphicsContext restoreGraphicsState];
 		NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
 		[png writeToFile:[NSString stringWithFormat:@"%@_%d_%d.png", base, step, ++n] atomically:YES];
 	}
