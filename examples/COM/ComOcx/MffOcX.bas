@@ -19,7 +19,8 @@
 #ifdef __FB_64BIT__
 	#cmdline "-dll -x mffocx64.ocx"
 #else
-	#cmdline "-dll -x mffocx32.ocx"
+	'--kill-at: the names of the exports without @12, else regsvr32 and VB6 do not find them
+	#cmdline "-dll -x mffocx32.ocx -Wl --kill-at"
 #endif
 #include once "windows.bi"
 #include once "win/ole2.bi"
@@ -54,6 +55,9 @@ Type CtrlObj
 	'--- state ---
 	pSite As IOleClientSite Ptr
 	pIPS As IOleInPlaceSite Ptr
+	pAdvise As IOleAdviseHolder Ptr
+	extent As SIZEL                      ' the size in 0.01 mm (HIMETRIC)
+	bInPlace As Boolean                  ' the container knows that the control is active
 	hWndCtrl As HWND
 	hLibInst As HMODULE
 	sCaption As WString Ptr
@@ -72,6 +76,13 @@ Dim Shared gVtblInit As Long = 0
 Dim Shared gWndClassRegistered As Long = 0
 Dim Shared gLockCount As Long = 0
 Dim Shared gObjectsAlive As Long = 0
+
+' The module of this OCX: found by an address in it, the name of the file can be any
+Function MffOcX_Module() As HMODULE
+	Dim hSelf As HMODULE = NULL
+	GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS Or GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, Cast(LPCWSTR, @gVtblInit), @hSelf)
+	Return hSelf
+End Function
 
 Declare Function Ctrl_EnsureWindow(ByVal pThis As CtrlObj Ptr, ByVal hParent As HWND) As HWND
 
@@ -198,6 +209,7 @@ Function Ctrl_Release(ByVal pThis As IDispatch Ptr) As ULong
 		End If
 		If p->pSite <> NULL Then p->pSite->lpVtbl->Release(p->pSite)
 		If p->pIPS <> NULL Then p->pIPS->lpVtbl->Release(p->pIPS)
+		If p->pAdvise <> NULL Then p->pAdvise->lpVtbl->Release(p->pAdvise)
 		SysFreeString(Cast(BSTR, p->sCaption))
 		Delete(p)
 		gObjectsAlive -= 1
@@ -293,6 +305,18 @@ Function Ctrl_Invoke(ByVal pThis As IDispatch Ptr, ByVal dispid As Long, ByVal r
 	Return DISP_E_MEMBERNOTFOUND
 End Function
 
+' The control leaves the container: its window is destroyed and the container is told about it
+Sub Ctrl_Deactivate(ByVal p As CtrlObj Ptr)
+	If p->hWndCtrl <> NULL Then
+		DestroyWindow(p->hWndCtrl)
+		p->hWndCtrl = NULL
+	End If
+	If p->bInPlace Then
+		p->bInPlace = False
+		If p->pIPS <> NULL Then p->pIPS->lpVtbl->OnInPlaceDeactivate(p->pIPS)
+	End If
+End Sub
+
 ' ============================================================================
 ' IOleObject
 ' ============================================================================
@@ -340,10 +364,8 @@ End Function
 
 Function CtrlOle_Close(ByVal pThis As IOleObject Ptr, ByVal dwSaveOption As DWORD) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
-	If p->hWndCtrl <> NULL Then
-		DestroyWindow(p->hWndCtrl)
-		p->hWndCtrl = NULL
-	End If
+	Ctrl_Deactivate(p)
+	If p->pAdvise <> NULL Then p->pAdvise->lpVtbl->SendOnClose(p->pAdvise)
 	Return S_OK
 End Function
 
@@ -366,11 +388,22 @@ End Function
 
 Function CtrlOle_DoVerb(ByVal pThis As IOleObject Ptr, ByVal iVerb As Long, ByVal lpmsg As MSG Ptr, ByVal pActiveSite As IOleClientSite Ptr, ByVal lindex As Long, ByVal hwndParent As HWND, ByVal lprcPosRect As LPCRECT) As HRESULT
 	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	If iVerb = OLEIVERB_HIDE Then
+		If p->hWndCtrl <> NULL Then ShowWindow(p->hWndCtrl, SW_HIDE)
+		Return S_OK
+	End If
 	Dim hParent As HWND = hwndParent
 	If hParent = NULL Then
 		If p->pIPS <> NULL Then p->pIPS->lpVtbl->GetWindow(p->pIPS, @hParent)
 	End If
-	Ctrl_EnsureWindow(p, hParent)
+	If hParent = NULL Then Return E_FAIL
+	' the container asks for IOleInPlaceObject here: without it SetObjectRects is not called when it is resized
+	If (p->pIPS <> NULL) AndAlso (Not p->bInPlace) Then
+		p->bInPlace = True
+		p->pIPS->lpVtbl->OnInPlaceActivate(p->pIPS)
+	End If
+	If Ctrl_EnsureWindow(p, hParent) = NULL Then Return E_FAIL
+	ShowWindow(p->hWndCtrl, SW_SHOWNA)
 	If (p->hWndCtrl <> NULL) AndAlso (lprcPosRect <> NULL) Then
 		MoveWindow(p->hWndCtrl, lprcPosRect->left, lprcPosRect->top, lprcPosRect->right - lprcPosRect->left, lprcPosRect->bottom - lprcPosRect->top, True)
 	End If
@@ -401,6 +434,47 @@ Function CtrlOle_GetUserType(ByVal pThis As IOleObject Ptr, ByVal dwFormOfType A
 	*pszUserType = CoTaskMemAlloc(SizeOf(wName))
 	If (*pszUserType = NULL) Then Return E_OUTOFMEMORY
 	memcpy(*pszUserType, @wName, SizeOf(wName))
+	Return S_OK
+End Function
+
+Function CtrlOle_SetExtent(ByVal pThis As IOleObject Ptr, ByVal dwDrawAspect As DWORD, ByVal psizel As SIZEL Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	If dwDrawAspect <> DVASPECT_CONTENT Then Return DV_E_DVASPECT
+	p->extent = *psizel
+	Return S_OK
+End Function
+
+Function CtrlOle_GetExtent(ByVal pThis As IOleObject Ptr, ByVal dwDrawAspect As DWORD, ByVal psizel As SIZEL Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	If dwDrawAspect <> DVASPECT_CONTENT Then Return DV_E_DVASPECT
+	*psizel = p->extent
+	Return S_OK
+End Function
+
+Function CtrlOle_Advise(ByVal pThis As IOleObject Ptr, ByVal pAdvSink As IAdviseSink Ptr, ByVal pdwConnection As DWORD Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	If p->pAdvise = NULL Then
+		Dim hr As HRESULT = CreateOleAdviseHolder(@p->pAdvise)
+		If hr <> S_OK Then Return hr
+	End If
+	Return p->pAdvise->lpVtbl->Advise(p->pAdvise, pAdvSink, pdwConnection)
+End Function
+
+Function CtrlOle_Unadvise(ByVal pThis As IOleObject Ptr, ByVal dwConnection As DWORD) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	If p->pAdvise = NULL Then Return OLE_E_NOCONNECTION
+	Return p->pAdvise->lpVtbl->Unadvise(p->pAdvise, dwConnection)
+End Function
+
+Function CtrlOle_EnumAdvise(ByVal pThis As IOleObject Ptr, ByVal ppenumAdvise As IEnumSTATDATA Ptr Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->oleVtbl))
+	*ppenumAdvise = NULL
+	If p->pAdvise = NULL Then Return S_OK
+	Return p->pAdvise->lpVtbl->EnumAdvise(p->pAdvise, ppenumAdvise)
+End Function
+
+Function CtrlOle_GetMiscStatus(ByVal pThis As IOleObject Ptr, ByVal dwAspect As DWORD, ByVal pdwStatus As DWORD Ptr) As HRESULT
+	*pdwStatus = OLEMISC_RECOMPOSEONRESIZE Or OLEMISC_INSIDEOUT Or OLEMISC_ACTIVATEWHENVISIBLE
 	Return S_OK
 End Function
 
@@ -435,6 +509,16 @@ End Function
 
 Function CtrlInPl_ContextSensitiveHelp(ByVal pThis As IOleInPlaceObject Ptr, ByVal fEnterMode As WINBOOL) As HRESULT
 	Return E_NOTIMPL
+End Function
+
+Function CtrlInPl_InPlaceDeactivate(ByVal pThis As IOleInPlaceObject Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->inplVtbl))
+	Ctrl_Deactivate(p)
+	Return S_OK
+End Function
+
+Function CtrlInPl_UIDeactivate(ByVal pThis As IOleInPlaceObject Ptr) As HRESULT
+	Return S_OK
 End Function
 
 Function CtrlInPl_SetObjectRects(ByVal pThis As IOleInPlaceObject Ptr, ByVal lprcPosRect As LPCRECT, ByVal lprcClipRect As LPCRECT) As HRESULT
@@ -503,6 +587,13 @@ End Function
 
 Function CtrlView_GetAdvise(ByVal pThis As IViewObject2 Ptr, ByVal pAspects As DWORD Ptr, ByVal pAdvf As DWORD Ptr, ByVal ppAdvSink As IAdviseSink Ptr Ptr) As HRESULT
 	Return E_NOTIMPL
+End Function
+
+Function CtrlView_GetExtent(ByVal pThis As IViewObject2 Ptr, ByVal dwDrawAspect As DWORD, ByVal lindex As Long, ByVal ptd As DVTARGETDEVICE Ptr, ByVal lpsizel As SIZEL Ptr) As HRESULT
+	Dim p As CtrlObj Ptr = Cast(CtrlObj Ptr, Cast(UByte Ptr, pThis) - Cast(UInteger, @Cast(CtrlObj Ptr, 0)->viewVtbl))
+	If dwDrawAspect <> DVASPECT_CONTENT Then Return DV_E_DVASPECT
+	*lpsizel = p->extent
+	Return S_OK
 End Function
 
 ' ============================================================================
@@ -619,11 +710,10 @@ Function CtrlSInit_Save(ByVal pThis As IPersistStreamInit Ptr, ByVal pStm As ISt
 	Dim nVer As Long = 1
 	Dim cbWritten As ULong = 0
 	pStm->lpVtbl->Write(pStm, @nVer, SizeOf(nVer), @cbWritten)
-	Dim sCap As String = *p->sCaption
-	Dim nLen As Long = Len(sCap)
+	Dim nLen As Long = Len(*p->sCaption)
 	pStm->lpVtbl->Write(pStm, @nLen, SizeOf(nLen), @cbWritten)
 	If nLen > 0 Then
-		pStm->lpVtbl->Write(pStm, StrPtr(sCap), nLen * 2, @cbWritten)
+		pStm->lpVtbl->Write(pStm, p->sCaption, nLen * 2, @cbWritten)
 	End If
 	pStm->lpVtbl->Write(pStm, @p->nValue, SizeOf(p->nValue), @cbWritten)
 	If fClearDirty <> 0 Then p->bDirty = False
@@ -691,8 +781,17 @@ Function CF_CreateInstance(ByVal pThis As IClassFactory Ptr, ByVal pUnkOuter As 
 	MultiByteToWideChar(CP_ACP, 0, StrPtr("MffOcX"), 6, bCap, nCap)
 	p->sCaption = Cast(WString Ptr, bCap)
 	p->nValue = 0
+	p->hLibInst = MffOcX_Module()
+	' 140 x 64 pixels, the size of the new window
+	Dim hdcScreen As HDC = GetDC(NULL)
+	p->extent.cx = MulDiv(140, 2540, GetDeviceCaps(hdcScreen, LOGPIXELSX))
+	p->extent.cy = MulDiv(64, 2540, GetDeviceCaps(hdcScreen, LOGPIXELSY))
+	ReleaseDC(NULL, hdcScreen)
 	gObjectsAlive += 1
-	Return Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppvObject)
+	' the reference of the constructor goes away: the caller has the one of QueryInterface
+	Dim hr As HRESULT = Ctrl_QueryInterface(Cast(IDispatch Ptr, p), riid, ppvObject)
+	Ctrl_Release(Cast(IDispatch Ptr, p))
+	Return hr
 End Function
 
 Function CF_LockServer(ByVal pThis As IClassFactory Ptr, ByVal fLock As WINBOOL) As HRESULT
@@ -725,12 +824,20 @@ Sub MffOcX_InitVtbls()
 	gCtrlVtblOle.IsUpToDate = @CtrlOle_IsUpToDate
 	gCtrlVtblOle.GetUserClassID = @CtrlOle_GetUserClassID
 	gCtrlVtblOle.GetUserType = @CtrlOle_GetUserType
+	gCtrlVtblOle.SetExtent = @CtrlOle_SetExtent
+	gCtrlVtblOle.GetExtent = @CtrlOle_GetExtent
+	gCtrlVtblOle.Advise = @CtrlOle_Advise
+	gCtrlVtblOle.Unadvise = @CtrlOle_Unadvise
+	gCtrlVtblOle.EnumAdvise = @CtrlOle_EnumAdvise
+	gCtrlVtblOle.GetMiscStatus = @CtrlOle_GetMiscStatus
 	gCtrlVtblOle.SetColorScheme = @CtrlOle_SetColorScheme
 	gCtrlVtblInPl.QueryInterface = @CtrlInPl_QueryInterface
 	gCtrlVtblInPl.AddRef = @CtrlInPl_AddRef
 	gCtrlVtblInPl.Release = @CtrlInPl_Release
 	gCtrlVtblInPl.GetWindow = @CtrlInPl_GetWindow
 	gCtrlVtblInPl.ContextSensitiveHelp = @CtrlInPl_ContextSensitiveHelp
+	gCtrlVtblInPl.InPlaceDeactivate = @CtrlInPl_InPlaceDeactivate
+	gCtrlVtblInPl.UIDeactivate = @CtrlInPl_UIDeactivate
 	gCtrlVtblInPl.SetObjectRects = @CtrlInPl_SetObjectRects
 	gCtrlVtblInPl.ReactivateAndUndo = @CtrlInPl_ReactivateAndUndo
 	gCtrlVtblView.QueryInterface = @CtrlView_QueryInterface
@@ -742,6 +849,7 @@ Sub MffOcX_InitVtbls()
 	gCtrlVtblView.Unfreeze = @CtrlView_Unfreeze
 	gCtrlVtblView.SetAdvise = @CtrlView_SetAdvise
 	gCtrlVtblView.GetAdvise = @CtrlView_GetAdvise
+	gCtrlVtblView.GetExtent = @CtrlView_GetExtent
 	gCtrlVtblPBag.QueryInterface = @CtrlPBag_QueryInterface
 	gCtrlVtblPBag.AddRef = @CtrlPBag_AddRef
 	gCtrlVtblPBag.Release = @CtrlPBag_Release
@@ -781,7 +889,9 @@ Function DllGetClassObject stdcall Alias "DllGetClassObject"(ByVal rclsid As Con
 	Dim f As ClassFactoryObj Ptr = New ClassFactoryObj
 	f->lpVtbl = @gClassFactoryVtbl
 	f->refs = 1
-	Return CF_QueryInterface(Cast(IClassFactory Ptr, f), riid, ppvObject)
+	Dim hr As HRESULT = CF_QueryInterface(Cast(IClassFactory Ptr, f), riid, ppvObject)
+	CF_Release(Cast(IClassFactory Ptr, f))
+	Return hr
 End Function
 
 Function DllCanUnloadNow stdcall Alias "DllCanUnloadNow"() As HRESULT Export
@@ -793,7 +903,7 @@ Dim Shared OcX_HKCU_Classes As HKEY = Cast(HKEY, &h80000001)   'HKEY_CURRENT_USE
 ' Per-user registration: HKCU\Software\Classes (the merged view of COM makes it valid for
 ' VB6/CoCreateInstance and needs no administrator; a global one is refused without rights)
 
-Function MffOcX_RegWriteSz(ByRef keyPath As String, ByVal valueName As LPCWSTR, ByRef sData As String) As Boolean
+Function MffOcX_RegWriteSz(ByRef keyPath As String, ByVal valueName As LPCWSTR, ByRef sData As WString) As Boolean
 	Dim hKey As HKEY = NULL
 	Dim wPath As WString * 1024 = "Software\Classes\" & keyPath
 	If RegCreateKeyExW(OcX_HKCU_Classes, wPath, 0, NULL, 0, KEY_WRITE, NULL, @hKey, NULL) <> ERROR_SUCCESS Then Return False
@@ -814,17 +924,15 @@ Function DllRegisterServer stdcall Alias "DllRegisterServer"() As HRESULT Export
 	' regsvr32 loads this OCX into its own process: the full path comes from the module handle
 	nStep = 1
 	Dim selfPath As WString * 1024 = ""
-	Dim hSelf As HMODULE = GetModuleHandle("MffOcX.ocx")
-	If hSelf = NULL Then hSelf = GetModuleHandle("MffOcX.dll")
+	Dim hSelf As HMODULE = MffOcX_Module()
 	If hSelf <> NULL Then
 		nStep = 2
-		GetModuleFileName(hSelf, selfPath, 1024)
+		GetModuleFileNameW(hSelf, @selfPath, 1024)
 	Else
 		nStep = 3
-		GetModuleFileName(NULL, selfPath, 1024)
+		GetModuleFileNameW(NULL, @selfPath, 1024)
 	End If
 	nStep = 4
-	Dim sSelf As String = selfPath
 	nStep = 5
 	Dim clsKey As String = "CLSID\" & CLSID_MffOcX_Text
 	nStep = 6
@@ -832,7 +940,7 @@ Function DllRegisterServer stdcall Alias "DllRegisterServer"() As HRESULT Export
 	nStep = 7
 	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey, NULL, "MffOcX Control")
 	nStep = 8
-	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\InprocServer32", NULL, sSelf)
+	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\InprocServer32", NULL, selfPath)
 	nStep = 9
 	bOK = bOK AndAlso MffOcX_RegWriteSz(clsKey & "\InprocServer32", "ThreadingModel", "Apartment")
 	nStep = 10
