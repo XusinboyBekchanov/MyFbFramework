@@ -33,7 +33,11 @@
 	#if Not _WIN32_WINNT >= &h0601
 		Const WM_TOUCH = &h0240
 	#endif
-	#if Not _WIN32_WINNT >= &h0602
+	'fbc 1.10.x: winuser.bi declares the pointer messages and functions only when _WIN32_WINNT = &h0602, newer versions when it is >= &h0602
+	#ifndef WM_POINTERDOWN
+		#define __MFF_DECLARE_POINTER_API__
+	#endif
+	#ifdef __MFF_DECLARE_POINTER_API__
 		Const WM_POINTERDEVICECHANGE = &h238
 		Const WM_POINTERDEVICEINRANGE = &h239
 		Const WM_POINTERDEVICEOUTOFRANGE = &h23a
@@ -55,7 +59,7 @@
 		Const WM_GESTURE = &h0119
 		Const WM_GESTURENOTIFY = &h011A
 	#endif
-	#if Not _WIN32_WINNT >= &h0602
+	#ifdef __MFF_DECLARE_POINTER_API__
 		Const POINTER_FLAG_NONE = &h00000000
 		Const POINTER_FLAG_NEW = &h00000001
 		Const POINTER_FLAG_INRANGE = &h00000002
@@ -1007,7 +1011,7 @@ End Namespace
 #ifdef __USE_WINAPI__
 	#include once "CDropTarget/CDropTarget.bas"
 	#include once "CDropSource/CDropSource.bas"
-	#if Not _WIN32_WINNT >= &h0602
+	#ifdef __MFF_DECLARE_POINTER_API__
 		Dim Shared GetPointerInfo As Function(ByVal pointerId As UINT32, ByVal pointerInfo As POINTER_INFO Ptr) As WINBOOL
 	#endif
 	#if Not _WIN32_WINNT >= &h0601

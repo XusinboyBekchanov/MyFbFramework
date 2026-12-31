@@ -2827,7 +2827,7 @@ Namespace My.Sys.Forms
 					If OnPointerDown = 0 AndAlso OnPointerUpdate = 0 AndAlso OnPointerUp = 0 Then
 						Return
 					End If
-					#if Not _WIN32_WINNT >= &h0602
+					#ifdef __MFF_DECLARE_POINTER_API__
 						If GetPointerInfo = 0 Then
 							Return
 						End If

@@ -770,7 +770,7 @@ Namespace My
 			OleInitialize(NULL)
 			hLibUser32 = DyLibLoad("user32.dll")
 			If hLibUser32 <> 0 Then
-				#if Not _WIN32_WINNT >= &h0602
+				#ifdef __MFF_DECLARE_POINTER_API__
 					GetPointerInfo = DyLibSymbol(hLibUser32, "GetPointerInfo")
 				#endif
 				#if Not _WIN32_WINNT >= &h0601
