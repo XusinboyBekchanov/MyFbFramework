@@ -77,6 +77,56 @@ Private Function ComFromBstr(ByVal b As BSTR) As String
 	WideCharToMultiByte(CP_ACP, 0, b, nWide, StrPtr(s), n, NULL, NULL)
 	Return s
 End Function
+
+' Is the whole text a number as FreeBASIC writes it: 25, -2.5, 1.5e+3, &hFF
+Private Function ComIsPlainNum(ByRef s As String) As Boolean
+	Dim As Integer i = 1, n = Len(s), nDigits = 0, nDots = 0
+	If (n = 0) Then Return False
+	If (s[0] = Asc("&")) Then Return True
+	If (s[0] = Asc("-")) OrElse (s[0] = Asc("+")) Then i = 2
+	While (i <= n)
+		Select Case s[i - 1]
+			Case Asc("0") To Asc("9")
+				nDigits += 1
+			Case Asc(".")
+				nDots += 1
+				If (nDots > 1) Then Return False
+			Case Asc("e"), Asc("E"), Asc("d"), Asc("D")
+				Exit While
+			Case Else
+				Return False
+		End Select
+		i += 1
+	Wend
+	If (nDigits = 0) Then Return False
+	If (i > n) Then Return True
+	' the exponent
+	i += 1
+	If (i <= n) AndAlso ((s[i - 1] = Asc("-")) OrElse (s[i - 1] = Asc("+"))) Then i += 1
+	If (i > n) Then Return False
+	While (i <= n)
+		If (s[i - 1] < Asc("0")) OrElse (s[i - 1] > Asc("9")) Then Return False
+		i += 1
+	Wend
+	Return True
+End Function
+
+' Text -> number. Controls write a number the way Windows is set up ("2,5"), as CStr of
+' VB6 does, where Val would stop at the comma: such a text is read with the same settings.
+Private Function ComTextToNum(ByVal b As BSTR) As Double
+	Dim s As String = Trim(ComFromBstr(b))
+	If (Len(s) = 0) Then Return 0
+	If (ComIsPlainNum(s) = False) Then
+		Dim d As Double = 0
+		If (VarR8FromStr(b, LOCALE_USER_DEFAULT, 0, @d) = S_OK) Then Return d
+	End If
+	Return Val(s)
+End Function
+Private Function ComStrToNum(ByRef s As String) As Double
+	Dim b As BSTR = ComToBstr(s)
+	Function = ComTextToNum(b)
+	SysFreeString(b)
+End Function
 End Namespace
 
 ' ==================== VARIANT reading ====================
@@ -123,7 +173,7 @@ Private Function VarToNum(ByRef v As VARIANT) As Double
 		Case VT_BOOL
 			Return IIf(v.boolVal <> 0, -1, 0)
 		Case VT_BSTR
-			Return Val(ComImpl.ComFromBstr(v.bstrVal))
+			Return ComImpl.ComTextToNum(v.bstrVal)
 		Case VT_ERROR
 			Return v.scode
 		Case VT_DATE
@@ -200,7 +250,7 @@ Private Function VarToBool(ByRef v As VARIANT) As Boolean
 	If (v.vt = VT_BSTR) Then
 		Dim txt As String = LCase(Trim(ComImpl.ComFromBstr(v.bstrVal)))
 		If (txt = "true") Then Return True
-		Return (Val(txt) <> 0)
+		Return (ComImpl.ComTextToNum(v.bstrVal) <> 0)
 	End If
 	Return (VarToNum(v) <> 0)
 End Function
@@ -2634,7 +2684,7 @@ Private Operator ComVal.cast() As Single
 		Case 2 : Return arg.lval
 		Case 3, 4 : Return arg.dval
 		Case 5 : Return IIf(arg.bval, -1, 0)
-		Case 6 : Return Val(arg.sval)
+		Case 6 : Return ComImpl.ComStrToNum(arg.sval)
 		Case 7 : Return VarToNum(arg.vval)
 	End Select
 	Return 0
@@ -2645,7 +2695,7 @@ Private Operator ComVal.cast() As Double
 		Case 2 : Return arg.lval
 		Case 3, 4 : Return arg.dval
 		Case 5 : Return IIf(arg.bval, -1, 0)
-		Case 6 : Return Val(arg.sval)
+		Case 6 : Return ComImpl.ComStrToNum(arg.sval)
 		Case 7 : Return VarToNum(arg.vval)
 	End Select
 	Return 0

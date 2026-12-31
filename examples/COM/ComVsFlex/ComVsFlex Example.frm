@@ -406,6 +406,10 @@ Private Sub VsInit()
 		Exit Sub
 	End If
 	With grid
+		' the tests change these: every test starts from the same grid
+		.FrozenRows = 0
+		.FrozenCols = 0
+		.SubtotalPosition = flexSTAbove
 		.Rows = 8
 		.Cols = 5
 		.FixedRows = 1
@@ -590,7 +594,7 @@ Private Sub Form1Type.cmdProps_Click(ByRef Sender As Control)
 		.RightToLeft = False : VsCheck("RightToLeft", .RightToLeft, False)
 		.PicturesOver = False : VsCheck("PicturesOver", .PicturesOver, False)
 		.ScrollTips = False : VsCheck("ScrollTips", .ScrollTips, False)
-		.ShowComboButton = True : VsCheck("ShowComboButton", .ShowComboButton, True)
+		.ShowComboButton = flexSBFocus : VsCheck("ShowComboButton", .ShowComboButton, flexSBFocus)
 		' Single / String
 		.AutoSearchDelay = 1.5 : VsCheck("AutoSearchDelay", CDbl(.AutoSearchDelay), 1.5)
 		.ClipSeparators = "|" & Chr(13)    ' column / row separators of the Clip property
@@ -665,9 +669,10 @@ Private Sub Form1Type.cmdIndex_Click(ByRef Sender As Control)
 		.Rows = 10
 		.Cols = 6
 		.BackColor = vbWhite
-		' VB6: .RowHeight(2) = 400 / .ColWidth(3) = 1600 (twips are rounded to whole pixels)
-		.RowHeight(2) = 400 : VsCheckNear("RowHeight(2)", CDbl(.RowHeight(2)), 400, 4)
-		.ColWidth(3) = 1600 : VsCheckNear("ColWidth(3)", CDbl(.ColWidth(3)), 1600, 4)
+		' VB6: .RowHeight(2) = 400 / .ColWidth(3) = 1600 (twips are rounded to
+		' whole pixels, a pixel is 15 twips at 96 DPI)
+		.RowHeight(2) = 400 : VsCheckNear("RowHeight(2)", CDbl(.RowHeight(2)), 400, 15)
+		.ColWidth(3) = 1600 : VsCheckNear("ColWidth(3)", CDbl(.ColWidth(3)), 1600, 15)
 		.ColAlignment(1) = flexAlignRightCenter : VsCheck("ColAlignment(1)", .ColAlignment(1), flexAlignRightCenter)
 		.FixedAlignment(2) = flexAlignCenterCenter : VsCheck("FixedAlignment(2)", .FixedAlignment(2), flexAlignCenterCenter)
 		.ColIndent(1) = 120 : VsCheck("ColIndent(1)", .ColIndent(1), 120)
@@ -698,15 +703,20 @@ Private Sub Form1Type.cmdIndex_Click(ByRef Sender As Control)
 		sLine = "IsCollapsed(2) after flexOutlineCollapsed = " & Str(.IsCollapsed(2)) & " (a plain row stays expanded, outline nodes are tested in 5)"
 		VsLog(sLine)
 		.RowHidden(1) = True : VsCheck("RowHidden(1)", .RowHidden(1), True)
-		VsCheck("RowIsVisible(1)", .RowIsVisible(1), False)
 		.RowHidden(1) = False
-		.Refresh()
-		VsCheck("RowIsVisible(1) after unhide + Refresh", .RowIsVisible(1), True)
+		' RowIsVisible / ColIsVisible: is it scrolled into view (a hidden one counts as visible)
+		.Rows = 200 : .TopRow = 100
+		VsCheck("RowIsVisible(1) after TopRow = 100", .RowIsVisible(1), False)
+		.TopRow = 1
+		VsCheck("RowIsVisible(1) after TopRow = 1", .RowIsVisible(1), True)
+		.Rows = 10
 		.ColHidden(5) = True : VsCheck("ColHidden(5)", .ColHidden(5), True)
-		VsCheck("ColIsVisible(5)", .ColIsVisible(5), False)
 		.ColHidden(5) = False
-		.Refresh()
-		VsCheck("ColIsVisible(5) after unhide + Refresh", .ColIsVisible(5), True)
+		.Cols = 100 : .LeftCol = 50
+		VsCheck("ColIsVisible(1) after LeftCol = 50", .ColIsVisible(1), False)
+		.LeftCol = 1
+		VsCheck("ColIsVisible(1) after LeftCol = 1", .ColIsVisible(1), True)
+		.Cols = 6
 		.RowOutlineLevel(3) = 1 : VsCheck("RowOutlineLevel(3)", Cast(Long, .RowOutlineLevel(3)), 1)
 		.RowOutlineLevel(3) = 0
 		.RowStatus(1) = flexrsUpdated : VsCheck("RowStatus(1)", .RowStatus(1), flexrsUpdated)
@@ -813,13 +823,13 @@ Private Sub Form1Type.cmdMethods_Click(ByRef Sender As Control)
 	Dim selR1 As Long, selC1 As Long, selR2 As Long, selC2 As Long
 	With grid
 		Dim nRows As Long = .Rows
-		' VB6: .AddItem "Kiwi" & vbTab & "2" & vbTab & "Kunming", 3   (fields are tab
-		' separated, the row is optional)
-		.AddItem("Kiwi" & Chr(9) & "2" & Chr(9) & "Kunming", 3)
+		' VB6: .AddItem vbTab & "Kiwi" & vbTab & "2" & vbTab & "Kunming", 3   (fields are tab
+		' separated and start from column 0, the fixed one; the row is optional)
+		.AddItem(Chr(9) & "Kiwi" & Chr(9) & "2" & Chr(9) & "Kunming", 3)
 		VsCheck("AddItem(item, 3) -> Rows", .Rows, nRows + 1)
 		VsCheck("TextMatrix(3, 1) after AddItem", Cast(String, .TextMatrix(3, 1)), "Kiwi")
 		VsCheck("TextMatrix(3, 3) after AddItem", Cast(String, .TextMatrix(3, 3)), "Kunming")
-		.AddItem("Peach" & Chr(9) & "3" & Chr(9) & "Fuzhou")            ' appended at the end
+		.AddItem(Chr(9) & "Peach" & Chr(9) & "3" & Chr(9) & "Fuzhou")            ' appended at the end
 		VsCheck("AddItem(item) -> Rows", .Rows, nRows + 2)
 		.RemoveItem(.Rows - 1)
 		VsCheck("RemoveItem(Rows - 1) -> Rows", .Rows, nRows + 1)
@@ -901,6 +911,7 @@ Private Sub Form1Type.cmdNode_Click(ByRef Sender As Control)
 	BeginTest()
 	Dim sLine As UString
 	With grid
+		.Rows = 1                               ' drop the rows of the other tests with their outline levels
 		.Rows = 6
 		.Cols = 5
 		.FixedRows = 1
@@ -909,8 +920,11 @@ Private Sub Form1Type.cmdNode_Click(ByRef Sender As Control)
 		For rowIdx As Long = 1 To 5
 			.TextMatrix(rowIdx, 1) = "item " & Str(rowIdx)
 		Next
-		' VB6: Set n = .GetNode(1): n.Text = "Fruits"
+		' only a subtotal row is a node: GetNode of a plain row is Nothing
+		' VB6: .IsSubtotal(1) = True: Set n = .GetNode(1): n.Text = "Fruits"
 		'      Set c = n.AddNode(flexNTLastChild, "Apple", "kApple")
+		.IsSubtotal(1) = True
+		.RowOutlineLevel(1) = 0
 		Dim fruitNode As VSF_IVSFlexNode = .GetNode(1)
 		sLine = "GetNode(1): IsNothing = " & IIf(fruitNode.IsNothing, "True", "False") & ", TypeName = " & fruitNode.TypeName & ", Row = " & Str(fruitNode.Row)
 		VsLog(sLine)
