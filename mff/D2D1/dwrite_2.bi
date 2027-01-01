@@ -43,8 +43,9 @@ Type DWRITE_TEXT_METRICS1
 End Type
 ' D3DCOLORVALUE
 ' Entspricht der DirectX D3DCOLORVALUE Struktur
-#ifndef D3DCOLORVALUE_DEFINED
-Type D3DCOLORVALUE
+' The name D3DCOLORVALUE is left to win/d3dtypes.bi and win/d3d9types.bi (used by SoundPlayer.bi)
+#ifndef D2D_COLORVALUE_DEFINED
+Type D2D_COLORVALUE
     Union
         r As Single
         dvR As Single
@@ -62,11 +63,11 @@ Type D3DCOLORVALUE
         dvA As Single
     End Union
 End Type
-#define D3DCOLORVALUE_DEFINED
+#define D2D_COLORVALUE_DEFINED
 #endif
 ' DWRITE_COLOR_F
 ' Typedef für Farbwerte (identisch mit D3DCOLORVALUE)
-Type DWRITE_COLOR_F As D3DCOLORVALUE
+Type DWRITE_COLOR_F As D2D_COLORVALUE
 ' DWRITE_COLOR_GLYPH_RUN
 ' Beschreibt einen farbigen Glyph-Run für Color-Fonts
 Type DWRITE_COLOR_GLYPH_RUN

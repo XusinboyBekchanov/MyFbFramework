@@ -11,13 +11,14 @@
 ' ---------------------------------------------------------------------------
 #ifndef _D2DBASETYPES_BI
 #define _D2DBASETYPES_BI
-#ifndef D3DCOLORVALUE_DEFINED
-Type D3DCOLORVALUE
+' The name D3DCOLORVALUE is left to win/d3dtypes.bi and win/d3d9types.bi (used by SoundPlayer.bi)
+#ifndef D2D_COLORVALUE_DEFINED
+Type D2D_COLORVALUE
     r As Single
     g As Single
     b As Single
     a As Single
 End Type
-#define D3DCOLORVALUE_DEFINED
+#define D2D_COLORVALUE_DEFINED
 #endif
 #endif ' _D2DBASETYPES_BI
