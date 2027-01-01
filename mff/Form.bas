@@ -3482,6 +3482,7 @@ End Namespace
 	
 	'An item of the action bar was chosen: its items are shown as a popup menu, the chosen one is clicked
 	Sub mffActivity_onMainMenu Alias AddToPackage(Package, mffActivity_onMainMenu) (ByVal env1 As JNIEnv Ptr, This_ As jobject, Index As jint) Export
+		Index = CLng(Index)
 		If pApp = 0 OrElse pApp->MainForm = 0 OrElse pApp->MainForm->Menu = 0 Then Exit Sub
 		If Index < 0 OrElse Index >= pApp->MainForm->Menu->Count Then Exit Sub
 		Dim As My.Sys.Forms.MenuItem Ptr mi = MenuItemShowItems(pApp->MainForm->Menu->Item(Index))

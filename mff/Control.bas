@@ -5364,6 +5364,8 @@ End Namespace
 	'A key of the view (mffActivity.setKeyEvent). action: 0 - down, 1 - up, 2 - a character (the soft keyboard or a key),
 	'3 - the view got the focus, 4 - lost it; key - the key code of Windows (VK_*) or the Unicode character, state: 1 - Shift, 2 - Ctrl, 4 - Alt
 	Sub mffActivity_onViewKey Alias AddToPackage(Package, mffActivity_onViewKey) (ByVal env1 As JNIEnv Ptr, This_ As jobject, v As jobject, action As jint, key As jint, state As jint) Export
+		'jint of Java has 32 bits, the one of jni.bi 64 bits on a 64-bit phone: -1 came as 4294967295
+		action = CLng(action): key = CLng(key): state = CLng(state)
 		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
 		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
 		If Ctrl = 0 Then Exit Sub
@@ -5392,6 +5394,7 @@ End Namespace
 	
 	'The user changed the selection of a ComboBoxEdit (Spinner) or ListControl (ListView)
 	Sub onListChange Alias AddToPackage(Package, mffActivity_onListChange) (ByVal env As JNIEnv Ptr, This_ As jobject, v As jobject, position As jint) Export
+		position = CLng(position)
 		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
 		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
 		If Ctrl Then
@@ -5404,6 +5407,7 @@ End Namespace
 	End Sub
 	
 	Sub onLayoutChange Alias AddToPackage(Package, mffActivity_onLayoutChange) (ByVal env As JNIEnv Ptr, This_ As jobject, v As jobject, lLeft As jint, tTop As jint, rRight As jint, bBottom As jint, oldLeft As jint, oldTop As jint, oldRight As jint, oldBottom As jint) Export
+		lLeft = CLng(lLeft): tTop = CLng(tTop): rRight = CLng(rRight): bBottom = CLng(bBottom): oldLeft = CLng(oldLeft): oldTop = CLng(oldTop): oldRight = CLng(oldRight): oldBottom = CLng(oldBottom)
 		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
 		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
 		If Ctrl Then
@@ -5425,6 +5429,7 @@ End Namespace
 	'points like the mouse (CM_MOUSEMOVE with no button: Chart shows its hot item). action: 0 - down, 1 - up, 2 - move, 3 - cancel,
 	'14 - a press anywhere in the layout (SetActivateEvent: CM_MOUSEACTIVATE)
 	Sub mffActivity_onViewTouch Alias AddToPackage(Package, mffActivity_onViewTouch) (ByVal env1 As JNIEnv Ptr, This_ As jobject, v As jobject, action As jint, x As jint, y As jint) Export
+		action = CLng(action): x = CLng(x): y = CLng(y)
 		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
 		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
 		If Ctrl = 0 Then Exit Sub
