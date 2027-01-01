@@ -356,9 +356,9 @@ Namespace My.Sys.Forms
 		'Occurs when the form is closed (Windows, Linux, Android, Web, macOS, iOS).
 		OnClose                 As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Form, ByRef Action As Integer)
 		'Occurs when the form loses focus and is no longer the active form (Windows, Linux).
-		OnDeActivate            As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Form)
+		OnDeactivate            As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Form)
 		'Occurs after a Application instance becomes deactive (Windows, Linux).
-		OnDeActivateApp         As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Form)
+		OnDeactivateApp         As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Form)
 		'Occurs when the application receives data from an external source, e.g. a barcode/QR scanner (Android).
 		OnExternalEvent         As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Form, ByRef Data As WString)
 		'Occurs when the Visible property value changes to false (Windows, Linux, Android, Web, macOS, iOS).

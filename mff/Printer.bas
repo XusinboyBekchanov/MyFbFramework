@@ -132,7 +132,7 @@ Namespace My.Sys.ComponentModel
 		Return rstr
 	End Function
 	
-	Private Sub Printer.reportError(  ByVal n As Long)
+	Private Sub Printer.ReportError(  ByVal n As Long)
 		Dim s As String
 		If n = 1 Then
 			s = "Document printing error"
@@ -653,11 +653,11 @@ Namespace My.Sys.ComponentModel
 	End Property
 	
 	
-	Private Property Printer.Marginbottom As  Integer
+	Private Property Printer.MarginBottom As  Integer
 		Return bottomMargin
 	End Property
 	
-	Private Property Printer.Marginbottom(value As  Integer)
+	Private Property Printer.MarginBottom(value As  Integer)
 		bottomMargin =value
 	End Property
 	
@@ -911,7 +911,7 @@ Namespace My.Sys.ComponentModel
 			di.cbSize = SizeOf(DOCINFO)
 			di.lpszDocName = VarPtr(sz)
 			nErr = .StartDoc(m_hdc , @di)
-			If nErr <= 0 Then This.reportError(1)
+			If nErr <= 0 Then This.ReportError(1)
 		#endif
 	End Sub
 	
@@ -919,7 +919,7 @@ Namespace My.Sys.ComponentModel
 		#ifdef __USE_WINAPI__
 			Dim nErr As Long
 			nErr = .StartPage(m_hdc )
-			If nErr <= 0 Then This.reportError(2)
+			If nErr <= 0 Then This.ReportError(2)
 		#endif
 	End Sub
 	

@@ -1620,7 +1620,7 @@ Namespace My.Sys.Forms
 		Dim As Integer TopM  = Rep->FDocument.PrinterSettings.MarginTop
 		Dim As Integer PageW = Rep->FDocument.PrinterSettings.PrintableWidth
 		Dim As Integer PageH = Rep->FDocument.PrinterSettings.PrintableHeight
-		Dim As Integer BottomM = Rep->FDocument.PrinterSettings.Marginbottom
+		Dim As Integer BottomM = Rep->FDocument.PrinterSettings.MarginBottom
 		Dim As Integer BottomY = PageH - BottomM
 
 		Dim As Integer PageFooterH = Rep->MeasureBand(PageFooterBand, Canvas)

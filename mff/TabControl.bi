@@ -109,7 +109,7 @@ Namespace My.Sys.Forms
 		'Triggered when the tab page becomes selected
 		OnSelected   As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As TabPage)
 		'Triggered when the tab page loses selection
-		OnDeSelected As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As TabPage)
+		OnDeselected As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As TabPage)
 	End Type
 	
 	'Represents a control that contains multiple items that share the same space on the screen (Windows, Linux, Android, Web, macOS, iOS).

@@ -60,7 +60,7 @@ Public:
 	Declare Sub ProcessLine(ByVal iLine As WString Ptr)
 	Declare Function EscapeRTF(ByVal iTextPtr As WString Ptr) As WString Ptr
 	Declare Function ProcessImage(ByRef imgLine As WString) As String
-	Declare Function freeBasicToRTF(ByRef vbCode As WString) As WString Ptr
+	Declare Function FreeBasicToRTF(ByRef vbCode As WString) As WString Ptr
 	Declare Function ProcessInlineStyles(ByVal iTextPtr As WString Ptr) As WString Ptr
 	Declare Sub OutputNormalLine(ByVal iLinePtr As WString Ptr)
 	Declare Sub OutputTableRow(ByVal iLinePtr As WString Ptr, ByVal isHead As Boolean = False, ByVal textColorIndex As Integer = 4)
@@ -287,7 +287,7 @@ Function MarkdownStreamConverter.EscapeRTF(ByVal iTextPtr As WString Ptr) As WSt
 End Function
 
 ' Main function: freeBasic code to RTF (with syntax highlighting)
-Function MarkdownStreamConverter.freeBasicToRTF(ByRef LineText As WString) As WString Ptr
+Function MarkdownStreamConverter.FreeBasicToRTF(ByRef LineText As WString) As WString Ptr
 	Dim As WString Ptr rtfiText
 	Dim As WString * 255 Matn, MatnLCase, MatnLCaseWithoutOldSymbol, MatnWithoutOldSymbol, OriginalCaseWord, TypeName, OldMatnLCase
 	Dim As Integer L = Len(LineText)
@@ -787,7 +787,7 @@ Sub MarkdownStreamConverter.ProcessLine(ByVal iLinePtr As WString Ptr)
 				End If
 			End If
 		Else
-			Dim As WString Ptr freeBasicPtr = freeBasicToRTF(*iLinePtr)
+			Dim As WString Ptr freeBasicPtr = FreeBasicToRTF(*iLinePtr)
 			If freeBasicPtr = 0 Then Return
 			WAdd(RTFBodyPtr,  *freeBasicPtr + "\line ", , m_Capacity)
 			_Deallocate(freeBasicPtr)
@@ -818,7 +818,7 @@ Function MarkdownStreamConverter.ProcessInlineStyles(ByVal iTextPtr As WString P
 				WLet(CodePtr, Mid(*iTextPtr, Posi + 1, endPosi - Posi - 1))
 				If CodePtr = 0 Then Continue While
 				WAdd(ResultPtr, "\f1\fs" & RTFFontSizefs & "\highlight" & ColorIndexCodeBK & " ", , Capacity)
-				Dim As WString Ptr freeBasicPtr = freeBasicToRTF(*CodePtr)
+				Dim As WString Ptr freeBasicPtr = FreeBasicToRTF(*CodePtr)
 				If freeBasicPtr = 0 Then
 					WAdd(ResultPtr, *CodePtr, , Capacity) '\line
 				Else

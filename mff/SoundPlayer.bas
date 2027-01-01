@@ -56,7 +56,7 @@ Private Constructor SampleBuffer(ByRef FileName As WString)
 	hWave = -1 : This.Load(FileName)
 End Constructor
 
-Private Function SampleBuffer.getHandle() As Integer
+Private Function SampleBuffer.GetHandle() As Integer
 	Return hWave
 End Function
 
@@ -168,7 +168,7 @@ Private Function SoundPlayer.Create(ByRef buffer As SampleBuffer) As Boolean
 	This.pBuffer = @buffer
 	This.pBuffer->AddReference()
 	pLength = This.pBuffer->Length
-	Return FBS_Create_Sound(pBuffer->getHandle(),@hSound)
+	Return FBS_Create_Sound(pBuffer->GetHandle(),@hSound)
 End Function
 
 Private Function SoundPlayer.Create(ByVal BufferPtr As SampleBuffer Ptr) As Boolean
@@ -177,7 +177,7 @@ Private Function SoundPlayer.Create(ByVal BufferPtr As SampleBuffer Ptr) As Bool
 	If This.pBuffer Then
 		This.pBuffer->AddReference()
 		pLength = This.pBuffer->Length
-		Return FBS_Create_Sound(This.pBuffer->getHandle(), @hSound)
+		Return FBS_Create_Sound(This.pBuffer->GetHandle(), @hSound)
 	End If
 	Return False
 End Function
@@ -195,7 +195,7 @@ Private Function SoundPlayer.Load(ByRef FileName As WString) As Boolean
 		This.pBuffer = @Buffer
 		This.pBuffer->AddReference()
 		pLength = This.pBuffer->Length
-		Dim As Boolean bOK = FBS_Create_Sound(This.pBuffer->getHandle(), @hSound)
+		Dim As Boolean bOK = FBS_Create_Sound(This.pBuffer->GetHandle(), @hSound)
 		Print bOK
 		Return bOK
 	Else
@@ -289,7 +289,7 @@ Private Property SoundPlayer.Mute(ByVal value As Boolean)
 	If This.hSound<>-1 Then FBS_Set_SoundMuted(hSound,value)
 End Property
 
-Private Function SoundPlayer.Playposition As Single
+Private Function SoundPlayer.PlayPosition As Single
 	Dim As Single value
 	If This.hSound<>-1 Then FBS_Get_SoundPosition(This.hSound,@value)
 	Return value

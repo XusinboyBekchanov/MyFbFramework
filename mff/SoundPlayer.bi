@@ -55,7 +55,7 @@ Type SampleBuffer
 	Declare Constructor
 	Declare Constructor(ByVal nSamples As Integer, ByRef pSamples As Any Ptr)
 	Declare Constructor(ByRef FileName As WString)
-	Declare Function getHandle() As Integer
+	Declare Function GetHandle() As Integer
 	Declare Function Create(ByVal nSamples As Integer, ByRef pSamples As Any Ptr) As Boolean
 	Declare Function Load(ByRef FileName As WString) As Boolean
 	Declare Function Destroy() As Boolean
@@ -96,7 +96,7 @@ Type SoundPlayer
 	Declare Property Pause(ByVal bMute As Boolean)
 	Declare Property Mute As Boolean
 	Declare Property Mute(ByVal bMute As Boolean)
-	Declare Function Playposition As Single
+	Declare Function PlayPosition As Single
 	Declare Function Length() As Double
 Private:
 	As SampleBuffer Ptr pBuffer

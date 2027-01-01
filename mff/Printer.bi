@@ -224,7 +224,7 @@ Namespace My.Sys.ComponentModel
 		#endif
 		Canvas As My.Sys.Drawing.Canvas
 		PaperSizes As PaperSizeCollection
-		Declare Sub reportError( ByVal n As Long)
+		Declare Sub ReportError( ByVal n As Long)
 		Declare Property Name(vData As String)
 		Declare Property Name() As String
 		Declare Property PortName(vData As String)
@@ -240,8 +240,8 @@ Namespace My.Sys.ComponentModel
 		Declare Property MarginTop(value As  Integer)
 		Declare Property MarginRight As  Integer
 		Declare Property MarginRight(value As  Integer)
-		Declare Property Marginbottom As  Integer
-		Declare Property Marginbottom(value As  Integer)
+		Declare Property MarginBottom As  Integer
+		Declare Property MarginBottom(value As  Integer)
 		Declare Property Page(vData As Integer)
 		Declare Property Page() As Integer
 		Declare Property PageSize(vData As Integer)

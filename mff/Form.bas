@@ -655,7 +655,7 @@ Namespace My.Sys.Forms
 		'   it moves the frame, a double click maximizes it). The frame has Left, Top, Width, Height of the form like the
 		'   window of an MDI child of Windows, the form is its client area under the title bar.
 		'A press on the title bar (Web: on the form) puts the form over the others and activates it (OnActivate,
-		'OnDeActivate of the one before, App.ActiveMDIChild); a closed form is hidden and gets OnDestroy like the window
+		'OnDeactivate of the one before, App.ActiveMDIChild); a closed form is hidden and gets OnDestroy like the window
 		'of an MDI child of Windows, Show shows it again. A minimized form is its title bar at the bottom of the client
 		'area (ArrangeIcons)
 		Const MDICaptionHeight = 24
@@ -887,7 +887,7 @@ Namespace My.Sys.Forms
 			If pApp Then pApp->ActiveMDIChild = @This
 			If OldActive AndAlso OldActive->FMDICaption Then OldActive->FMDICaption->Repaint
 			If FMDICaption Then FMDICaption->Repaint
-			If OldActive AndAlso OldActive->OnDeActivate Then OldActive->OnDeActivate(*OldActive->Designer, *OldActive)
+			If OldActive AndAlso OldActive->OnDeactivate Then OldActive->OnDeactivate(*OldActive->Designer, *OldActive)
 			If OnActivate Then OnActivate(*Designer, This)
 		End Sub
 
@@ -949,7 +949,7 @@ Namespace My.Sys.Forms
 			If MDIForm->FMDIActive <> @This Then Exit Sub
 			MDIForm->FMDIActive = 0
 			If pApp AndAlso pApp->ActiveMDIChild = @This Then pApp->ActiveMDIChild = 0
-			If OnDeActivate Then OnDeActivate(*Designer, This)
+			If OnDeactivate Then OnDeactivate(*Designer, This)
 			'The one on the top (the last one of MDIChildList)
 			Dim As Form Ptr Children(Any)
 			Dim As Integer n = MDIForm->MDIChildList(Children(), 0)
@@ -1800,7 +1800,7 @@ Namespace My.Sys.Forms
 				pApp->FActivated = False
 			Else
 				Dim As Form Ptr frm = user_data
-				If frm->OnDeActivateApp Then frm->OnDeActivateApp(*frm->Designer, *frm)
+				If frm->OnDeactivateApp Then frm->OnDeactivateApp(*frm->Designer, *frm)
 			End If
 			Return False
 		End Function
@@ -1838,7 +1838,7 @@ Namespace My.Sys.Forms
 			Dim As Form Ptr frm = user_data
 			If frm = 0 Then Exit Sub
 			If gtk_window_is_active(window_) Then
-				If frm->OnActivateApp OrElse frm->OnDeActivateApp Then
+				If frm->OnActivateApp OrElse frm->OnDeactivateApp Then
 					If pApp Then
 						pApp->FActivated = True
 						If frm->OnActivateApp AndAlso CInt(pApp->FDeactivated = False) Then frm->OnActivateApp(*frm->Designer, *frm)
@@ -1847,8 +1847,8 @@ Namespace My.Sys.Forms
 				If pApp Then pApp->ActiveForm = frm
 				If frm->OnActivate Then frm->OnActivate(*frm->Designer, *frm)
 			Else
-				If frm->OnDeActivate Then frm->OnDeActivate(*frm->Designer, *frm)
-				If frm->OnActivateApp OrElse frm->OnDeActivateApp Then
+				If frm->OnDeactivate Then frm->OnDeactivate(*frm->Designer, *frm)
+				If frm->OnActivateApp OrElse frm->OnDeactivateApp Then
 					If pApp Then
 						pApp->FDeactivated = True
 						g_timeout_add(500, Cast(GSourceFunc, @deactivate_cb), frm)
@@ -1931,7 +1931,7 @@ Namespace My.Sys.Forms
 				End Select
 			Case GDK_FOCUS_CHANGE
 				If Cast(GdkEventFocus Ptr, msg.Event)->in Then
-					If OnActivateApp OrElse OnDeActivateApp Then
+					If OnActivateApp OrElse OnDeactivateApp Then
 						If pApp Then
 							pApp->FActivated = True
 							If OnActivateApp AndAlso CInt(pApp->FDeactivated = False) Then OnActivateApp(*Designer, This)
@@ -1940,8 +1940,8 @@ Namespace My.Sys.Forms
 					pApp->ActiveForm = @This
 					If OnActivate Then OnActivate(*Designer, This)
 				Else
-					If OnDeActivate Then OnDeActivate(*Designer, This)
-					If OnActivateApp OrElse OnDeActivateApp Then
+					If OnDeactivate Then OnDeactivate(*Designer, This)
+					If OnActivateApp OrElse OnDeactivateApp Then
 						If pApp Then
 							pApp->FDeactivated = True
 							g_timeout_add(500, Cast(GSourceFunc, @deactivate_cb), @This)
@@ -2341,7 +2341,7 @@ Namespace My.Sys.Forms
 					If OnActivate Then OnActivate(*Designer, This)
 				End If
 				If msg.wParam = msg.hWnd Then
-					If OnDeActivate Then OnDeActivate(*Designer, This)
+					If OnDeactivate Then OnDeactivate(*Designer, This)
 				End If
 			Case WM_ACTIVATE
 				'xdpi = FDpiFormX
@@ -2351,14 +2351,14 @@ Namespace My.Sys.Forms
 					pApp->ActiveForm = @This
 					If OnActivate Then OnActivate(*Designer, This)
 				Case WA_INACTIVE
-					If OnDeActivate Then OnDeActivate(*Designer, This)
+					If OnDeactivate Then OnDeactivate(*Designer, This)
 				End Select
 			Case WM_ACTIVATEAPP
 				Select Case msg.wParam
 				Case 1
 					If OnActivateApp Then OnActivateApp(*Designer, This)
 				Case 0
-					If OnDeActivateApp Then OnDeActivateApp(*Designer, This)
+					If OnDeactivateApp Then OnDeactivateApp(*Designer, This)
 				End Select
 			Case WM_MOUSEACTIVATE
 				If Not FDesignMode Then
