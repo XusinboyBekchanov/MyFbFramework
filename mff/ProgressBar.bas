@@ -76,7 +76,7 @@ Namespace My.Sys.Forms
 	End Sub
 	
 	#ifdef __USE_GTK__
-		Private Function ProgressBar.progress_cb(ByVal user_data As gpointer) As gboolean
+		Private Function ProgressBar.progress_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			Dim As ProgressBar Ptr prb = Cast(ProgressBar Ptr, user_data)
 			gtk_progress_bar_pulse(GTK_PROGRESS_BAR(prb->widget))
 			If prb->progress_bar_timer_id = 0 Then

@@ -36,7 +36,7 @@ Namespace My.Sys.Forms
 	#ifdef __USE_GTK__
 		Private Function ContainerControl.RegisterClass(ByRef wClassName As WString, Obj As Any Ptr, WndProcAddr As Any Ptr = 0) As Boolean
 			If CInt(widget) AndAlso CInt(GTK_IS_NOTEBOOK(widget) <> 1) Then
-				Dim PROC As Function(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean = WndProcAddr
+				Dim PROC As Function Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean = WndProcAddr
 				If GTK_IS_WIDGET(widget) AndAlso gtk_widget_is_toplevel(widget) Then
 					#ifndef __USE_GTK2__
 						box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)

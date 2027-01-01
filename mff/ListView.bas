@@ -839,7 +839,7 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_GTK__
-		Private Sub ListViewColumns.Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+		Private Sub ListViewColumns.Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
 			Dim As ListViewColumn Ptr PColumn = user_data
 			If PColumn = 0 Then Exit Sub
 			Dim As ListView Ptr lv = Cast(ListView Ptr, PColumn->Parent)
@@ -847,7 +847,7 @@ Namespace My.Sys.Forms
 			If lv->OnCellEdited Then lv->OnCellEdited(*lv->Designer, *lv, Val(*path), PColumn->Index, *new_text)
 		End Sub
 	
-		Private Sub ListViewColumns.Check(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
+		Private Sub ListViewColumns.Check Cdecl(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
 			Dim As ListView Ptr lv = user_data
 			Dim As GtkListStore Ptr model = GTK_LIST_STORE(ListViewGetModel(lv->Handle))
 			Dim As GtkTreeIter iter
@@ -1962,7 +1962,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub ListView.ListView_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+		Private Sub ListView.ListView_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
 			Dim As ListView Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeModel Ptr model
@@ -1974,7 +1974,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub ListView.ListView_ItemActivated(icon_view As GtkIconView Ptr, path As GtkTreePath Ptr, user_data As Any Ptr)
+		Private Sub ListView.ListView_ItemActivated Cdecl(icon_view As GtkIconView Ptr, path As GtkTreePath Ptr, user_data As Any Ptr)
 			Dim As ListView Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeModel Ptr model
@@ -1986,7 +1986,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub ListView.ListView_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+		Private Sub ListView.ListView_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 			Dim As ListView Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeIter iter
@@ -2007,7 +2007,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub ListView.IconView_SelectionChanged(iconview As GtkIconView Ptr, user_data As Any Ptr)
+		Private Sub ListView.IconView_SelectionChanged Cdecl(iconview As GtkIconView Ptr, user_data As Any Ptr)
 			Dim As ListView Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeIter iter
@@ -2032,12 +2032,12 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub ListView.ListView_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub ListView.ListView_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As ListView Ptr lv = user_data
 			lv->Init
 		End Sub
 		
-		Private Function ListView.ListView_Scroll(self As GtkAdjustment Ptr, user_data As Any Ptr) As Boolean
+		Private Function ListView.ListView_Scroll Cdecl(self As GtkAdjustment Ptr, user_data As Any Ptr) As gboolean
 			Dim As ListView Ptr lv = user_data
 			If lv->OnEndScroll Then lv->OnEndScroll(*lv->Designer, *lv)
 			Return True

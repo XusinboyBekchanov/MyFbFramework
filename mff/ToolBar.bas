@@ -769,7 +769,7 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_GTK__
-		Private Sub ToolButtons.ToolButtonClicked(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
+		Private Sub ToolButtons.ToolButtonClicked Cdecl(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
 			Dim As ToolButton Ptr tbut = user_data
 			If tbut Then
 				' The whole button (tbsWholeDropdown) only shows its menu (on_popup_menu), like on Windows:
@@ -786,7 +786,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub on_menu_position(ByVal menu_ As GtkMenu Ptr, ByVal x As gint Ptr, ByVal y As gint Ptr, ByVal push_in As gboolean Ptr, ByVal user_data As gpointer)
+		Private Sub on_menu_position Cdecl(ByVal menu_ As GtkMenu Ptr, ByVal x As gint Ptr, ByVal y As gint Ptr, ByVal push_in As gboolean Ptr, ByVal user_data As gpointer)
 			#ifndef __USE_GTK4__
 				Dim As GtkWidget Ptr btnWidget = GTK_WIDGET(user_data)
 				Dim As GdkWindow Ptr Window1 = gtk_widget_get_window(gtk_widget_get_parent(btnWidget))
@@ -800,7 +800,7 @@ Namespace My.Sys.Forms
 			#endif
 		End Sub
 
-		Private Sub on_popup_menu(btnWidget As GtkWidget Ptr, Menu_ As GtkMenu Ptr)
+		Private Sub on_popup_menu Cdecl(btnWidget As GtkWidget Ptr, Menu_ As GtkMenu Ptr)
 			#ifdef __USE_GTK4__
 				gtk4compat_menu_popup_at Menu_, btnWidget, 0, gtk_widget_get_height(btnWidget)
 			#else

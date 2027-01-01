@@ -9,6 +9,7 @@
 
 #define WIN_INCLUDEALL
 #include once "windows.bi"
+#include once "win/ole2.bi" 'before oaidl.bi, which needs its types through msxml.bi
 #include once "win/oaidl.bi"
 #include once "win/oleauto.bi"
 #include once "win/ocidl.bi"
@@ -412,7 +413,7 @@ Private Function Com_invoke(ByVal o As IDispatch Ptr, ByVal memid As DISPID, ByV
 	dp.cArgs = nArgs
 	dp.cNamedArgs = 0
 	dp.rgdispidNamedArgs = NULL
-	dp.rgvarg = IIf(nArgs > 0, pArgs, NULL)
+	dp.rgvarg = IIf(nArgs > 0, pArgs, Cast(VARIANT Ptr, NULL))
 	Dim As DISPID idPut = DISPID_PROPERTYPUT
 	If (flags And (DISPATCH_PROPERTYPUT Or DISPATCH_PROPERTYPUTREF)) Then
 		dp.cNamedArgs = 1
@@ -3183,9 +3184,9 @@ private function Com_invokeNamed(byval o as IDispatch ptr, byval pname as string
 	' PROPERTYPUT: the value argument must be tagged DISPID_PROPERTYPUT (even when there are no named arguments)
 	dim hr as HRESULT
 	if (flags and DISPATCH_PROPERTYPUT) then
-		hr = Com_invokePutNamed(o, id, @args(0), n, iif(nnamed > 0, @rgid(0), NULL), nnamed, pResult)
+		hr = Com_invokePutNamed(o, id, @args(0), n, iif(nnamed > 0, @rgid(0), Cast(DISPID Ptr, NULL)), nnamed, pResult)
 	else
-		hr = Com_invokeNamedDp(o, id, flags, @args(0), n, iif(nnamed > 0, @rgid(0), NULL), nnamed, pResult)
+		hr = Com_invokeNamedDp(o, id, flags, @args(0), n, iif(nnamed > 0, @rgid(0), Cast(DISPID Ptr, NULL)), nnamed, pResult)
 	end if
 	for i = 0 to n - 1
 		VariantClear(@args(i))
@@ -3201,7 +3202,7 @@ private function Com_invokeNamedDp(byval o as IDispatch ptr, byval memid as DISP
 	dp.cArgs = nArgs
 	dp.cNamedArgs = cNamed
 	dp.rgdispidNamedArgs = pNamedIds
-	dp.rgvarg = iif(nArgs > 0, pArgs, NULL)
+	dp.rgvarg = iif(nArgs > 0, pArgs, Cast(VARIANT Ptr, NULL))
 	dim as EXCEPINFO ex
 	dim as UINT uErr
 	dim as HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, ComLocale, flags, @dp, pResult, @ex, @uErr)
@@ -3238,7 +3239,7 @@ private function Com_invokePutNamed(byval o as IDispatch ptr, byval memid as DIS
 	dp.cArgs = nArgs
 	dp.cNamedArgs = total
 	dp.rgdispidNamedArgs = full
-	dp.rgvarg = iif(nArgs > 0, pArgs, NULL)
+	dp.rgvarg = iif(nArgs > 0, pArgs, Cast(VARIANT Ptr, NULL))
 	dim as EXCEPINFO ex
 	dim as UINT uErr
 	dim as HRESULT hr = o->lpVtbl->Invoke(o, memid, @IID_NULL, ComLocale, DISPATCH_PROPERTYPUT, @dp, pResult, @ex, @uErr)

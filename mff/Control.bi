@@ -544,15 +544,15 @@ Namespace My.Sys.Forms
 					GestureSwipe As GtkGesture Ptr
 					GestureZoom As GtkGesture Ptr
 					Declare Static Sub Gesture(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, phase As GesturePhase, user_data As Any Ptr)
-					Declare Static Sub GestureBegin(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
-					Declare Static Sub GestureUpdate(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
-					Declare Static Sub GestureEnd(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
+					Declare Static Sub GestureBegin Cdecl(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
+					Declare Static Sub GestureUpdate Cdecl(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
+					Declare Static Sub GestureEnd Cdecl(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
 				#endif
-				Declare Static Sub Control_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
-				Declare Static Function Control_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
-				Declare Static Function Control_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
-				Declare Static Sub DragDataReceived(self As GtkWidget Ptr, CONTEXT As GdkDragContext Ptr, x As gint, y As gint, Data As GtkSelectionData Ptr, info As guint, Time As guint, user_data As Any Ptr)
-				Declare Static Function ConfigureEventProc(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+				Declare Static Sub Control_SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+				Declare Static Function Control_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
+				Declare Static Function Control_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
+				Declare Static Sub DragDataReceived Cdecl(self As GtkWidget Ptr, CONTEXT As GdkDragContext Ptr, x As gint, y As gint, Data As GtkSelectionData Ptr, info As guint, Time As guint, user_data As Any Ptr)
+				Declare Static Function ConfigureEventProc Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 				#ifdef __USE_GTK4__
 					FLastPressTime As guint32
 					FLastPressButton As guint
@@ -563,15 +563,15 @@ Namespace My.Sys.Forms
 					Declare Function IsEventForThis(e As GdkEvent Ptr) As Boolean
 					Declare Function IsDoubleClick(e As GdkEvent Ptr) As Boolean
 					Declare Static Sub SendPseudoEvent(widget As GtkWidget Ptr, Ctrl As Control Ptr, EventType As Integer)
-					Declare Static Function DropTarget_Drop(target As GtkDropTarget Ptr, value As Const GValue Ptr, x As gdouble, y As gdouble, user_data As Any Ptr) As Boolean
-					Declare Static Function LegacyEventProc(controller As GtkEventController Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-					Declare Static Sub Control_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
-					Declare Static Sub Control_Unmap(widget As GtkWidget Ptr, user_data As Any Ptr)
-					Declare Static Sub Control_Destroy(widget As GtkWidget Ptr, user_data As Any Ptr)
-					Declare Static Sub Control_FocusEnter(controller As GtkEventController Ptr, user_data As Any Ptr)
-					Declare Static Sub Control_FocusLeave(controller As GtkEventController Ptr, user_data As Any Ptr)
-					Declare Static Sub Control_PointerEnter(controller As GtkEventController Ptr, x As gdouble, y As gdouble, user_data As Any Ptr)
-					Declare Static Sub Control_PointerLeave(controller As GtkEventController Ptr, user_data As Any Ptr)
+					Declare Static Function DropTarget_Drop Cdecl(target As GtkDropTarget Ptr, value As Const GValue Ptr, x As gdouble, y As gdouble, user_data As Any Ptr) As gboolean
+					Declare Static Function LegacyEventProc Cdecl(controller As GtkEventController Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+					Declare Static Sub Control_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
+					Declare Static Sub Control_Unmap Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
+					Declare Static Sub Control_Destroy Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
+					Declare Static Sub Control_FocusEnter Cdecl(controller As GtkEventController Ptr, user_data As Any Ptr)
+					Declare Static Sub Control_FocusLeave Cdecl(controller As GtkEventController Ptr, user_data As Any Ptr)
+					Declare Static Sub Control_PointerEnter Cdecl(controller As GtkEventController Ptr, x As gdouble, y As gdouble, user_data As Any Ptr)
+					Declare Static Sub Control_PointerLeave Cdecl(controller As GtkEventController Ptr, user_data As Any Ptr)
 				#endif
 			#elseif defined(__USE_WASM__)
 				FType As String
@@ -678,11 +678,11 @@ Namespace My.Sys.Forms
 				' Resets the widget fields to 0 when GTK destroys their widgets
 				FWeakWidgetRefs(7) As WeakWidgetRef
 				Declare Sub SetWeakWidgetPointers(bAdd As Boolean)
-				Declare Static Sub WeakWidget_Notify(data_ As gpointer, where_the_object_was As GObject Ptr)
-				Declare Static Function EventProc(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-				Declare Static Function EventAfterProc(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-				Declare Static Function hover_cb(ByVal user_data As gpointer) As gboolean
-				Declare Static Function Control_Scroll(self As GtkScrolledWindow Ptr, scroll As GtkScrollType Ptr, Horizontal As Boolean, user_data As Any Ptr) As Boolean
+				Declare Static Sub WeakWidget_Notify Cdecl(data_ As gpointer, where_the_object_was As GObject Ptr)
+				Declare Static Function EventProc Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+				Declare Static Function EventAfterProc Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+				Declare Static Function hover_cb Cdecl(ByVal user_data As gpointer) As gboolean
+				Declare Static Function Control_Scroll Cdecl(self As GtkScrolledWindow Ptr, scroll As GtkScrollType Ptr, Horizontal As Boolean, user_data As Any Ptr) As gboolean
 			#elseif defined(__USE_WINAPI__)
 				Declare Static Function RegisterClass(ByRef wClassName As WString, ByRef wClassAncestor As WString = "", WndProcAddr As Any Ptr = 0) As Integer
 				Declare Static Function WindowProc(FWindow As HWND, MSG As UINT, WPARAM As WPARAM, LPARAM As LPARAM) As LRESULT

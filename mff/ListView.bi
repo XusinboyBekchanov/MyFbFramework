@@ -197,8 +197,8 @@ Namespace My.Sys.Forms
 	Private:
 		FColumns As List
 		#ifdef __USE_GTK__
-			Declare Static Sub Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
-			Declare Static Sub Check(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
+			Declare Static Sub Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+			Declare Static Sub Check Cdecl(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
 		#endif
 	Public:
 		'Reference to parent ListView control
@@ -278,12 +278,12 @@ Namespace My.Sys.Forms
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)
 		'Declare Virtual Sub ProcessMessageAfter(ByRef Message As Message)
 		#ifdef __USE_GTK__
-			Declare Static Sub ListView_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
-			Declare Static Sub ListView_ItemActivated(icon_view As GtkIconView Ptr, path As GtkTreePath Ptr, user_data As Any Ptr)
-			Declare Static Sub ListView_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
-			Declare Static Sub IconView_SelectionChanged(iconview As GtkIconView Ptr, user_data As Any Ptr)
-			Declare Static Sub ListView_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
-			Declare Static Function ListView_Scroll(self As GtkAdjustment Ptr, user_data As Any Ptr) As Boolean
+			Declare Static Sub ListView_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+			Declare Static Sub ListView_ItemActivated Cdecl(icon_view As GtkIconView Ptr, path As GtkTreePath Ptr, user_data As Any Ptr)
+			Declare Static Sub ListView_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+			Declare Static Sub IconView_SelectionChanged Cdecl(iconview As GtkIconView Ptr, user_data As Any Ptr)
+			Declare Static Sub ListView_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
+			Declare Static Function ListView_Scroll Cdecl(self As GtkAdjustment Ptr, user_data As Any Ptr) As gboolean
 			ListStore As GtkListStore Ptr
 			TreeSelection As GtkTreeSelection Ptr
 			ColumnTypes As GType Ptr

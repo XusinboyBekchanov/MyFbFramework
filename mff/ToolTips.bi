@@ -17,7 +17,7 @@ Namespace My.Sys.Forms
 			Declare Virtual Sub ProcessMessage(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 		#elseif defined(__USE_GTK__)
-			Declare Static Function ActivateLink(Label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As Boolean
+			Declare Static Function ActivateLink Cdecl(Label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As gboolean
 			Dim As GtkWidget Ptr winTooltip
 			lblTooltip As GtkWidget Ptr
 		#endif

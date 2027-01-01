@@ -218,7 +218,7 @@ Namespace My.Sys.Forms
 	End Sub
 
 	#ifdef __USE_GTK__
-		Private Function Ruler.GtkDrawAfter(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function Ruler.GtkDrawAfter Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As Ruler Ptr R = Cast(Ruler Ptr, data1)
 			If R = 0 Then Return False
 			R->Canvas.SetHandle(cr)

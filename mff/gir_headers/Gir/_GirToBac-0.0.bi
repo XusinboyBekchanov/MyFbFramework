@@ -2,7 +2,10 @@
 '              containing types for GLib-2.0
 ' LGPLv2.1 (C) 2014-2022 by Thomas[ dot }Freiherr[ at ]gmx[ dot }net
 
-Type As  ZString gchar, char
+Type As  ZString gchar
+#ifndef __FB_WIN32__ ' windows.bi has the type CHAR
+Type As  ZString char
+#endif
 Type As     Byte gint8
 Type As    UByte guint8, guchar
 Type As    Short gint16, gshort, gunichar2

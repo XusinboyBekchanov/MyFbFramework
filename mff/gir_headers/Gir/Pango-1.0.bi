@@ -410,7 +410,7 @@ TYPE _PangoColor
 END TYPE
 DECLARE FUNCTION pango_color_copy(BYVAL AS const PangoColor PTR) AS PangoColor PTR
 DECLARE SUB pango_color_free(BYVAL AS PangoColor PTR)
-DECLARE FUNCTION pango_color_parse(BYVAL AS PangoColor PTR, BYVAL AS const char PTR) AS gboolean
+DECLARE FUNCTION pango_color_parse(BYVAL AS PangoColor PTR, BYVAL AS const gchar PTR) AS gboolean
 DECLARE FUNCTION pango_color_to_string(BYVAL AS const PangoColor PTR) AS gchar PTR
 TYPE _PangoRectangle
   AS gint /'int'/ x
@@ -510,7 +510,7 @@ DECLARE FUNCTION pango_attr_size_new(BYVAL AS gint /'int'/) AS PangoAttribute PT
 DECLARE FUNCTION pango_attr_size_new_absolute(BYVAL AS gint /'int'/) AS PangoAttribute PTR
 TYPE _PangoAttrString
   AS PangoAttribute attr
-  AS char PTR value
+  AS gchar PTR value
 END TYPE
 DECLARE FUNCTION pango_attr_type_get_type() AS GType
 #DEFINE PANGO_TYPE_ATTR_TYPE (pango_attr_type_get_type())
@@ -601,7 +601,7 @@ DECLARE FUNCTION pango_engine_lang_get_type() AS GType
 #DEFINE PANGO_ENGINE_LANG_GET_CLASS(obj) (G_TYPE_INSTANCE_GET_CLASS((obj), PANGO_TYPE_ENGINE_LANG, PangoEngineLangClass))
 TYPE _PangoEngineLangClass
   AS PangoEngineClass parent_class
-  script_break AS SUB CDECL(BYVAL AS PangoEngineLang PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
+  script_break AS SUB CDECL(BYVAL AS PangoEngineLang PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
 END TYPE
 TYPE _PangoEngineScriptInfo
   AS PangoScript script
@@ -619,7 +619,7 @@ DECLARE FUNCTION pango_engine_shape_get_type() AS GType
 #DEFINE PANGO_ENGINE_SHAPE_GET_CLASS(obj) (G_TYPE_INSTANCE_GET_CLASS((obj), PANGO_TYPE_ENGINE_SHAPE, PangoEngineShapeClass))
 TYPE _PangoEngineShapeClass
   AS PangoEngineClass parent_class
-  script_shape AS SUB CDECL(BYVAL AS PangoEngineShape PTR, BYVAL AS PangoFont PTR, BYVAL AS const char PTR, BYVAL AS guint32 /'unsigned int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR, BYVAL AS const char PTR, BYVAL AS guint32 /'unsigned int'/)
+  script_shape AS SUB CDECL(BYVAL AS PangoEngineShape PTR, BYVAL AS PangoFont PTR, BYVAL AS const gchar PTR, BYVAL AS guint32 /'unsigned int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR, BYVAL AS const gchar PTR, BYVAL AS guint32 /'unsigned int'/)
   covers AS FUNCTION CDECL(BYVAL AS PangoEngineShape PTR, BYVAL AS PangoFont PTR, BYVAL AS PangoLanguage PTR, BYVAL AS gunichar /'?'/) AS PangoCoverageLevel
 END TYPE
 TYPE _PangoFont
@@ -660,7 +660,7 @@ DECLARE FUNCTION pango_font_description_copy(BYVAL AS const PangoFontDescription
 DECLARE FUNCTION pango_font_description_copy_static(BYVAL AS const PangoFontDescription PTR) AS PangoFontDescription PTR
 DECLARE FUNCTION pango_font_description_equal(BYVAL AS const PangoFontDescription PTR, BYVAL AS const PangoFontDescription PTR) AS gboolean
 DECLARE SUB pango_font_description_free(BYVAL AS PangoFontDescription PTR)
-DECLARE FUNCTION pango_font_description_get_family(BYVAL AS const PangoFontDescription PTR) AS const char PTR
+DECLARE FUNCTION pango_font_description_get_family(BYVAL AS const PangoFontDescription PTR) AS const gchar PTR
 DECLARE FUNCTION pango_font_description_get_gravity(BYVAL AS const PangoFontDescription PTR) AS PangoGravity
 DECLARE FUNCTION pango_font_description_get_set_fields(BYVAL AS const PangoFontDescription PTR) AS PangoFontMask
 DECLARE FUNCTION pango_font_description_get_size(BYVAL AS const PangoFontDescription PTR) AS gint
@@ -668,26 +668,26 @@ DECLARE FUNCTION pango_font_description_get_size_is_absolute(BYVAL AS const Pang
 DECLARE FUNCTION pango_font_description_get_stretch(BYVAL AS const PangoFontDescription PTR) AS PangoStretch
 DECLARE FUNCTION pango_font_description_get_style(BYVAL AS const PangoFontDescription PTR) AS PangoStyle
 DECLARE FUNCTION pango_font_description_get_variant(BYVAL AS const PangoFontDescription PTR) AS PangoVariant
-DECLARE FUNCTION pango_font_description_get_variations(BYVAL AS const PangoFontDescription PTR) AS const char PTR
+DECLARE FUNCTION pango_font_description_get_variations(BYVAL AS const PangoFontDescription PTR) AS const gchar PTR
 DECLARE FUNCTION pango_font_description_get_weight(BYVAL AS const PangoFontDescription PTR) AS PangoWeight
 DECLARE FUNCTION pango_font_description_hash(BYVAL AS const PangoFontDescription PTR) AS guint
 DECLARE SUB pango_font_description_merge(BYVAL AS PangoFontDescription PTR, BYVAL AS const PangoFontDescription PTR, BYVAL AS gboolean)
 DECLARE SUB pango_font_description_merge_static(BYVAL AS PangoFontDescription PTR, BYVAL AS const PangoFontDescription PTR, BYVAL AS gboolean)
 DECLARE SUB pango_font_description_set_absolute_size(BYVAL AS PangoFontDescription PTR, BYVAL AS double)
-DECLARE SUB pango_font_description_set_family(BYVAL AS PangoFontDescription PTR, BYVAL AS const char PTR)
-DECLARE SUB pango_font_description_set_family_static(BYVAL AS PangoFontDescription PTR, BYVAL AS const char PTR)
+DECLARE SUB pango_font_description_set_family(BYVAL AS PangoFontDescription PTR, BYVAL AS const gchar PTR)
+DECLARE SUB pango_font_description_set_family_static(BYVAL AS PangoFontDescription PTR, BYVAL AS const gchar PTR)
 DECLARE SUB pango_font_description_set_gravity(BYVAL AS PangoFontDescription PTR, BYVAL AS PangoGravity)
 DECLARE SUB pango_font_description_set_size(BYVAL AS PangoFontDescription PTR, BYVAL AS gint)
 DECLARE SUB pango_font_description_set_stretch(BYVAL AS PangoFontDescription PTR, BYVAL AS PangoStretch)
 DECLARE SUB pango_font_description_set_style(BYVAL AS PangoFontDescription PTR, BYVAL AS PangoStyle)
 DECLARE SUB pango_font_description_set_variant(BYVAL AS PangoFontDescription PTR, BYVAL AS PangoVariant)
-DECLARE SUB pango_font_description_set_variations(BYVAL AS PangoFontDescription PTR, BYVAL AS const char PTR)
-DECLARE SUB pango_font_description_set_variations_static(BYVAL AS PangoFontDescription PTR, BYVAL AS const char PTR)
+DECLARE SUB pango_font_description_set_variations(BYVAL AS PangoFontDescription PTR, BYVAL AS const gchar PTR)
+DECLARE SUB pango_font_description_set_variations_static(BYVAL AS PangoFontDescription PTR, BYVAL AS const gchar PTR)
 DECLARE SUB pango_font_description_set_weight(BYVAL AS PangoFontDescription PTR, BYVAL AS PangoWeight)
-DECLARE FUNCTION pango_font_description_to_filename(BYVAL AS const PangoFontDescription PTR) AS char PTR
-DECLARE FUNCTION pango_font_description_to_string(BYVAL AS const PangoFontDescription PTR) AS char PTR
+DECLARE FUNCTION pango_font_description_to_filename(BYVAL AS const PangoFontDescription PTR) AS gchar PTR
+DECLARE FUNCTION pango_font_description_to_string(BYVAL AS const PangoFontDescription PTR) AS gchar PTR
 DECLARE SUB pango_font_description_unset_fields(BYVAL AS PangoFontDescription PTR, BYVAL AS PangoFontMask)
-DECLARE FUNCTION pango_font_description_from_string(BYVAL AS const char PTR) AS PangoFontDescription PTR
+DECLARE FUNCTION pango_font_description_from_string(BYVAL AS const gchar PTR) AS PangoFontDescription PTR
 TYPE _PangoFontFace
   AS GObject parent_instance
 END TYPE
@@ -699,12 +699,12 @@ DECLARE FUNCTION pango_font_face_get_type() AS GType
 #DEFINE PANGO_IS_CLASS_FONT_FACE(obj) (G_TYPE_CHECK_CLASS_TYPE((obj), PANGO_TYPE_FONT_FACE))
 #DEFINE PANGO_FONT_FACE_GET_CLASS(obj) (G_TYPE_INSTANCE_GET_CLASS((obj), PANGO_TYPE_FONT_FACE, PangoFontFaceClass))
 DECLARE FUNCTION pango_font_face_describe(BYVAL AS PangoFontFace PTR) AS PangoFontDescription PTR
-DECLARE FUNCTION pango_font_face_get_face_name(BYVAL AS PangoFontFace PTR) AS const char PTR
+DECLARE FUNCTION pango_font_face_get_face_name(BYVAL AS PangoFontFace PTR) AS const gchar PTR
 DECLARE FUNCTION pango_font_face_is_synthesized(BYVAL AS PangoFontFace PTR) AS gboolean
 DECLARE SUB pango_font_face_list_sizes(BYVAL AS PangoFontFace PTR, BYVAL AS gint /'int'/ PTR PTR, BYVAL AS gint /'int'/ PTR)
 TYPE _PangoFontFaceClass
   AS GObjectClass parent_class
-  get_face_name AS FUNCTION CDECL(BYVAL AS PangoFontFace PTR) AS const char PTR
+  get_face_name AS FUNCTION CDECL(BYVAL AS PangoFontFace PTR) AS const gchar PTR
   describe AS FUNCTION CDECL(BYVAL AS PangoFontFace PTR) AS PangoFontDescription PTR
   list_sizes AS SUB CDECL(BYVAL AS PangoFontFace PTR, BYVAL AS gint /'int'/ PTR PTR, BYVAL AS gint /'int'/ PTR)
   is_synthesized AS FUNCTION CDECL(BYVAL AS PangoFontFace PTR) AS gboolean
@@ -721,14 +721,14 @@ DECLARE FUNCTION pango_font_family_get_type() AS GType
 #DEFINE PANGO_IS_FONT_FAMILY(obj) (G_TYPE_CHECK_INSTANCE_TYPE((obj), PANGO_TYPE_FONT_FAMILY))
 #DEFINE PANGO_IS_CLASS_FONT_FAMILY(obj) (G_TYPE_CHECK_CLASS_TYPE((obj), PANGO_TYPE_FONT_FAMILY))
 #DEFINE PANGO_FONT_FAMILY_GET_CLASS(obj) (G_TYPE_INSTANCE_GET_CLASS((obj), PANGO_TYPE_FONT_FAMILY, PangoFontFamilyClass))
-DECLARE FUNCTION pango_font_family_get_name(BYVAL AS PangoFontFamily PTR) AS const char PTR
+DECLARE FUNCTION pango_font_family_get_name(BYVAL AS PangoFontFamily PTR) AS const gchar PTR
 DECLARE FUNCTION pango_font_family_is_monospace(BYVAL AS PangoFontFamily PTR) AS gboolean
 DECLARE FUNCTION pango_font_family_is_variable(BYVAL AS PangoFontFamily PTR) AS gboolean
 DECLARE SUB pango_font_family_list_faces(BYVAL AS PangoFontFamily PTR, BYVAL AS PangoFontFace PTR PTR PTR, BYVAL AS gint /'int'/ PTR)
 TYPE _PangoFontFamilyClass
   AS GObjectClass parent_class
   list_faces AS SUB CDECL(BYVAL AS PangoFontFamily PTR, BYVAL AS PangoFontFace PTR PTR PTR, BYVAL AS gint /'int'/ PTR)
-  get_name AS FUNCTION CDECL(BYVAL AS PangoFontFamily PTR) AS const char PTR
+  get_name AS FUNCTION CDECL(BYVAL AS PangoFontFamily PTR) AS const gchar PTR
   is_monospace AS FUNCTION CDECL(BYVAL AS PangoFontFamily PTR) AS gboolean
   is_variable AS FUNCTION CDECL(BYVAL AS PangoFontFamily PTR) AS gboolean
   _pango_reserved2 AS SUB CDECL()
@@ -755,7 +755,7 @@ TYPE _PangoFontMapClass
   load_font AS FUNCTION CDECL(BYVAL AS PangoFontMap PTR, BYVAL AS PangoContext PTR, BYVAL AS const PangoFontDescription PTR) AS PangoFont PTR
   list_families AS SUB CDECL(BYVAL AS PangoFontMap PTR, BYVAL AS PangoFontFamily PTR PTR PTR, BYVAL AS gint /'int'/ PTR)
   load_fontset AS FUNCTION CDECL(BYVAL AS PangoFontMap PTR, BYVAL AS PangoContext PTR, BYVAL AS const PangoFontDescription PTR, BYVAL AS PangoLanguage PTR) AS PangoFontset PTR
-  AS const char PTR shape_engine_type
+  AS const gchar PTR shape_engine_type
   get_serial AS FUNCTION CDECL(BYVAL AS PangoFontMap PTR) AS guint
   changed AS SUB CDECL(BYVAL AS PangoFontMap PTR)
   _pango_reserved1 AS SUB CDECL()
@@ -832,12 +832,12 @@ TYPE _PangoGlyphItem
   AS PangoItem PTR item
   AS PangoGlyphString PTR glyphs
 END TYPE
-DECLARE FUNCTION pango_glyph_item_apply_attrs(BYVAL AS PangoGlyphItem PTR, BYVAL AS const char PTR, BYVAL AS PangoAttrList PTR) AS GSList PTR
+DECLARE FUNCTION pango_glyph_item_apply_attrs(BYVAL AS PangoGlyphItem PTR, BYVAL AS const gchar PTR, BYVAL AS PangoAttrList PTR) AS GSList PTR
 DECLARE FUNCTION pango_glyph_item_copy(BYVAL AS PangoGlyphItem PTR) AS PangoGlyphItem PTR
 DECLARE SUB pango_glyph_item_free(BYVAL AS PangoGlyphItem PTR)
-DECLARE SUB pango_glyph_item_get_logical_widths(BYVAL AS PangoGlyphItem PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/ PTR)
-DECLARE SUB pango_glyph_item_letter_space(BYVAL AS PangoGlyphItem PTR, BYVAL AS const char PTR, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
-DECLARE FUNCTION pango_glyph_item_split(BYVAL AS PangoGlyphItem PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/) AS PangoGlyphItem PTR
+DECLARE SUB pango_glyph_item_get_logical_widths(BYVAL AS PangoGlyphItem PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/ PTR)
+DECLARE SUB pango_glyph_item_letter_space(BYVAL AS PangoGlyphItem PTR, BYVAL AS const gchar PTR, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
+DECLARE FUNCTION pango_glyph_item_split(BYVAL AS PangoGlyphItem PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/) AS PangoGlyphItem PTR
 TYPE _PangoGlyphItemIter
   AS PangoGlyphItem PTR glyph_item
   AS const gchar PTR text
@@ -850,8 +850,8 @@ TYPE _PangoGlyphItemIter
 END TYPE
 DECLARE FUNCTION pango_glyph_item_iter_copy(BYVAL AS PangoGlyphItemIter PTR) AS PangoGlyphItemIter PTR
 DECLARE SUB pango_glyph_item_iter_free(BYVAL AS PangoGlyphItemIter PTR)
-DECLARE FUNCTION pango_glyph_item_iter_init_end(BYVAL AS PangoGlyphItemIter PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS const char PTR) AS gboolean
-DECLARE FUNCTION pango_glyph_item_iter_init_start(BYVAL AS PangoGlyphItemIter PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS const char PTR) AS gboolean
+DECLARE FUNCTION pango_glyph_item_iter_init_end(BYVAL AS PangoGlyphItemIter PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS const gchar PTR) AS gboolean
+DECLARE FUNCTION pango_glyph_item_iter_init_start(BYVAL AS PangoGlyphItemIter PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS const gchar PTR) AS gboolean
 DECLARE FUNCTION pango_glyph_item_iter_next_cluster(BYVAL AS PangoGlyphItemIter PTR) AS gboolean
 DECLARE FUNCTION pango_glyph_item_iter_prev_cluster(BYVAL AS PangoGlyphItemIter PTR) AS gboolean
 TYPE _PangoGlyphString
@@ -865,16 +865,16 @@ DECLARE FUNCTION pango_glyph_string_copy(BYVAL AS PangoGlyphString PTR) AS Pango
 DECLARE SUB pango_glyph_string_extents(BYVAL AS PangoGlyphString PTR, BYVAL AS PangoFont PTR, BYVAL AS PangoRectangle PTR, BYVAL AS PangoRectangle PTR)
 DECLARE SUB pango_glyph_string_extents_range(BYVAL AS PangoGlyphString PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS PangoFont PTR, BYVAL AS PangoRectangle PTR, BYVAL AS PangoRectangle PTR)
 DECLARE SUB pango_glyph_string_free(BYVAL AS PangoGlyphString PTR)
-DECLARE SUB pango_glyph_string_get_logical_widths(BYVAL AS PangoGlyphString PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/ PTR)
+DECLARE SUB pango_glyph_string_get_logical_widths(BYVAL AS PangoGlyphString PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/ PTR)
 DECLARE FUNCTION pango_glyph_string_get_width(BYVAL AS PangoGlyphString PTR) AS gint /'int'/
-DECLARE SUB pango_glyph_string_index_to_x(BYVAL AS PangoGlyphString PTR, BYVAL AS char PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS gint /'int'/, BYVAL AS gboolean, BYVAL AS gint /'int'/ PTR)
+DECLARE SUB pango_glyph_string_index_to_x(BYVAL AS PangoGlyphString PTR, BYVAL AS gchar PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS gint /'int'/, BYVAL AS gboolean, BYVAL AS gint /'int'/ PTR)
 DECLARE SUB pango_glyph_string_set_size(BYVAL AS PangoGlyphString PTR, BYVAL AS gint)
-DECLARE SUB pango_glyph_string_x_to_index(BYVAL AS PangoGlyphString PTR, BYVAL AS char PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/ PTR, BYVAL AS gint /'int'/ PTR)
+DECLARE SUB pango_glyph_string_x_to_index(BYVAL AS PangoGlyphString PTR, BYVAL AS gchar PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/ PTR, BYVAL AS gint /'int'/ PTR)
 TYPE _PangoIncludedModule
   list AS SUB CDECL(BYVAL AS PangoEngineInfo PTR PTR, BYVAL AS gint /'int'/ PTR)
   init AS SUB CDECL(BYVAL AS GTypeModule PTR)
   exit AS SUB CDECL()
-  create AS FUNCTION CDECL(BYVAL AS const char PTR) AS PangoEngine PTR
+  create AS FUNCTION CDECL(BYVAL AS const gchar PTR) AS PangoEngine PTR
 END TYPE
 DECLARE FUNCTION pango_gravity_get_type() AS GType
 #DEFINE PANGO_TYPE_GRAVITY (pango_gravity_get_type())
@@ -891,12 +891,12 @@ DECLARE SUB pango_item_apply_attrs(BYVAL AS PangoItem PTR, BYVAL AS PangoAttrIte
 DECLARE FUNCTION pango_item_copy(BYVAL AS PangoItem PTR) AS PangoItem PTR
 DECLARE SUB pango_item_free(BYVAL AS PangoItem PTR)
 DECLARE FUNCTION pango_item_split(BYVAL AS PangoItem PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/) AS PangoItem PTR
-DECLARE FUNCTION pango_language_get_sample_string(BYVAL AS PangoLanguage PTR) AS const char PTR
+DECLARE FUNCTION pango_language_get_sample_string(BYVAL AS PangoLanguage PTR) AS const gchar PTR
 DECLARE FUNCTION pango_language_get_scripts(BYVAL AS PangoLanguage PTR, BYVAL AS gint /'int'/ PTR) AS const PangoScript PTR
 DECLARE FUNCTION pango_language_includes_script(BYVAL AS PangoLanguage PTR, BYVAL AS PangoScript) AS gboolean
-DECLARE FUNCTION pango_language_matches(BYVAL AS PangoLanguage PTR, BYVAL AS const char PTR) AS gboolean
-DECLARE FUNCTION pango_language_to_string(BYVAL AS PangoLanguage PTR) AS const char PTR
-DECLARE FUNCTION pango_language_from_string(BYVAL AS const char PTR) AS PangoLanguage PTR
+DECLARE FUNCTION pango_language_matches(BYVAL AS PangoLanguage PTR, BYVAL AS const gchar PTR) AS gboolean
+DECLARE FUNCTION pango_language_to_string(BYVAL AS PangoLanguage PTR) AS const gchar PTR
+DECLARE FUNCTION pango_language_from_string(BYVAL AS const gchar PTR) AS PangoLanguage PTR
 DECLARE FUNCTION pango_language_get_default() AS PangoLanguage PTR
 DECLARE FUNCTION pango_layout_get_type() AS GType
 #DEFINE PANGO_TYPE_LAYOUT (pango_layout_get_type())
@@ -937,7 +937,7 @@ DECLARE FUNCTION pango_layout_get_single_paragraph_mode(BYVAL AS PangoLayout PTR
 DECLARE SUB pango_layout_get_size(BYVAL AS PangoLayout PTR, BYVAL AS gint /'int'/ PTR, BYVAL AS gint /'int'/ PTR)
 DECLARE FUNCTION pango_layout_get_spacing(BYVAL AS PangoLayout PTR) AS gint /'int'/
 DECLARE FUNCTION pango_layout_get_tabs(BYVAL AS PangoLayout PTR) AS PangoTabArray PTR
-DECLARE FUNCTION pango_layout_get_text(BYVAL AS PangoLayout PTR) AS const char PTR
+DECLARE FUNCTION pango_layout_get_text(BYVAL AS PangoLayout PTR) AS const gchar PTR
 DECLARE FUNCTION pango_layout_get_unknown_glyphs_count(BYVAL AS PangoLayout PTR) AS gint /'int'/
 DECLARE FUNCTION pango_layout_get_width(BYVAL AS PangoLayout PTR) AS gint /'int'/
 DECLARE FUNCTION pango_layout_get_wrap(BYVAL AS PangoLayout PTR) AS PangoWrapMode
@@ -955,12 +955,12 @@ DECLARE SUB pango_layout_set_height(BYVAL AS PangoLayout PTR, BYVAL AS gint /'in
 DECLARE SUB pango_layout_set_indent(BYVAL AS PangoLayout PTR, BYVAL AS gint /'int'/)
 DECLARE SUB pango_layout_set_justify(BYVAL AS PangoLayout PTR, BYVAL AS gboolean)
 DECLARE SUB pango_layout_set_line_spacing(BYVAL AS PangoLayout PTR, BYVAL AS gfloat /'float'/)
-DECLARE SUB pango_layout_set_markup(BYVAL AS PangoLayout PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/)
-DECLARE SUB pango_layout_set_markup_with_accel(BYVAL AS PangoLayout PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS gunichar /'?'/, BYVAL AS gunichar PTR)
+DECLARE SUB pango_layout_set_markup(BYVAL AS PangoLayout PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/)
+DECLARE SUB pango_layout_set_markup_with_accel(BYVAL AS PangoLayout PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS gunichar /'?'/, BYVAL AS gunichar PTR)
 DECLARE SUB pango_layout_set_single_paragraph_mode(BYVAL AS PangoLayout PTR, BYVAL AS gboolean)
 DECLARE SUB pango_layout_set_spacing(BYVAL AS PangoLayout PTR, BYVAL AS gint /'int'/)
 DECLARE SUB pango_layout_set_tabs(BYVAL AS PangoLayout PTR, BYVAL AS PangoTabArray PTR)
-DECLARE SUB pango_layout_set_text(BYVAL AS PangoLayout PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/)
+DECLARE SUB pango_layout_set_text(BYVAL AS PangoLayout PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/)
 DECLARE SUB pango_layout_set_width(BYVAL AS PangoLayout PTR, BYVAL AS gint /'int'/)
 DECLARE SUB pango_layout_set_wrap(BYVAL AS PangoLayout PTR, BYVAL AS PangoWrapMode)
 DECLARE FUNCTION pango_layout_xy_to_index(BYVAL AS PangoLayout PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/ PTR, BYVAL AS gint /'int'/ PTR) AS gboolean
@@ -1058,7 +1058,7 @@ DECLARE SUB pango_renderer_activate(BYVAL AS PangoRenderer PTR)
 DECLARE SUB pango_renderer_deactivate(BYVAL AS PangoRenderer PTR)
 DECLARE SUB pango_renderer_draw_error_underline(BYVAL AS PangoRenderer PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
 DECLARE SUB pango_renderer_draw_glyph(BYVAL AS PangoRenderer PTR, BYVAL AS PangoFont PTR, BYVAL AS PangoGlyph, BYVAL AS double, BYVAL AS double)
-DECLARE SUB pango_renderer_draw_glyph_item(BYVAL AS PangoRenderer PTR, BYVAL AS const char PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
+DECLARE SUB pango_renderer_draw_glyph_item(BYVAL AS PangoRenderer PTR, BYVAL AS const gchar PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
 DECLARE SUB pango_renderer_draw_glyphs(BYVAL AS PangoRenderer PTR, BYVAL AS PangoFont PTR, BYVAL AS PangoGlyphString PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
 DECLARE SUB pango_renderer_draw_layout(BYVAL AS PangoRenderer PTR, BYVAL AS PangoLayout PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
 DECLARE SUB pango_renderer_draw_layout_line(BYVAL AS PangoRenderer PTR, BYVAL AS PangoLayoutLine PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
@@ -1085,16 +1085,16 @@ TYPE _PangoRendererClass
   begin AS SUB CDECL(BYVAL AS PangoRenderer PTR)
   end AS SUB CDECL(BYVAL AS PangoRenderer PTR)
   prepare_run AS SUB CDECL(BYVAL AS PangoRenderer PTR, BYVAL AS PangoLayoutRun PTR)
-  draw_glyph_item AS SUB CDECL(BYVAL AS PangoRenderer PTR, BYVAL AS const char PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
+  draw_glyph_item AS SUB CDECL(BYVAL AS PangoRenderer PTR, BYVAL AS const gchar PTR, BYVAL AS PangoGlyphItem PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/)
   _pango_reserved2 AS SUB CDECL()
   _pango_reserved3 AS SUB CDECL()
   _pango_reserved4 AS SUB CDECL()
 END TYPE
 DECLARE FUNCTION pango_script_get_type() AS GType
 #DEFINE PANGO_TYPE_SCRIPT (pango_script_get_type())
-DECLARE FUNCTION pango_script_iter_new(BYVAL AS const char PTR, BYVAL AS gint /'int'/) AS PangoScriptIter PTR
+DECLARE FUNCTION pango_script_iter_new(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/) AS PangoScriptIter PTR
 DECLARE SUB pango_script_iter_free(BYVAL AS PangoScriptIter PTR)
-DECLARE SUB pango_script_iter_get_range(BYVAL AS PangoScriptIter PTR, BYVAL AS const char PTR PTR, BYVAL AS const char PTR PTR, BYVAL AS PangoScript PTR)
+DECLARE SUB pango_script_iter_get_range(BYVAL AS PangoScriptIter PTR, BYVAL AS const gchar PTR PTR, BYVAL AS const gchar PTR PTR, BYVAL AS PangoScript PTR)
 DECLARE FUNCTION pango_script_iter_next(BYVAL AS PangoScriptIter PTR) AS gboolean
 DECLARE FUNCTION pango_stretch_get_type() AS GType
 #DEFINE PANGO_TYPE_STRETCH (pango_stretch_get_type())
@@ -1118,7 +1118,7 @@ DECLARE FUNCTION pango_attr_allow_breaks_new(BYVAL AS gboolean) AS PangoAttribut
 DECLARE FUNCTION pango_attr_background_alpha_new(BYVAL AS guint16) AS PangoAttribute PTR
 DECLARE FUNCTION pango_attr_background_new(BYVAL AS guint16, BYVAL AS guint16, BYVAL AS guint16) AS PangoAttribute PTR
 DECLARE FUNCTION pango_attr_fallback_new(BYVAL AS gboolean) AS PangoAttribute PTR
-DECLARE FUNCTION pango_attr_family_new(BYVAL AS const char PTR) AS PangoAttribute PTR
+DECLARE FUNCTION pango_attr_family_new(BYVAL AS const gchar PTR) AS PangoAttribute PTR
 DECLARE FUNCTION pango_attr_foreground_alpha_new(BYVAL AS guint16) AS PangoAttribute PTR
 DECLARE FUNCTION pango_attr_foreground_new(BYVAL AS guint16, BYVAL AS guint16, BYVAL AS guint16) AS PangoAttribute PTR
 DECLARE FUNCTION pango_attr_gravity_hint_new(BYVAL AS PangoGravityHint) AS PangoAttribute PTR
@@ -1142,39 +1142,39 @@ DECLARE SUB pango_extents_to_pixels(BYVAL AS PangoRectangle PTR, BYVAL AS PangoR
 DECLARE FUNCTION pango_find_base_dir(BYVAL AS const gchar PTR, BYVAL AS gint) AS PangoDirection
 DECLARE FUNCTION pango_find_map(BYVAL AS PangoLanguage PTR, BYVAL AS guint, BYVAL AS guint) AS PangoMap PTR
 DECLARE SUB pango_find_paragraph_boundary(BYVAL AS const gchar PTR, BYVAL AS gint, BYVAL AS gint PTR, BYVAL AS gint PTR)
-DECLARE SUB pango_get_log_attrs(BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS PangoLanguage PTR, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
+DECLARE SUB pango_get_log_attrs(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS PangoLanguage PTR, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
 DECLARE FUNCTION pango_get_mirror_char(BYVAL AS gunichar /'?'/, BYVAL AS gunichar PTR) AS gboolean
 DECLARE FUNCTION pango_is_zero_width(BYVAL AS gunichar /'?'/) AS gboolean
-DECLARE FUNCTION pango_itemize(BYVAL AS PangoContext PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS PangoAttrList PTR, BYVAL AS PangoAttrIterator PTR) AS GList PTR
-DECLARE FUNCTION pango_itemize_with_base_dir(BYVAL AS PangoContext PTR, BYVAL AS PangoDirection, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS PangoAttrList PTR, BYVAL AS PangoAttrIterator PTR) AS GList PTR
+DECLARE FUNCTION pango_itemize(BYVAL AS PangoContext PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS PangoAttrList PTR, BYVAL AS PangoAttrIterator PTR) AS GList PTR
+DECLARE FUNCTION pango_itemize_with_base_dir(BYVAL AS PangoContext PTR, BYVAL AS PangoDirection, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS PangoAttrList PTR, BYVAL AS PangoAttrIterator PTR) AS GList PTR
 DECLARE FUNCTION pango_log2vis_get_embedding_levels(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS PangoDirection PTR) AS guint8 PTR
-DECLARE FUNCTION pango_markup_parser_finish(BYVAL AS GMarkupParseContext PTR, BYVAL AS PangoAttrList PTR PTR, BYVAL AS char PTR PTR, BYVAL AS gunichar PTR, BYVAL AS GError PTR PTR) AS gboolean
+DECLARE FUNCTION pango_markup_parser_finish(BYVAL AS GMarkupParseContext PTR, BYVAL AS PangoAttrList PTR PTR, BYVAL AS gchar PTR PTR, BYVAL AS gunichar PTR, BYVAL AS GError PTR PTR) AS gboolean
 DECLARE FUNCTION pango_markup_parser_new(BYVAL AS gunichar /'?'/) AS GMarkupParseContext PTR
 DECLARE SUB pango_module_register(BYVAL AS PangoIncludedModule PTR)
-DECLARE FUNCTION pango_parse_enum(BYVAL AS GType, BYVAL AS const char PTR, BYVAL AS gint /'int'/ PTR, BYVAL AS gboolean, BYVAL AS char PTR PTR) AS gboolean
-DECLARE FUNCTION pango_parse_markup(BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS gunichar /'?'/, BYVAL AS PangoAttrList PTR PTR, BYVAL AS char PTR PTR, BYVAL AS gunichar PTR, BYVAL AS GError PTR PTR) AS gboolean
-DECLARE FUNCTION pango_parse_stretch(BYVAL AS const char PTR, BYVAL AS PangoStretch PTR, BYVAL AS gboolean) AS gboolean
-DECLARE FUNCTION pango_parse_style(BYVAL AS const char PTR, BYVAL AS PangoStyle PTR, BYVAL AS gboolean) AS gboolean
-DECLARE FUNCTION pango_parse_variant(BYVAL AS const char PTR, BYVAL AS PangoVariant PTR, BYVAL AS gboolean) AS gboolean
-DECLARE FUNCTION pango_parse_weight(BYVAL AS const char PTR, BYVAL AS PangoWeight PTR, BYVAL AS gboolean) AS gboolean
+DECLARE FUNCTION pango_parse_enum(BYVAL AS GType, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/ PTR, BYVAL AS gboolean, BYVAL AS gchar PTR PTR) AS gboolean
+DECLARE FUNCTION pango_parse_markup(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS gunichar /'?'/, BYVAL AS PangoAttrList PTR PTR, BYVAL AS gchar PTR PTR, BYVAL AS gunichar PTR, BYVAL AS GError PTR PTR) AS gboolean
+DECLARE FUNCTION pango_parse_stretch(BYVAL AS const gchar PTR, BYVAL AS PangoStretch PTR, BYVAL AS gboolean) AS gboolean
+DECLARE FUNCTION pango_parse_style(BYVAL AS const gchar PTR, BYVAL AS PangoStyle PTR, BYVAL AS gboolean) AS gboolean
+DECLARE FUNCTION pango_parse_variant(BYVAL AS const gchar PTR, BYVAL AS PangoVariant PTR, BYVAL AS gboolean) AS gboolean
+DECLARE FUNCTION pango_parse_weight(BYVAL AS const gchar PTR, BYVAL AS PangoWeight PTR, BYVAL AS gboolean) AS gboolean
 DECLARE SUB pango_quantize_line_geometry(BYVAL AS gint /'int'/ PTR, BYVAL AS gint /'int'/ PTR)
 DECLARE FUNCTION pango_read_line(BYVAL AS FILE PTR, BYVAL AS GString PTR) AS gint
 DECLARE FUNCTION pango_reorder_items(BYVAL AS GList PTR) AS GList PTR
-DECLARE FUNCTION pango_scan_int(BYVAL AS const char PTR PTR, BYVAL AS gint /'int'/ PTR) AS gboolean
-DECLARE FUNCTION pango_scan_string(BYVAL AS const char PTR PTR, BYVAL AS GString PTR) AS gboolean
-DECLARE FUNCTION pango_scan_word(BYVAL AS const char PTR PTR, BYVAL AS GString PTR) AS gboolean
-DECLARE SUB pango_shape(BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR)
-DECLARE SUB pango_shape_full(BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR)
-DECLARE SUB pango_shape_with_flags(BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR, BYVAL AS PangoShapeFlags)
-DECLARE FUNCTION pango_skip_space(BYVAL AS const char PTR PTR) AS gboolean
-DECLARE FUNCTION pango_split_file_list(BYVAL AS const char PTR) AS char PTR PTR
-DECLARE SUB pango_tailor_break(BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS gint /'int'/, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
-DECLARE FUNCTION pango_trim_string(BYVAL AS const char PTR) AS char PTR
+DECLARE FUNCTION pango_scan_int(BYVAL AS const gchar PTR PTR, BYVAL AS gint /'int'/ PTR) AS gboolean
+DECLARE FUNCTION pango_scan_string(BYVAL AS const gchar PTR PTR, BYVAL AS GString PTR) AS gboolean
+DECLARE FUNCTION pango_scan_word(BYVAL AS const gchar PTR PTR, BYVAL AS GString PTR) AS gboolean
+DECLARE SUB pango_shape(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR)
+DECLARE SUB pango_shape_full(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR)
+DECLARE SUB pango_shape_with_flags(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const PangoAnalysis PTR, BYVAL AS PangoGlyphString PTR, BYVAL AS PangoShapeFlags)
+DECLARE FUNCTION pango_skip_space(BYVAL AS const gchar PTR PTR) AS gboolean
+DECLARE FUNCTION pango_split_file_list(BYVAL AS const gchar PTR) AS gchar PTR PTR
+DECLARE SUB pango_tailor_break(BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS PangoAnalysis PTR, BYVAL AS gint /'int'/, BYVAL AS PangoLogAttr PTR, BYVAL AS gint /'int'/)
+DECLARE FUNCTION pango_trim_string(BYVAL AS const gchar PTR) AS gchar PTR
 DECLARE FUNCTION pango_unichar_direction(BYVAL AS gunichar /'?'/) AS PangoDirection
 DECLARE FUNCTION pango_units_from_double(BYVAL AS double) AS gint /'int'/
 DECLARE FUNCTION pango_units_to_double(BYVAL AS gint /'int'/) AS double
 DECLARE FUNCTION pango_version() AS gint /'int'/
-DECLARE FUNCTION pango_version_check(BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/) AS const char PTR
-DECLARE FUNCTION pango_version_string() AS const char PTR
+DECLARE FUNCTION pango_version_check(BYVAL AS gint /'int'/, BYVAL AS gint /'int'/, BYVAL AS gint /'int'/) AS const gchar PTR
+DECLARE FUNCTION pango_version_string() AS const gchar PTR
 END EXTERN
 

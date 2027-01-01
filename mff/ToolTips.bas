@@ -54,7 +54,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 	#elseif defined(__USE_GTK__)
-		Function ToolTips.ActivateLink(label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As Boolean
+		Function ToolTips.ActivateLink Cdecl(label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As gboolean
 			Dim As ToolTips Ptr tt = user_data
 			If tt <> 0 Then
 				If tt->OnLinkClicked Then tt->OnLinkClicked(*tt->Designer, *tt, *uri)

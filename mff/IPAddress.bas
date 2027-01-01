@@ -220,7 +220,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub IPAddress.Layout_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+		Private Sub IPAddress.Layout_SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 			Dim As IPAddress Ptr ipa = user_data
 			If allocation->width <> ipa->AllocatedWidth OrElse allocation->height <> ipa->AllocatedHeight Then
 				ipa->AllocatedWidth = allocation->width
@@ -229,7 +229,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Function IPAddress.Layout_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function IPAddress.Layout_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			Dim As IPAddress Ptr Ctrl = Cast(Any Ptr, data1)
 			If Ctrl <> 0 AndAlso (GTK_IS_LAYOUT(widget) OrElse GTK_IS_EVENT_BOX(widget)) Then
 				Dim allocation As GtkAllocation
@@ -313,7 +313,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function IPAddress.Layout_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function IPAddress.Layout_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			Dim As IPAddress Ptr ipa = Cast(Any Ptr, data1)
 			#ifdef __USE_GTK4__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)
@@ -330,7 +330,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function IPAddress.Entry_KeyPress(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+		Private Function IPAddress.Entry_KeyPress Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			Dim As IPAddress Ptr ipa = user_data
 			#ifdef __USE_GTK4__
 				Select Case gtk4compat_event_keyval(Event)
@@ -508,18 +508,18 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Sub IPAddress.Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub IPAddress.Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As IPAddress Ptr ipa = user_data
 			Dim As Control Ptr btn = ipa->GetForm()->FDefaultButton
 			If btn AndAlso btn->OnClick Then btn->OnClick(*btn->Designer, *btn)
 		End Sub
 		
-		Private Sub IPAddress.Entry_Changed(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub IPAddress.Entry_Changed Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As IPAddress Ptr ipa = user_data
 			If ipa AndAlso ipa->OnChange Then ipa->OnChange(*ipa->Designer, *ipa)
 		End Sub
 		
-		Private Sub IPAddress.Entry_GrabFocus(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub IPAddress.Entry_GrabFocus Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As IPAddress Ptr ipa = user_data
 			If ipa->CurrentEntry <> 0 AndAlso ipa->CurrentEntry <> widget Then
 				Dim As Integer Index = 3, Value

@@ -1338,9 +1338,9 @@ Private Function ComVB6GenReadServerKey(ByRef subKey As String) As String
 	Dim keyHandle As HKEY = NULL
 	If RegOpenKeyExA(HKEY_CLASSES_ROOT, subKey, 0, KEY_QUERY_VALUE, @keyHandle) <> ERROR_SUCCESS Then Return ""
 	Dim pathBuf As ZString * 1024
-	Dim pathLen As DWORD = 1024
+	Dim cbPath As DWORD = 1024
 	Dim valueKind As DWORD = 0
-	Dim regHr As Long = RegQueryValueExA(keyHandle, NULL, NULL, @valueKind, Cast(LPBYTE, @pathBuf), @pathLen)
+	Dim regHr As Long = RegQueryValueExA(keyHandle, NULL, NULL, @valueKind, Cast(LPBYTE, @pathBuf), @cbPath)
 	RegCloseKey(keyHandle)
 	If regHr <> ERROR_SUCCESS Then Return ""
 	Dim resultText As String = Trim(pathBuf)

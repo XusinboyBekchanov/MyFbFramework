@@ -17,7 +17,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)
 		#else
-			Declare Static Function ActivateLink(label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As Boolean
+			Declare Static Function ActivateLink Cdecl(label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As gboolean
 		#endif
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)
 		#ifdef __USE_WASM__

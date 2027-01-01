@@ -123,7 +123,7 @@ Namespace My.Sys.Forms
 			'Object watched by MenuWidget_Watch (0 after the widget is destroyed)
 			FWatchedWidget	As GObject Ptr
 			'GTK+ activate signal handler
-			Declare Static Sub MenuItemActivate(MenuItem As GtkMenuItem Ptr, user_data As Any Ptr)
+			Declare Static Sub MenuItemActivate Cdecl(MenuItem As GtkMenuItem Ptr, user_data As Any Ptr)
 			'GTK+ button press handler
 			Declare Static Function MenuItemButtonPressEvent(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
 			#ifdef __USE_GTK4__
@@ -146,9 +146,9 @@ Namespace My.Sys.Forms
 				'Items are custom widgets (GtkModelButton hides the icon of an item with a text)
 				Declare Function ModelCustomId() As String
 				Declare Function ModelCreateWidget(ByRef Prefix As String) As GtkWidget Ptr
-				Declare Static Sub ModelCustomClicked(button As GtkButton Ptr, user_data As Any Ptr)
-				Declare Static Sub ModelCheckUpdate(action As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
-				Declare Static Sub ModelActionActivate(action As GSimpleAction Ptr, parameter As GVariant Ptr, user_data As Any Ptr)
+				Declare Static Sub ModelCustomClicked Cdecl(button As GtkButton Ptr, user_data As Any Ptr)
+				Declare Static Sub ModelCheckUpdate Cdecl(action As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+				Declare Static Sub ModelActionActivate Cdecl(action As GSimpleAction Ptr, parameter As GVariant Ptr, user_data As Any Ptr)
 			#endif
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			'A checkable item changes Checked itself when it is chosen (like the check menu item of GTK)
@@ -288,7 +288,7 @@ Namespace My.Sys.Forms
 				Declare Sub ModelRequestRebuild()
 				Declare Sub ModelRebuild()
 				Declare Function ModelPopoverOpen() As Boolean
-				Declare Static Function ModelRebuildIdle(user_data As gpointer) As gboolean
+				Declare Static Function ModelRebuildIdle Cdecl(user_data As gpointer) As gboolean
 			#endif
 		#endif
 		#ifndef ReadProperty_Off

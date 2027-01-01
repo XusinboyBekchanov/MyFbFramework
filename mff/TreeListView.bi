@@ -224,8 +224,8 @@ Namespace My.Sys.Forms
 	Private:
 		FColumns As List
 		#ifdef __USE_GTK__
-			Declare Static Sub Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
-			Declare Static Sub Cell_Editing(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
+			Declare Static Sub Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+			Declare Static Sub Cell_Editing Cdecl(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
 		#endif
 	Public:
 		'Reference to parent TreeListView control
@@ -274,11 +274,11 @@ Namespace My.Sys.Forms
 	Protected:
 		#ifdef __USE_GTK__
 			Dim As GtkCellRenderer Ptr rendertext
-			Declare Static Function TreeListView_TestExpandRow(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Sub TreeListView_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
-			Declare Static Sub TreeListView_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
-			Declare Static Sub TreeListView_Scroll(self As GtkAdjustment Ptr, user_data As Any Ptr)
-			Declare Static Sub TreeListView_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+			Declare Static Function TreeListView_TestExpandRow Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Sub TreeListView_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
+			Declare Static Sub TreeListView_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+			Declare Static Sub TreeListView_Scroll Cdecl(self As GtkAdjustment Ptr, user_data As Any Ptr)
+			Declare Static Sub TreeListView_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 		#elseif defined(__USE_WINAPI__)
 			Declare Static Function EditControlProc(hDlg As HWND, uMsg As UINT, wParam As WPARAM, lParam As LPARAM) As LRESULT
 			Declare Static Function GetTreeListViewItemByIndex(Node As TreeListViewItem Ptr, Item As Integer, ByRef iCount As Integer) As TreeListViewItem Ptr

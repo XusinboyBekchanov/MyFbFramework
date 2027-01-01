@@ -57,11 +57,11 @@ Namespace My.Sys.Forms
 			Declare Static Function SubClassProc(FWindow As HWND, msg As UINT, wParam As WPARAM, lParam As LPARAM) As LRESULT
 			Declare Virtual Sub SetDark(Value As Boolean)
 		#elseif defined(__USE_GTK__)
-			Declare Static Sub ComboBoxEdit_Popup(widget As GtkComboBox Ptr, user_data As Any Ptr)
-			Declare Static Function ComboBoxEdit_Popdown(widget As GtkComboBox Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Sub ComboBoxEdit_Changed(widget As GtkComboBox Ptr, user_data As Any Ptr)
-			Declare Static Sub Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
-			Declare Static Sub Entry_Changed(entry As GtkEntry Ptr, user_data As Any Ptr)
+			Declare Static Sub ComboBoxEdit_Popup Cdecl(widget As GtkComboBox Ptr, user_data As Any Ptr)
+			Declare Static Function ComboBoxEdit_Popdown Cdecl(widget As GtkComboBox Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Sub ComboBoxEdit_Changed Cdecl(widget As GtkComboBox Ptr, user_data As Any Ptr)
+			Declare Static Sub Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
+			Declare Static Sub Entry_Changed Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			DropDownWidget As GtkWidget Ptr
 			DropDownListWidget As GtkWidget Ptr
 		#elseif defined(__USE_WASM__)

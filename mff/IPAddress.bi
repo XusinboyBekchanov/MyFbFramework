@@ -22,13 +22,13 @@ Namespace My.Sys.Forms
 			Dim As GdkWindow Ptr win
 			Dim As Boolean bCreated
 			Dim As Integer Position
-			Declare Static Sub Layout_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
-			Declare Static Function Layout_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function Layout_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function Entry_KeyPress(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Sub Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
-			Declare Static Sub Entry_Changed(entry As GtkEntry Ptr, user_data As Any Ptr)
-			Declare Static Sub Entry_GrabFocus(widget As GtkWidget Ptr, user_data As Any Ptr)
+			Declare Static Sub Layout_SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+			Declare Static Function Layout_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function Layout_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function Entry_KeyPress Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Sub Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
+			Declare Static Sub Entry_Changed Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
+			Declare Static Sub Entry_GrabFocus Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 		#else
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)

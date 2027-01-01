@@ -32,7 +32,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 		#else
-			Declare Static Sub Range_ValueChanged(range As GtkRange Ptr, user_data As Any Ptr)
+			Declare Static Sub Range_ValueChanged Cdecl(range As GtkRange Ptr, user_data As Any Ptr)
 		#endif
 	Protected:
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)

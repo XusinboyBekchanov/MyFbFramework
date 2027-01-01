@@ -91,10 +91,10 @@ Namespace My.Sys.Forms
 		FPlayTimeFramStart  As Double
 		
 		#ifdef __USE_GTK__
-			Declare Static Sub Screen_Changed(widget As GtkWidget Ptr, old_screen As GdkScreen Ptr, userdata As gpointer)
-			Declare Static Function DesignDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function DesignExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function Timer_cb(ByVal user_data As gpointer) As gboolean
+			Declare Static Sub Screen_Changed Cdecl(widget As GtkWidget Ptr, old_screen As GdkScreen Ptr, userdata As gpointer)
+			Declare Static Function DesignDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function DesignExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function Timer_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			Dim As GdkPixbufAnimation Ptr pixbuf_animation
 			Dim As GdkPixbufAnimationIter Ptr iter
 		#else

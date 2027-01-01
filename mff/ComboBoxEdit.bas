@@ -879,13 +879,13 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub ComboBoxEdit.ComboBoxEdit_Popup(widget As GtkComboBox Ptr, user_data As Any Ptr)
+		Private Sub ComboBoxEdit.ComboBoxEdit_Popup Cdecl(widget As GtkComboBox Ptr, user_data As Any Ptr)
 			Dim As ComboBoxEdit Ptr cbo = user_data
 			cbo->FSelected = False
 			If cbo->OnDropDown Then cbo->OnDropDown(*cbo->Designer, *cbo)
 		End Sub
 		
-		Private Function ComboBoxEdit.ComboBoxEdit_Popdown(widget As GtkComboBox Ptr, user_data As Any Ptr) As Boolean
+		Private Function ComboBoxEdit.ComboBoxEdit_Popdown Cdecl(widget As GtkComboBox Ptr, user_data As Any Ptr) As gboolean
 			Dim As ComboBoxEdit Ptr cbo = user_data
 			If cbo->FSelected = False Then
 				If cbo->OnSelectCanceled Then cbo->OnSelectCanceled(*cbo->Designer, *cbo)
@@ -894,21 +894,21 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Sub ComboBoxEdit.ComboBoxEdit_Changed(widget As GtkComboBox Ptr, user_data As Any Ptr)
+		Private Sub ComboBoxEdit.ComboBoxEdit_Changed Cdecl(widget As GtkComboBox Ptr, user_data As Any Ptr)
 			Dim As ComboBoxEdit Ptr cbo = user_data
 			cbo->FSelected = True
 			If cbo->OnSelected Then cbo->OnSelected(*cbo->Designer, *cbo, cbo->ItemIndex)
 			If cbo->OnChange Then cbo->OnChange(*cbo->Designer, *cbo)
 		End Sub
 		
-		Private Sub ComboBoxEdit.Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub ComboBoxEdit.Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As ComboBoxEdit Ptr cbo = user_data
 			Dim As Control Ptr btn = cbo->GetForm()->FDefaultButton
 			If cbo->OnActivate Then cbo->OnActivate(*cbo->Designer, *cbo)
 			If btn AndAlso btn->OnClick Then btn->OnClick(*btn->Designer, *btn)
 		End Sub
 		
-		Private Sub ComboBoxEdit.Entry_Changed(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub ComboBoxEdit.Entry_Changed Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As ComboBoxEdit Ptr cbo = user_data
 			If cbo->OnChange Then cbo->OnChange(*cbo->Designer, *cbo)
 		End Sub

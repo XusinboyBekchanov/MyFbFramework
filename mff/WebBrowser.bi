@@ -133,17 +133,17 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)
 		#else
-			Declare Static Sub WebView_NotifyTitle(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
-			Declare Static Sub WebView_NotifyUri(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+			Declare Static Sub WebView_NotifyTitle Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+			Declare Static Sub WebView_NotifyUri Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
 			#ifdef __USE_GTK4__
-				Declare Static Sub WebView_LoadChanged(web_view As Any Ptr, load_event As Long, user_data As Any Ptr)
-				Declare Static Function WebView_LoadFailed(web_view As Any Ptr, load_event As Long, failing_uri As gchar Ptr, error_ As GError Ptr, user_data As Any Ptr) As gboolean
-				Declare Static Function WebView_DecidePolicy(web_view As Any Ptr, decision As Any Ptr, decision_type As Long, user_data As Any Ptr) As gboolean
-				Declare Static Sub WebView_Close(web_view As Any Ptr, user_data As Any Ptr)
+				Declare Static Sub WebView_LoadChanged Cdecl(web_view As Any Ptr, load_event As Long, user_data As Any Ptr)
+				Declare Static Function WebView_LoadFailed Cdecl(web_view As Any Ptr, load_event As Long, failing_uri As gchar Ptr, error_ As GError Ptr, user_data As Any Ptr) As gboolean
+				Declare Static Function WebView_DecidePolicy Cdecl(web_view As Any Ptr, decision As Any Ptr, decision_type As Long, user_data As Any Ptr) As gboolean
+				Declare Static Sub WebView_Close Cdecl(web_view As Any Ptr, user_data As Any Ptr)
 			#else
-				Declare Static Sub WebView_NotifyLoadStatus(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
-				Declare Static Function WebView_NavigationPolicyDecisionRequested(web_view As Any Ptr, frame As Any Ptr, request As Any Ptr, navigation_action As Any Ptr, policy_decision As Any Ptr, user_data As Any Ptr) As gboolean
-				Declare Static Function WebView_CloseWebView(web_view As Any Ptr, user_data As Any Ptr) As gboolean
+				Declare Static Sub WebView_NotifyLoadStatus Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+				Declare Static Function WebView_NavigationPolicyDecisionRequested Cdecl(web_view As Any Ptr, frame As Any Ptr, request As Any Ptr, navigation_action As Any Ptr, policy_decision As Any Ptr, user_data As Any Ptr) As gboolean
+				Declare Static Function WebView_CloseWebView Cdecl(web_view As Any Ptr, user_data As Any Ptr) As gboolean
 			#endif
 		#endif
 	Protected:

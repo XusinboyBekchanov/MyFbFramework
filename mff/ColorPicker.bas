@@ -1322,7 +1322,7 @@
 	End Sub
 
 	#ifdef __USE_GTK__
-		Private Function ColorPicker.OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function ColorPicker.OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As ColorPicker Ptr p = Cast(Any Ptr, data1)
 			p->Canvas.HandleSetted = True
 			p->Canvas.Handle = cr

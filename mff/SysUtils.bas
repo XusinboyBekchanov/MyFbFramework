@@ -2651,7 +2651,7 @@ Private Function ErrDescription(Code As Integer) ByRef As WString
 	End Select
 End Function
 
-#ifndef __USE_WINAPI__
+#if Not defined(__USE_WINAPI__) AndAlso Not defined(__FB_WIN32__)
 	'The portable GetSysColor (see SysUtils.bi): the light scheme values the
 	'WinAPI build would read from the system; the dark schemes of the owner
 	'drawn controls come from their own theme handling on every platform.

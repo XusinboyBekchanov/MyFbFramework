@@ -30,8 +30,8 @@ Namespace My.Sys.Forms
 			'Gives the SVG to the element or web view of the host
 			Declare Sub ShowInHost
 		#elseif defined(__USE_GTK__)
-			Declare Static Function SvgDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function SvgExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+			Declare Static Function SvgDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function SvgExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 		#endif
 		Declare Sub RepaintBox
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)

@@ -1145,7 +1145,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub ReBar.Layout_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+		Private Sub ReBar.Layout_SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 			Dim As ReBar Ptr rb = user_data
 			#ifdef __USE_GTK2__
 				If allocation->width <= 100 Then
@@ -1252,7 +1252,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Function ReBar.Layout_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function ReBar.Layout_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			Dim As ReBar Ptr rb = Cast(Any Ptr, data1)
 			Dim allocation As GtkAllocation
 			gtk_widget_get_allocation(widget, @allocation)
@@ -1328,7 +1328,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function ReBar.Layout_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function ReBar.Layout_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			Dim As ReBar Ptr rb = Cast(Any Ptr, data1)
 			#ifdef __USE_GTK4__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)

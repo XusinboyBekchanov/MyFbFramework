@@ -20,6 +20,7 @@ Namespace My.Sys.Forms
 	'AtlAxGetControl(FHandle) -> IID_IDispatch -> FObj.Attach -> resolve the
 	'default source (event) interface (tlb.bi) and connect it
 	Private Sub ComControl.AttachHostedControl
+		#ifdef __USE_WINAPI__
 		FObj.Release()
 		FSrcIid = TlbNullGuid()
 		FEventCount = 0
@@ -62,6 +63,7 @@ Namespace My.Sys.Forms
 				FObj.OnEventFull(-1, @EventDispatch, @This)
 			End If
 		End If
+		#endif
 	End Sub
 
 	'=== event dispatch =========================================================
@@ -100,9 +102,11 @@ Namespace My.Sys.Forms
 		'a ProgID change after creation rehosts the control: RecreateWnd runs
 		'the CreateWindowExW chain again (window text = FProgID), and
 		'OnHandleIsAllocated re-fetches the control
-		If (FHandle <> 0) AndAlso (Not FDesignMode) Then
-			RecreateWnd()
-		End If
+		#ifdef __USE_WINAPI__
+			If (FHandle <> 0) AndAlso (Not FDesignMode) Then
+				RecreateWnd()
+			End If
+		#endif
 	End Property
 
 	Private Property ComControl.Connected As Boolean
@@ -215,6 +219,10 @@ Namespace My.Sys.Forms
 			.ExStyle = WS_EX_CLIENTEDGE
 			.ChildProc = @WndProc
 			.OnHandleIsAllocated = @HandleIsAllocated
+		#elseif defined(__USE_GTK__)
+			'GTK has no window for AtlAxWin: an empty place, Connected is False
+			widget = gtk_layout_new(NULL, NULL)
+			.RegisterClass "ComControl", @This
 		#endif
 		.Width  = 175
 		.Height = 100

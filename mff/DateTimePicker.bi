@@ -33,19 +33,19 @@ Namespace My.Sys.Forms
 				Dim As GtkWidget Ptr CheckLayoutWidget, ButtonLayoutWidget
 			#endif
 			Dim As GtkWidget Ptr CheckWidget, TextWidget, ButtonWidget, UpDownWidget, PopupWindow, CalendarWidget
-			Declare Static Sub SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
-			Declare Static Function DateTimePicker_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Sub Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
-			Declare Static Function SpinButton_Input(spin_button As GtkSpinButton Ptr, new_value As Any Ptr, user_data As Any Ptr) As Integer
-			Declare Static Function SpinButton_Output(spin_button As GtkSpinButton Ptr, user_data As Any Ptr) As Integer
-			Declare Static Sub CheckButton_Toggled(widget As GtkToggleButton Ptr, user_data As Any Ptr)
-			Declare Static Sub Button_Clicked(widget As GtkButton Ptr, user_data As Any Ptr)
-			Declare Static Sub Calendar_DaySelected(calendar As GtkCalendar Ptr, user_data As Any Ptr)
-			Declare Static Function Calendar_FocusOut(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Function Calendar_KeyPress(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Function Calendar_KeyRelease(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Function deactivate_cb(ByVal user_data As gpointer) As gboolean
+			Declare Static Sub SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+			Declare Static Function DateTimePicker_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Sub Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
+			Declare Static Function SpinButton_Input Cdecl(spin_button As GtkSpinButton Ptr, new_value As Any Ptr, user_data As Any Ptr) As Integer
+			Declare Static Function SpinButton_Output Cdecl(spin_button As GtkSpinButton Ptr, user_data As Any Ptr) As Integer
+			Declare Static Sub CheckButton_Toggled Cdecl(widget As GtkToggleButton Ptr, user_data As Any Ptr)
+			Declare Static Sub Button_Clicked Cdecl(widget As GtkButton Ptr, user_data As Any Ptr)
+			Declare Static Sub Calendar_DaySelected Cdecl(calendar As GtkCalendar Ptr, user_data As Any Ptr)
+			Declare Static Function Calendar_FocusOut Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Function Calendar_KeyPress Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Function Calendar_KeyRelease Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Function deactivate_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			Declare Sub SelectRegion(Start As Integer = -1, Direction As Integer = 0)
 			Declare Function GetLastDay(lYear As Long, lMonth As Long) As Long
 			Declare Sub SetDateTime(PressedNumberValue As Long, DateTimePart As String, NewDateTimePart As String)

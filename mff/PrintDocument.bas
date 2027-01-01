@@ -123,7 +123,7 @@ Namespace My.Sys.ComponentModel
 	#endif
 	
 	#ifdef __USE_GTK__
-		Private Sub PrintDocument.PrintOperation_DrawPage(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, page_nr As gint, user_data As gpointer)
+		Private Sub PrintDocument.PrintOperation_DrawPage Cdecl(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, page_nr As gint, user_data As gpointer)
 			Dim As PrintDocument Ptr Doc = Cast(Any Ptr, user_data)
 			If Doc = 0 OrElse page_nr < 0 OrElse page_nr >= Doc->Pages.Count Then Exit Sub
 			Dim As cairo_surface_t Ptr Surface = Doc->Pages.Item(page_nr)->Surface

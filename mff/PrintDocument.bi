@@ -49,7 +49,7 @@ Namespace My.Sys.ComponentModel
 			Declare Sub Paint(hwnd As HWND, hdcDestination As HDC, ByVal PageNumber As Integer)
 			Declare Function PrintTo(ByRef OutputFileName As WString) As Boolean
 		#elseif defined(__USE_GTK__)
-			Declare Static Sub PrintOperation_DrawPage(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, page_nr As gint, user_data As gpointer)
+			Declare Static Sub PrintOperation_DrawPage Cdecl(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, page_nr As gint, user_data As gpointer)
 			Declare Function RunPrintOperation(Action As GtkPrintOperationAction, ByRef ExportFileName As WString) As Boolean
 		#endif
 	Public:

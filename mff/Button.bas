@@ -868,7 +868,7 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 	#endif
 
 	#ifdef __USE_GTK__
-		Private Function Button.OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function Button.OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As Button Ptr p = Cast(Any Ptr, data1)
 			p->Canvas.HandleSetted = True
 			p->Canvas.Handle = cr
@@ -883,7 +883,7 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 		End Function
 
 		#ifndef __USE_GTK4__
-			Private Function Button.OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			Private Function Button.OnExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 				Dim As Button Ptr p = Cast(Any Ptr, data1)
 				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
 				p->OnDraw(widget, cr, data1)
@@ -892,7 +892,7 @@ Private Sub Button.DrawGlyph(ByRef rcCell As My.Sys.Drawing.Rect, ByRef sGlyph A
 			End Function
 		#endif
 
-		Private Sub Button.OnSizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+		Private Sub Button.OnSizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 			Dim As Button Ptr p = Cast(Any Ptr, user_data)
 			p->bLayoutDirty = True
 		End Sub

@@ -17,7 +17,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)
 		#else
-			Declare Static Sub Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
+			Declare Static Sub Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As Boolean bKeyPressed, bCtrl, bShift, bAlt, bMeta, bSuper, bHyper
 		#endif
 	Protected:

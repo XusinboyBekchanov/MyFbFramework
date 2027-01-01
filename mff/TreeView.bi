@@ -138,22 +138,22 @@ Namespace My.Sys.Forms
 			Declare Sub BeginNodeDrag(e As GdkEvent Ptr)
 			Declare Sub EndNodeDrag()
 			#ifdef __USE_GTK4__
-				Declare Static Sub TreeView_DragFinished(drag As GdkDrag Ptr, user_data As Any Ptr)
-				Declare Static Sub TreeView_DragCancel(drag As GdkDrag Ptr, reason As Long, user_data As Any Ptr)
+				Declare Static Sub TreeView_DragFinished Cdecl(drag As GdkDrag Ptr, user_data As Any Ptr)
+				Declare Static Sub TreeView_DragCancel Cdecl(drag As GdkDrag Ptr, reason As Long, user_data As Any Ptr)
 			#else
-				Declare Static Sub TreeView_DragDataGet(widget As GtkWidget Ptr, context As GdkDragContext Ptr, seldata As GtkSelectionData Ptr, info As guint, time_ As guint, user_data As Any Ptr)
-				Declare Static Sub TreeView_DragEnd(widget As GtkWidget Ptr, context As GdkDragContext Ptr, user_data As Any Ptr)
+				Declare Static Sub TreeView_DragDataGet Cdecl(widget As GtkWidget Ptr, context As GdkDragContext Ptr, seldata As GtkSelectionData Ptr, info As guint, time_ As guint, user_data As Any Ptr)
+				Declare Static Sub TreeView_DragEnd Cdecl(widget As GtkWidget Ptr, context As GdkDragContext Ptr, user_data As Any Ptr)
 			#endif
-			Declare Static Sub TreeView_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
-			Declare Static Sub TreeView_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
-			Declare Static Function TreeView_ButtonRelease(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Function TreeView_QueryTooltip(widget As GtkWidget Ptr, x As gint, y As gint, keyboard_mode As Boolean, tooltip As GtkTooltip Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Sub Cell_Editing(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
-			Declare Static Sub Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
-			Declare Static Function TestCollapseRow(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Function TestExpandRow(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Function RowCollapsed(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
-			Declare Static Function RowExpanded(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
+			Declare Static Sub TreeView_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+			Declare Static Sub TreeView_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+			Declare Static Function TreeView_ButtonRelease Cdecl(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Function TreeView_QueryTooltip Cdecl(widget As GtkWidget Ptr, x As gint, y As gint, keyboard_mode As Boolean, tooltip As GtkTooltip Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Sub Cell_Editing Cdecl(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
+			Declare Static Sub Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+			Declare Static Function TestCollapseRow Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Function TestExpandRow Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Function RowCollapsed Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
+			Declare Static Function RowExpanded Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
 		#elseif defined(__USE_WINAPI__)
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)

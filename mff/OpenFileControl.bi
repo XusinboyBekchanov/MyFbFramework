@@ -21,9 +21,9 @@ Namespace My.Sys.Forms
 	Private Type OpenFileControl Extends Control
 	Private:
 		#ifdef __USE_GTK__
-			Declare Static Sub FileChooser_CurrentFolderChanged(chooser As GtkFileChooser Ptr, user_data As Any Ptr)
-			Declare Static Sub FileChooser_FileActivated(chooser As GtkFileChooser Ptr, user_data As Any Ptr)
-			Declare Static Sub FileChooser_SelectionChanged(chooser As GtkFileChooser Ptr, user_data As Any Ptr)
+			Declare Static Sub FileChooser_CurrentFolderChanged Cdecl(chooser As GtkFileChooser Ptr, user_data As Any Ptr)
+			Declare Static Sub FileChooser_FileActivated Cdecl(chooser As GtkFileChooser Ptr, user_data As Any Ptr)
+			Declare Static Sub FileChooser_SelectionChanged Cdecl(chooser As GtkFileChooser Ptr, user_data As Any Ptr)
 			Dim As GtkFileFilter Ptr filefilter(Any)
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			'Web, Android: the file list of the file dialog (FileViewFill) with the files of the current folder (the file

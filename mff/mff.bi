@@ -163,7 +163,7 @@
 #if defined(__USE_WEBKITGTK__) Or Not defined(__USE_GTK__)
 	#include once "WebBrowser.bi"
 #endif
-#ifdef __USE_WINAPI__
+#ifdef __FB_WIN32__
 	'com.bi leaves out its functions which have the name of a function of the library (CreateObject)
 	#define __FB_COM_IN_MFF__
 	#include once "ComControl.bi"
@@ -256,7 +256,7 @@ Using My.Sys.Forms
 		#if defined(__USE_WEBKITGTK__) Or Not defined(__USE_GTK__)
 			Case "webbrowser": Ctrl = _New(WebBrowser)
 		#endif
-		#ifdef __USE_WINAPI__
+		#ifdef __FB_WIN32__
 			Case "comcontrol": Ctrl = _New(ComControl)
 		#endif
 		End Select
@@ -324,7 +324,7 @@ Using My.Sys.Forms
 		Case "printpreviewdialog": CreatedCpnt = _New( PrintPreviewDialog)
 		Case "printer": CreatedCpnt = _New( Printer)
 		Case "report": CreatedCpnt = _New(Report)
-		#ifdef __USE_WINAPI__
+		#ifdef __FB_WIN32__
 			Case "comobjectex": CreatedCpnt = _New(ComObjectEx)
 		#endif
 		Case Else
@@ -459,7 +459,7 @@ Using My.Sys.Forms
 		#if defined(__USE_WEBKITGTK__) Or Not defined(__USE_GTK__)
 			Case "webbrowser": _Delete( Cast(WebBrowser Ptr, Ctrl))
 		#endif
-		#ifdef __USE_WINAPI__
+		#ifdef __FB_WIN32__
 			Case "comcontrol": _Delete( Cast(ComControl Ptr, Ctrl))
 			Case "comobjectex": _Delete( Cast(ComObjectEx Ptr, Ctrl))
 		#endif

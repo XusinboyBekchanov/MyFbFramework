@@ -554,7 +554,7 @@
 	End Sub
 
 	#ifdef __USE_GTK__
-		Private Function Toggle.OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function Toggle.OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As Toggle Ptr p = Cast(Any Ptr, data1)
 			p->Canvas.HandleSetted = True
 			p->Canvas.Handle = cr
@@ -566,7 +566,7 @@
 		End Function
 
 		#ifndef __USE_GTK4__
-			Private Function Toggle.OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			Private Function Toggle.OnExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 				Dim As Toggle Ptr p = Cast(Any Ptr, data1)
 				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
 				p->OnDraw(widget, cr, data1)

@@ -717,6 +717,9 @@ Namespace My
 					ThreadsInit 'gdk_threads_init with the owner of the lock (ThreadsHeld)
 				#endif
 			#endif
+			#if defined(__USE_GTK4__) AndAlso defined(__FB_WIN32__)
+				gtk4compat_choose_renderer()
+			#endif
 			generic_gtk_init()
 			#ifdef __USE_GTK4__
 				gtk4compat_install_popover_hook

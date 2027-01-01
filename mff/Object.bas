@@ -100,6 +100,7 @@ Namespace My.Sys
 				#ifdef __USE_GTK__
 					Dim As GdkScreen Ptr Screen1 = gdk_screen_get_default()
 			    	Dim As gdouble dpi = gdk_screen_get_resolution(Screen1)
+					If dpi <= 0 Then dpi = 96 'not known (-1): GTK2 on Windows
 					xdpi = dpi / 96
 					ydpi = dpi / 96
 				#elseif defined(__USE_WINAPI__)
@@ -131,6 +132,7 @@ Namespace My.Sys
 				#ifdef __USE_GTK__
 					Dim As GdkScreen Ptr Screen1 = gdk_screen_get_default()
 			    	Dim As gdouble dpi = gdk_screen_get_resolution(Screen1)
+					If dpi <= 0 Then dpi = 96 'not known (-1): GTK2 on Windows
 					xdpi = dpi / 96
 					ydpi = dpi / 96
 				#elseif defined(__USE_WINAPI__)
@@ -161,6 +163,7 @@ Namespace My.Sys
 				#ifdef __USE_GTK__
 					Dim As GdkScreen Ptr Screen1 = gdk_screen_get_default()
 			    	Dim As gdouble dpi = gdk_screen_get_resolution(Screen1)
+					If dpi <= 0 Then dpi = 96 'not known (-1): GTK2 on Windows
 					xdpi = dpi / 96
 					ydpi = dpi / 96
 				#elseif defined(__USE_WINAPI__)
@@ -193,6 +196,7 @@ Namespace My.Sys
 				#ifdef __USE_GTK__
 					Dim As GdkScreen Ptr Screen1 = gdk_screen_get_default()
 			    	Dim As gdouble dpi = gdk_screen_get_resolution(Screen1)
+					If dpi <= 0 Then dpi = 96 'not known (-1): GTK2 on Windows
 					xdpi = dpi / 96
 					ydpi = dpi / 96
 				#elseif defined(__USE_WINAPI__)

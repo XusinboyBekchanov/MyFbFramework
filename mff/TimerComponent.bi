@@ -19,7 +19,7 @@ Namespace My.Sys.Forms
 		FEnabled As Boolean
 		FInterval As Integer
 		#ifdef __USE_GTK__
-			Declare Static Function TimerProc(ByVal user_data As gpointer) As gboolean
+			Declare Static Function TimerProc Cdecl(ByVal user_data As gpointer) As gboolean
 		#elseif defined(__USE_WINAPI__)
 			Declare Static Sub TimerProc(hwnd As HWND, uMsg As UINT, idEvent As Integer, dwTime As DWORD)
 		#endif

@@ -165,7 +165,7 @@ Namespace My.Sys.Forms
 	Private:
 		FButtons As List
 		#ifdef __USE_GTK__
-			Declare Static Sub ToolButtonClicked(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
+			Declare Static Sub ToolButtonClicked Cdecl(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
 		#endif
 	Public:
 		'Containing toolbar reference
@@ -289,7 +289,7 @@ Namespace My.Sys.Forms
 	End Type
 	
 	#ifdef __USE_GTK__
-		Declare Sub ToolButtonClicked(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
+		Declare Sub ToolButtonClicked Cdecl(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
 	#endif
 End Namespace
 

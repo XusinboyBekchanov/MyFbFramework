@@ -310,7 +310,7 @@
 	End Sub
 
 	#ifdef __USE_GTK__
-		Private Function IconPanel.OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function IconPanel.OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As IconPanel Ptr p = Cast(Any Ptr, data1)
 			p->Canvas.HandleSetted = True
 			p->Canvas.Handle = cr

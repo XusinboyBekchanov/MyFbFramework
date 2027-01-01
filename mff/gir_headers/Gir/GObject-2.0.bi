@@ -443,7 +443,7 @@ DECLARE FUNCTION g_object_get_type() AS GType
 #DEFINE G_OBJECT_GET_CLASS(obj) (G_TYPE_INSTANCE_GET_CLASS((obj), G_TYPE_OBJECT, GObjectClass))
 DECLARE FUNCTION g_object_new(BYVAL AS GType, BYVAL AS const gchar PTR, ...) AS gpointer
 DECLARE FUNCTION g_object_new_valist(BYVAL AS GType, BYVAL AS const gchar PTR, BYVAL AS va_list) AS GObject PTR
-DECLARE FUNCTION g_object_new_with_properties(BYVAL AS GType, BYVAL AS guint, BYVAL AS const char PTR PTR, BYVAL AS const GValue PTR) AS GObject PTR
+DECLARE FUNCTION g_object_new_with_properties(BYVAL AS GType, BYVAL AS guint, BYVAL AS const gchar PTR PTR, BYVAL AS const GValue PTR) AS GObject PTR
 DECLARE FUNCTION g_object_newv(BYVAL AS GType, BYVAL AS guint, BYVAL AS GParameter PTR) AS gpointer
 DECLARE FUNCTION g_object_compat_control(BYVAL AS gsize, BYVAL AS gpointer) AS gsize
 DECLARE FUNCTION g_object_interface_find_property(BYVAL AS gpointer, BYVAL AS const gchar PTR) AS GParamSpec PTR

@@ -5908,7 +5908,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Function Chart.OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function Chart.OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As Chart Ptr chrt = Cast(Any Ptr, data1)
 			chrt->Canvas.HandleSetted = True
 			chrt->Canvas.Handle = cr
@@ -5946,7 +5946,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function Chart.OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+		Private Function Chart.OnExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 			#ifndef __USE_GTK4__
 				Dim As Chart Ptr chrt = Cast(Any Ptr, data1)
 				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
@@ -5957,7 +5957,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Sub Chart.OnSizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+		Private Sub Chart.OnSizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 			Dim As Chart Ptr chrt = Cast(Any Ptr, user_data)
 			With *chrt
 				If .cr <> 0 Then

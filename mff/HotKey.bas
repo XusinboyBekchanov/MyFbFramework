@@ -288,7 +288,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub HotKey.Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub HotKey.Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As HotKey Ptr hk = user_data
 			Dim As Control Ptr btn = hk->GetForm()->FDefaultButton
 			If btn AndAlso btn->OnClick Then btn->OnClick(*btn->Designer, *btn)

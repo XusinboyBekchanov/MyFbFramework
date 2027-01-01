@@ -188,7 +188,7 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_GTK__
-		Private Sub ToolGroupButtons.ToolButtonClicked(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
+		Private Sub ToolGroupButtons.ToolButtonClicked Cdecl(gtoolbutton As GtkToolButton Ptr, user_data As Any Ptr)
 			Dim As ToolButton Ptr tbut = user_data
 			If tbut Then
 				If tbut->OnClick Then tbut->OnClick(*tbut->Designer, *tbut)

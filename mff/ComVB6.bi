@@ -99,15 +99,16 @@ End Function
 ' VBA / VB6 compatibility helpers
 ' ============================================================================
 
-' Common VBA constants (string ones are macros so Chr() stays a runtime call).
+' Common VBA constants: vbCr, vbLf, vbCrLf, vbTab and vbNullString are in vbcompat.bi
+' (own definitions of them stop the compilation of a program that includes it too).
+#include once "vbcompat.bi"
 Const vbObjectError As Long = -2147221504
-Const vbTrue As Long = -1
-Const vbFalse As Long = 0
-Const vbNullString As String = ""
-#define vbCr (Chr(13))
-#define vbLf (Chr(10))
-#define vbCrLf (Chr(13) & Chr(10))
-#define vbTab (Chr(9))
+#ifndef vbTrue
+	Const vbTrue As Long = -1
+#endif
+#ifndef vbFalse
+	Const vbFalse As Long = 0
+#endif
 
 ' VBA GetObject: attach to a running COM instance, or open a document by path.
 ' Returns an owned IDispatch reference (the local ComObject releases its own).

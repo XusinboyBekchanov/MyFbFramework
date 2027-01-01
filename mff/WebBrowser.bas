@@ -1160,7 +1160,7 @@ Namespace My.Sys.Forms
 			Return sRet
 		End Function
 
-		Private Sub WebBrowser.WebView_NotifyTitle(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+		Private Sub WebBrowser.WebView_NotifyTitle Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
 			Dim As WebBrowser Ptr WebB = user_data
 			If WebB->OnDocumentTitleChanged Then
 				Dim As UString sTitle = WebB->DocumentTitle
@@ -1168,14 +1168,14 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 
-		Private Sub WebBrowser.WebView_NotifyUri(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+		Private Sub WebBrowser.WebView_NotifyUri Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
 			Dim As WebBrowser Ptr WebB = user_data
 			If WebB->OnSourceChanged Then WebB->OnSourceChanged(*(WebB->Designer), *WebB, True)
 			If WebB->OnHistoryChanged Then WebB->OnHistoryChanged(*(WebB->Designer), *WebB)
 		End Sub
 
 		#ifdef __USE_GTK4__
-			Private Sub WebBrowser.WebView_LoadChanged(web_view As Any Ptr, load_event As Long, user_data As Any Ptr)
+			Private Sub WebBrowser.WebView_LoadChanged Cdecl(web_view As Any Ptr, load_event As Long, user_data As Any Ptr)
 				Dim As WebBrowser Ptr WebB = user_data
 				Select Case load_event
 				Case 0 'WEBKIT_LOAD_STARTED
@@ -1196,7 +1196,7 @@ Namespace My.Sys.Forms
 				End Select
 			End Sub
 
-			Private Function WebBrowser.WebView_LoadFailed(web_view As Any Ptr, load_event As Long, failing_uri As gchar Ptr, error_ As GError Ptr, user_data As Any Ptr) As gboolean
+			Private Function WebBrowser.WebView_LoadFailed Cdecl(web_view As Any Ptr, load_event As Long, failing_uri As gchar Ptr, error_ As GError Ptr, user_data As Any Ptr) As gboolean
 				Dim As WebBrowser Ptr WebB = user_data
 				WebB->FLoadFailed = True
 				If WebB->OnNavigationCompleted Then
@@ -1207,7 +1207,7 @@ Namespace My.Sys.Forms
 				Return False
 			End Function
 
-			Private Function WebBrowser.WebView_DecidePolicy(web_view As Any Ptr, decision As Any Ptr, decision_type As Long, user_data As Any Ptr) As gboolean
+			Private Function WebBrowser.WebView_DecidePolicy Cdecl(web_view As Any Ptr, decision As Any Ptr, decision_type As Long, user_data As Any Ptr) As gboolean
 				Dim As WebBrowser Ptr WebB = user_data
 				If decision_type = 0 AndAlso WebB->OnNavigationStarting Then 'WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION
 					Dim As Any Ptr Action = webkit_navigation_policy_decision_get_navigation_action(decision)
@@ -1226,12 +1226,12 @@ Namespace My.Sys.Forms
 				Return False
 			End Function
 
-			Private Sub WebBrowser.WebView_Close(web_view As Any Ptr, user_data As Any Ptr)
+			Private Sub WebBrowser.WebView_Close Cdecl(web_view As Any Ptr, user_data As Any Ptr)
 				Dim As WebBrowser Ptr WebB = user_data
 				If WebB->OnWindowCloseRequested Then WebB->OnWindowCloseRequested(*(WebB->Designer), *WebB)
 			End Sub
 		#else
-			Private Sub WebBrowser.WebView_NotifyLoadStatus(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+			Private Sub WebBrowser.WebView_NotifyLoadStatus Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
 				Dim As WebBrowser Ptr WebB = user_data
 				Select Case webkit_web_view_get_load_status(WebB->widget)
 				Case 1 'WEBKIT_LOAD_COMMITTED
@@ -1248,7 +1248,7 @@ Namespace My.Sys.Forms
 				End Select
 			End Sub
 
-			Private Function WebBrowser.WebView_NavigationPolicyDecisionRequested(web_view As Any Ptr, frame As Any Ptr, request As Any Ptr, navigation_action As Any Ptr, policy_decision As Any Ptr, user_data As Any Ptr) As gboolean
+			Private Function WebBrowser.WebView_NavigationPolicyDecisionRequested Cdecl(web_view As Any Ptr, frame As Any Ptr, request As Any Ptr, navigation_action As Any Ptr, policy_decision As Any Ptr, user_data As Any Ptr) As gboolean
 				Dim As WebBrowser Ptr WebB = user_data
 				Dim As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As WebBrowser, ByRef e As NavigationStartingEventArgs) OnStarting
 				If frame = webkit_web_view_get_main_frame(web_view) Then
@@ -1270,7 +1270,7 @@ Namespace My.Sys.Forms
 				Return False
 			End Function
 
-			Private Function WebBrowser.WebView_CloseWebView(web_view As Any Ptr, user_data As Any Ptr) As gboolean
+			Private Function WebBrowser.WebView_CloseWebView Cdecl(web_view As Any Ptr, user_data As Any Ptr) As gboolean
 				Dim As WebBrowser Ptr WebB = user_data
 				If WebB->OnWindowCloseRequested Then WebB->OnWindowCloseRequested(*(WebB->Designer), *WebB)
 				Return False

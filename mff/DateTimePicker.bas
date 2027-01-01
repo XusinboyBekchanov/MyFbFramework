@@ -1041,7 +1041,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub DateTimePicker.SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+		Private Sub DateTimePicker.SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 			Dim As DateTimePicker Ptr dtp = user_data
 			If allocation->width <> dtp->AllocatedWidth OrElse allocation->height <> dtp->AllocatedHeight Then
 				Dim As GtkAllocation TextAllocation, CheckAllocation, ButtonAllocation
@@ -1088,7 +1088,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Function DateTimePicker.DateTimePicker_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function DateTimePicker.DateTimePicker_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			Dim As Control Ptr Ctrl = Cast(Any Ptr, data1)
 			If Ctrl <> 0 AndAlso (GTK_IS_LAYOUT(widget) OrElse GTK_IS_EVENT_BOX(widget)) Then
 				Dim allocation As GtkAllocation
@@ -1106,7 +1106,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function DateTimePicker.ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function DateTimePicker.ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			#ifndef __USE_GTK4__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
 				DateTimePicker_Draw(widget, cr, data1)
@@ -1115,14 +1115,14 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Sub DateTimePicker.Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub DateTimePicker.Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As DateTimePicker Ptr dtp = user_data
 			Dim As Control Ptr btn = dtp->GetForm()->FDefaultButton
 			'dtp->SelectedDateTime = dtp->SelectedDateTime
 			If btn AndAlso btn->OnClick Then btn->OnClick(*btn->Designer, *btn)
 		End Sub
 		
-		Private Function DateTimePicker.SpinButton_Input(spin_button As GtkSpinButton Ptr, new_value As Any Ptr, user_data As Any Ptr) As Integer
+		Private Function DateTimePicker.SpinButton_Input Cdecl(spin_button As GtkSpinButton Ptr, new_value As Any Ptr, user_data As Any Ptr) As Integer
 			Dim As DateTimePicker Ptr dtp = user_data
 			If gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin_button)) > 20 Then
 				dtp->DatePartDown
@@ -1132,7 +1132,7 @@ Namespace My.Sys.Forms
 			Return True
 		End Function
 		
-		Private Function DateTimePicker.SpinButton_Output(spin_button As GtkSpinButton Ptr, user_data As Any Ptr) As Integer
+		Private Function DateTimePicker.SpinButton_Output Cdecl(spin_button As GtkSpinButton Ptr, user_data As Any Ptr) As Integer
 			Dim As DateTimePicker Ptr dtp = user_data
 			#ifdef __USE_GTK4__
 				gtk_editable_set_text(GTK_EDITABLE(spin_button), ToUtf8(Format(dtp->SelectedDateTime, *dtp->FFormat)))
@@ -1142,7 +1142,7 @@ Namespace My.Sys.Forms
 			Return True
 		End Function
 		
-		Private Sub DateTimePicker.CheckButton_Toggled(widget As GtkToggleButton Ptr, user_data As Any Ptr)
+		Private Sub DateTimePicker.CheckButton_Toggled Cdecl(widget As GtkToggleButton Ptr, user_data As Any Ptr)
 			Dim As DateTimePicker Ptr dtp = user_data
 			#ifdef __USE_GTK4__
 				gtk_widget_set_sensitive(dtp->Handle, gtk_check_button_get_active(GTK_CHECK_BUTTON(widget)))
@@ -1151,7 +1151,7 @@ Namespace My.Sys.Forms
 			#endif
 		End Sub
 		
-		Private Sub DateTimePicker.Button_Clicked(widget As GtkButton Ptr, user_data As Any Ptr)
+		Private Sub DateTimePicker.Button_Clicked Cdecl(widget As GtkButton Ptr, user_data As Any Ptr)
 			Dim As DateTimePicker Ptr dtp = user_data
 			If dtp->FFocusChanged Then
 				dtp->FFocusChanged = False
@@ -1198,7 +1198,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub DateTimePicker.Calendar_DaySelected(calendar As GtkCalendar Ptr, user_data As Any Ptr)
+		Private Sub DateTimePicker.Calendar_DaySelected Cdecl(calendar As GtkCalendar Ptr, user_data As Any Ptr)
 			Dim As DateTimePicker Ptr dtp = user_data
 			Dim As guint y, m, d
 			#ifdef __USE_GTK4__
@@ -1216,13 +1216,13 @@ Namespace My.Sys.Forms
 			dtp->SelectedDate = DateSerial(y, m + 1, d)
 		End Sub
 		
-		Private Function DateTimePicker.deactivate_cb(ByVal user_data As gpointer) As gboolean
+		Private Function DateTimePicker.deactivate_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			Dim As DateTimePicker Ptr dtp = user_data
 			dtp->FFocusChanged = False
 			Return False
 		End Function
 		
-		Private Function DateTimePicker.Calendar_FocusOut(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+		Private Function DateTimePicker.Calendar_FocusOut Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			Dim As DateTimePicker Ptr dtp = user_data
 			dtp->FFocusChanged = True
 			g_timeout_add(500, Cast(GSourceFunc, @deactivate_cb), dtp)
@@ -1230,7 +1230,7 @@ Namespace My.Sys.Forms
 			Return True
 		End Function
 		
-		Private Function DateTimePicker.Calendar_KeyPress(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+		Private Function DateTimePicker.Calendar_KeyPress Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			Dim As DateTimePicker Ptr dtp = user_data
 			#ifndef __USE_GTK4__
 				Select Case Event->key.keyval
@@ -1243,7 +1243,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function DateTimePicker.Calendar_KeyRelease(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+		Private Function DateTimePicker.Calendar_KeyRelease Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			Return False
 		End Function
 	#endif

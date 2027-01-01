@@ -1248,7 +1248,9 @@ Namespace My.Sys.Forms
 				tp->Visible = FTabCount = 1
 			#endif
 			If widget Then
-				gtk_widget_show_all(widget)
+				'Only the new page: show_all of the notebook showed also the hidden controls of the other pages
+				If tp->widget Then gtk_widget_show_all(tp->widget)
+				gtk_widget_show(widget)
 			End If
 		#elseif defined(__USE_WINAPI__)
 			If Handle Then
@@ -1310,6 +1312,10 @@ Namespace My.Sys.Forms
 				Tabs[Index]->Update
 				SetTabPageIndex(tp, Index)
 			End If
+			#ifdef __USE_GTK__
+				'Nothing to do after a drag: the page is there already
+				If widget <> 0 AndAlso tp->widget <> 0 Then gtk_notebook_reorder_child(GTK_NOTEBOOK(widget), tp->widget, Index)
+			#endif
 			If Not bNoActivate Then SelectedTabIndex = Index
 			If OnTabReordered Then OnTabReordered(*Designer, This, tp, Index)
 		End If
@@ -1490,7 +1496,9 @@ Namespace My.Sys.Forms
 				tp->Visible = FTabCount = 1
 			#endif
 			If widget Then
-				gtk_widget_show_all(widget)
+				'Only the new page: show_all of the notebook showed also the hidden controls of the other pages
+				If tp->widget Then gtk_widget_show_all(tp->widget)
+				gtk_widget_show(widget)
 			End If
 		#elseif defined(__USE_WINAPI__)
 			If Handle Then
@@ -1532,7 +1540,7 @@ Namespace My.Sys.Forms
 	End Function
 	
 	#ifdef __USE_GTK__
-		Private Sub TabControl.TabControl_SwitchPage(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
+		Private Sub TabControl.TabControl_SwitchPage Cdecl(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
 			Dim As TabControl Ptr tc = user_data
 			If tc AndAlso tc->Tabs[page_num] Then
 				' GTK switches the page when the current page is removed. Like on WinAPI (TCM_DELETEITEM),
@@ -1574,7 +1582,7 @@ Namespace My.Sys.Forms
 			End Sub
 			
 		#endif
-		Private Sub TabControl.TabControl_PageAdded(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
+		Private Sub TabControl.TabControl_PageAdded Cdecl(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
 			Dim As TabControl Ptr tc = user_data
 			#ifdef __USE_GTK4__
 				TabControlEmptyClass(GTK_WIDGET(notebook))
@@ -1592,7 +1600,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TabControl.TabControl_PageRemoved(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
+		Private Sub TabControl.TabControl_PageRemoved Cdecl(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
 			Dim As TabControl Ptr tc = user_data
 			#ifdef __USE_GTK4__
 				TabControlEmptyClass(GTK_WIDGET(notebook))
@@ -1615,9 +1623,11 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TabControl.TabControl_PageReordered(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
+		Private Sub TabControl.TabControl_PageReordered Cdecl(notebook As GtkNotebook Ptr, page As GtkWidget Ptr, page_num As UInteger, user_data As Any Ptr)
 			Dim As TabControl Ptr tc = user_data
 			Dim As TabPage Ptr tp = Cast(Any Ptr, g_object_get_data(G_OBJECT(page), "MFFControl"))
+			'Moved by ReorderTab itself
+			If tc->IndexOfTab(tp) = page_num Then Return
 			tc->ReorderTab tp, page_num
 		End Sub
 	#endif

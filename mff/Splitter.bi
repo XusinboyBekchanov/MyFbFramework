@@ -36,8 +36,8 @@ Namespace My.Sys.Forms
 			Declare Static Sub ParentWndProc(ByRef Message As Message)
 			Declare Static Sub WndProc(ByRef Message As Message)
 		#else
-			Declare Static Function OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
-			Declare Static Function OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			Declare Static Function OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
+			Declare Static Function OnExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 		#endif
 	Protected:
 		Declare Sub DrawTrackSplit(x As Integer, y As Integer)

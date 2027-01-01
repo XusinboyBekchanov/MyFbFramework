@@ -253,7 +253,7 @@ Namespace My.Sys.Forms
 			If nud->OnChange Then nud->OnChange(*nud->Designer, *nud)
 		End Sub
 	#elseif defined(__USE_GTK__)
-		Private Sub NumericUpDown.SpinButton_ValueChanged(self As GtkSpinButton Ptr, user_data As Any Ptr)
+		Private Sub NumericUpDown.SpinButton_ValueChanged Cdecl(self As GtkSpinButton Ptr, user_data As Any Ptr)
 			Dim As NumericUpDown Ptr nud = user_data
 			If nud->OnChange Then nud->OnChange(*nud->Designer, *nud)
 		End Sub

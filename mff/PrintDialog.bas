@@ -61,7 +61,7 @@ End Property
 #ifdef __USE_GTK__
 	' Called when the user presses Print: the settings are taken and the operation is cancelled,
 	' because this dialog only selects the printer and the page range
-	Private Sub PrintDialog.BeginPrint(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, user_data As gpointer)
+	Private Sub PrintDialog.BeginPrint Cdecl(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, user_data As gpointer)
 		Dim As PrintDialog Ptr Dlg = Cast(Any Ptr, user_data)
 		If Dlg Then Dlg->FAccepted = True
 		gtk_print_operation_cancel(op)

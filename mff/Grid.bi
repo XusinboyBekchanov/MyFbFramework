@@ -200,8 +200,8 @@ Namespace My.Sys.Forms
 	Private:
 		FColumns As List
 		#ifdef __USE_GTK__
-			Declare Static Sub Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
-			Declare Static Sub Check(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
+			Declare Static Sub Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+			Declare Static Sub Check Cdecl(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
 		#endif
 	Public:
 		'Reference to containing grid control
@@ -291,10 +291,10 @@ Namespace My.Sys.Forms
 		#endif
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)
 		#ifdef __USE_GTK__
-			Declare Static Sub Grid_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
-			Declare Static Sub Grid_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
-			Declare Static Sub Grid_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
-			Declare Static Function Grid_Scroll(self As GtkAdjustment Ptr, user_data As Any Ptr) As Boolean
+			Declare Static Sub Grid_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+			Declare Static Sub Grid_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+			Declare Static Sub Grid_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
+			Declare Static Function Grid_Scroll Cdecl(self As GtkAdjustment Ptr, user_data As Any Ptr) As gboolean
 			ListStore As GtkListStore Ptr
 			TreeSelection As GtkTreeSelection Ptr
 			ColumnTypes As GType Ptr

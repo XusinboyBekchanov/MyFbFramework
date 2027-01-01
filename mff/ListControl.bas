@@ -580,7 +580,7 @@ Namespace My.Sys.Forms
 			End Sub
 		#endif
 	#elseif defined(__USE_GTK__)
-		Private Sub ListControl.SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+		Private Sub ListControl.SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 			Dim As ListControl Ptr lst = Cast(Any Ptr, user_data)
 			If lst Then
 				If lst->OnChange Then lst->OnChange(*lst->Designer, *lst)

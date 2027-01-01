@@ -250,7 +250,7 @@ Namespace My.Sys.Forms
 		Private Sub QRCode.WndProc(ByRef Message As Message)
 		End Sub
 	#elseif defined(__USE_GTK__)
-		Private Function QRCode.OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function QRCode.OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim pCtrl As QRCode Ptr = Cast(QRCode Ptr, data1)
 			pCtrl->Canvas.HandleSetted = True
 			pCtrl->Canvas.Handle = cr
@@ -258,13 +258,16 @@ Namespace My.Sys.Forms
 			pCtrl->Canvas.Font.Name = pCtrl->Font.Name
 			pCtrl->Canvas.Font.Size = pCtrl->Font.Size
 			pCtrl->Paint
+			'Both are not of the canvas: it would release them once more (the program hung at its end)
+			pCtrl->Canvas.layout = 0
+			pCtrl->Canvas.Handle = 0
 			pCtrl->Canvas.HandleSetted = False
 			Return False
 		End Function
 
 		#ifdef __USE_GTK2__
 			'"expose-event" is a signal of GTK2 only (GTK3 and GTK4 use "draw")
-			Private Function QRCode.OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			Private Function QRCode.OnExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 				'The expose event carries no cairo context: create one for the window,
 				'draw, and destroy it (the CalendarEx pattern - a GdkWindow is not a
 				'cairo_t and passing it over drew into garbage).

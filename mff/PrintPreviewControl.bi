@@ -20,8 +20,8 @@ Namespace My.Sys.Forms
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 		#elseif defined(__USE_GTK__)
 			FDrawingArea As GtkWidget Ptr
-			Declare Static Function DrawingArea_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
-			Declare Static Function DrawingArea_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			Declare Static Function DrawingArea_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
+			Declare Static Function DrawingArea_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 			Declare Sub DrawPage(cr As cairo_t Ptr)
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			'The place of the page bigger than the control (the mouse wheel; Android: a drag)

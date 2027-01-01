@@ -106,7 +106,7 @@ Namespace My.Sys.Forms
 			Return ""
 		End Function
 	#elseif defined(__USE_GTK__) AndAlso Not defined(__USE_GTK2__)
-		Private Function PagePanel.Overlay_get_child_position(self As GtkOverlay Ptr, widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr) As Boolean
+		Private Function PagePanel.Overlay_get_child_position Cdecl(self As GtkOverlay Ptr, widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr) As gboolean
 			Dim As PagePanel Ptr pp = user_data
 			If GTK_IS_BUTTON(widget) Then
 				pp->UpDownButton.Width = 30

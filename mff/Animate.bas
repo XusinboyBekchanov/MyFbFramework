@@ -888,7 +888,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Function Animate.Timer_cb(ByVal user_data As gpointer) As gboolean
+		Private Function Animate.Timer_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			Dim As Animate Ptr anim = user_data
 			If anim->FPlay Then
 				Dim As GTimeVal gTime
@@ -900,7 +900,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function Animate.DesignDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function Animate.DesignDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			Dim As Animate Ptr anim = data1
 			#if Not defined(__USE_GTK2__) OrElse defined(__USE_GTK4__)
 				Dim As Integer AllocatedWidth = gtk_widget_get_allocated_width(widget), AllocatedHeight = gtk_widget_get_allocated_height(widget)
@@ -943,7 +943,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function Animate.DesignExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function Animate.DesignExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			#ifndef __USE_GTK4__
 				#ifdef __USE_GTK4__
 					Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)
@@ -956,7 +956,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Sub Animate.Screen_Changed(widget As GtkWidget Ptr, old_screen As GdkScreen Ptr, userdata As gpointer)
+		Private Sub Animate.Screen_Changed Cdecl(widget As GtkWidget Ptr, old_screen As GdkScreen Ptr, userdata As gpointer)
 			Dim As Animate Ptr anim = userdata
 			#ifdef __USE_GTK4__
 				' GTK4 always supports alpha channels

@@ -699,7 +699,7 @@
 	End Sub
 
 	#ifdef __USE_GTK__
-		Private Function Progress.OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function Progress.OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As Progress Ptr p = Cast(Any Ptr, data1)
 			p->Canvas.HandleSetted = True
 			p->Canvas.Handle = cr
@@ -714,7 +714,7 @@
 		End Function
 
 		#ifndef __USE_GTK4__
-			Private Function Progress.OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+			Private Function Progress.OnExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 				Dim As Progress Ptr p = Cast(Any Ptr, data1)
 				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
 				p->OnDraw(widget, cr, data1)
@@ -723,7 +723,7 @@
 			End Function
 		#endif
 
-		Private Sub Progress.OnSizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+		Private Sub Progress.OnSizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 			Dim As Progress Ptr p = Cast(Any Ptr, user_data)
 			p->bLayoutDirty = True
 		End Sub

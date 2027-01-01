@@ -84,13 +84,13 @@ Namespace My.Sys.Forms
 		AFmt(4)           As Integer
 		FSectionCount     As Integer
 		#ifdef __USE_GTK__
-			Declare Static Sub Column_Clicked(treeviewcolumn As GtkTreeViewColumn Ptr, user_data As Any Ptr)
-			Declare Static Sub Header_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
-			Declare Static Function Header_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function Header_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function Column_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function Column_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
-			Declare Static Function Column_ButtonPressEvent(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+			Declare Static Sub Column_Clicked Cdecl(treeviewcolumn As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+			Declare Static Sub Header_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
+			Declare Static Function Header_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function Header_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function Column_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function Column_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
+			Declare Static Function Column_ButtonPressEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			ListStore As GtkListStore Ptr
 			ColumnTypes As GType Ptr
 		#else

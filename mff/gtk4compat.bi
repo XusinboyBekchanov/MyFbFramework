@@ -428,7 +428,9 @@ Private Sub gtk4compat_set_parent(ByVal child As GtkWidget Ptr, ByVal parent As 
 End Sub
 
 ' Functions added after GTK 4.4 are found at run time, so the program also starts with older GTK4 versions
-Declare Function gtk4compat_dlsym Cdecl Alias "dlsym"(ByVal handle As Any Ptr, ByVal symbol As Const ZString Ptr) As Any Ptr
+#ifndef __FB_WIN32__
+	Declare Function gtk4compat_dlsym Cdecl Alias "dlsym"(ByVal handle As Any Ptr, ByVal symbol As Const ZString Ptr) As Any Ptr
+#endif
 
 Type gtk4compat_set_child_func As Sub Cdecl(ByVal widget As Any Ptr, ByVal child As GtkWidget Ptr)
 Type gtk4compat_get_child_func As Function Cdecl(ByVal widget As Any Ptr) As GtkWidget Ptr
@@ -437,9 +439,56 @@ Type gtk4compat_get_color_func As Sub Cdecl(ByVal widget As GtkWidget Ptr, ByVal
 Type gtk4compat_load_string_func As Sub Cdecl(ByVal provider As GtkCssProvider Ptr, ByVal s As Const gchar Ptr)
 
 Private Function gtk4compat_symbol(ByVal SymbolName As Const ZString Ptr) As Any Ptr
-	' RTLD_DEFAULT (0): searches the already loaded libraries
-	Return gtk4compat_dlsym(0, SymbolName)
+	#ifdef __FB_WIN32__
+		' The names of the library in MSYS2 and in the builds of Visual C++
+		Dim As HMODULE hGtk = GetModuleHandleA("libgtk-4-1.dll")
+		If hGtk = 0 Then hGtk = GetModuleHandleA("gtk-4-1.dll")
+		If hGtk = 0 Then Return 0
+		Return GetProcAddress(hGtk, SymbolName)
+	#else
+		' RTLD_DEFAULT (0): searches the already loaded libraries
+		Return gtk4compat_dlsym(0, SymbolName)
+	#endif
 End Function
+
+#ifdef __FB_WIN32__
+	' Before gtk_init. Windows without a driver of OpenGL has only OpenGL 1.1 (GDI Generic). GTK4 needs 3.0: it tried
+	' OpenGL, printed "GError set over the top of a previous GError" (an error of GTK) and took the Cairo renderer
+	' after that. Here Cairo is chosen at once: no messages and the first window opens sooner.
+	' GSK_RENDERER of the user is not changed, with libEGL.dll (ANGLE) GTK can have OpenGL without the driver
+	Private Sub gtk4compat_choose_renderer()
+		If g_getenv("GSK_RENDERER") <> 0 Then Exit Sub
+		Dim As HMODULE hEGL = LoadLibraryA("libEGL.dll")
+		If hEGL Then FreeLibrary(hEGL): Exit Sub
+		Dim As HMODULE hGL = LoadLibraryA("opengl32.dll")
+		If hGL = 0 Then Exit Sub
+		Dim As Function StdCall(ByVal As HDC) As HGLRC pCreateContext = Cast(Any Ptr, GetProcAddress(hGL, "wglCreateContext"))
+		Dim As Function StdCall(ByVal As HDC, ByVal As HGLRC) As WINBOOL pMakeCurrent = Cast(Any Ptr, GetProcAddress(hGL, "wglMakeCurrent"))
+		Dim As Function StdCall(ByVal As HGLRC) As WINBOOL pDeleteContext = Cast(Any Ptr, GetProcAddress(hGL, "wglDeleteContext"))
+		Dim As Function StdCall(ByVal As ULong) As ZString Ptr pGetString = Cast(Any Ptr, GetProcAddress(hGL, "glGetString"))
+		Dim As HWND hWindow = CreateWindowExA(0, "STATIC", "", WS_POPUP, 0, 0, 1, 1, NULL, NULL, NULL, NULL)
+		If hWindow <> 0 AndAlso pCreateContext <> 0 AndAlso pMakeCurrent <> 0 AndAlso pDeleteContext <> 0 AndAlso pGetString <> 0 Then
+			Dim As HDC DC = GetDC(hWindow)
+			Dim As PIXELFORMATDESCRIPTOR pfd
+			pfd.nSize = SizeOf(pfd)
+			pfd.nVersion = 1
+			pfd.dwFlags = PFD_DRAW_TO_WINDOW Or PFD_SUPPORT_OPENGL Or PFD_DOUBLEBUFFER
+			pfd.cColorBits = 32
+			SetPixelFormat(DC, ChoosePixelFormat(DC, @pfd), @pfd)
+			Dim As HGLRC Context = pCreateContext(DC)
+			If Context Then
+				pMakeCurrent(DC, Context)
+				Dim As ZString Ptr pVersion = pGetString(&h1F02) ' GL_VERSION
+				If pVersion <> 0 AndAlso Val(*pVersion) < 3 Then g_setenv("GSK_RENDERER", "cairo", True)
+				pMakeCurrent(NULL, NULL)
+				pDeleteContext(Context)
+			End If
+			ReleaseDC(hWindow, DC)
+		End If
+		If hWindow Then DestroyWindow(hWindow)
+		FreeLibrary(hGL)
+	End Sub
+#endif
 
 ' GTK 4.8+
 Private Sub gtk4compat_check_button_set_child(ByVal button As GtkCheckButton Ptr, ByVal child As GtkWidget Ptr)
@@ -938,7 +987,11 @@ Private Sub gtk4compat_queue_size_callback(ByVal widget As GtkWidget Ptr)
 	g_idle_add_full(G_PRIORITY_HIGH_IDLE, Cast(GSourceFunc, @gtk4compat_queue_size_callback_idle), g_object_ref(widget), Cast(GDestroyNotify, @g_object_unref))
 End Sub
 
+' > 0 while GTK draws: the style of a widget must not change then (see gtk4compat_widget_set_css)
+Dim Shared As Integer gtk4compat_drawing
+
 Private Sub mff_layout_snapshot CDecl(ByVal widget As GtkWidget Ptr, ByVal snapshot As GtkSnapshot Ptr)
+	gtk4compat_drawing += 1
 	gtk4compat_check_size widget
 	Dim As MffDrawFunc DrawFunc = g_object_get_data(G_OBJECT(widget), "mff-draw-func")
 	Dim As cairo_surface_t Ptr PaintBuffer = g_object_get_data(G_OBJECT(widget), "mff-paint-buffer")
@@ -959,6 +1012,7 @@ Private Sub mff_layout_snapshot CDecl(ByVal widget As GtkWidget Ptr, ByVal snaps
 	End If
 	Dim As GtkWidgetClass Ptr ParentClass = g_type_class_peek(GTK_TYPE_FIXED)
 	If ParentClass AndAlso ParentClass->snapshot Then ParentClass->snapshot(widget, snapshot)
+	gtk4compat_drawing -= 1
 End Sub
 
 ' Widgets with a layout manager (GtkFixed) do not get the size_allocate vfunc, the snapshot checks the size too
@@ -1025,7 +1079,11 @@ End Function
 ' Replaces g_signal_connect(widget, "draw", ...). Works with MffLayout and GtkDrawingArea
 Private Sub gtk4compat_drawing_area_draw CDecl(ByVal area As GtkDrawingArea Ptr, ByVal cr As cairo_t Ptr, ByVal iWidth As gint, ByVal iHeight As gint, ByVal user_data As gpointer)
 	Dim As MffDrawFunc DrawFunc = g_object_get_data(G_OBJECT(area), "mff-draw-func")
-	If DrawFunc Then DrawFunc(GTK_WIDGET(area), cr, user_data)
+	If DrawFunc Then
+		gtk4compat_drawing += 1
+		DrawFunc(GTK_WIDGET(area), cr, user_data)
+		gtk4compat_drawing -= 1
+	End If
 End Sub
 
 Private Sub mff_widget_set_draw_func(ByVal widget As GtkWidget Ptr, ByVal DrawFunc As Any Ptr, ByVal user_data As Any Ptr)
@@ -1145,16 +1203,50 @@ Private Function gtk_widget_get_screen(ByVal widget As GtkWidget Ptr) As GdkDisp
 	Return gdk_display_get_default()
 End Function
 
+Private Sub gtk4compat_widget_load_css(ByVal widget As GtkWidget Ptr, ByVal ProviderName As Const ZString Ptr, ByVal css As Const ZString Ptr)
+	Dim As GtkCssProvider Ptr provider = g_object_get_data(G_OBJECT(widget), ProviderName)
+	If provider = 0 Then
+		provider = gtk_css_provider_new()
+		gtk_style_context_add_provider(gtk_widget_get_style_context(widget), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
+		g_object_set_data_full(G_OBJECT(widget), ProviderName, provider, Cast(GDestroyNotify, @g_object_unref))
+	End If
+	gtk4compat_css_provider_load_from_string(provider, css)
+End Sub
+
+Private Function gtk4compat_widget_css_idle CDecl(ByVal user_data As gpointer) As gboolean
+	Dim As GtkWidget Ptr widget = user_data
+	g_object_set_data(G_OBJECT(widget), "mff-css-pending", NULL)
+	For i As Integer = 0 To 1
+		Dim As String ProviderName = IIf(i = 0, "mff-font-provider", "mff-color-provider")
+		Dim As ZString Ptr css = g_object_get_data(G_OBJECT(widget), ProviderName & "-css")
+		If css Then
+			gtk4compat_widget_load_css widget, ProviderName, css
+			g_object_set_data(G_OBJECT(widget), ProviderName & "-css", NULL)
+		End If
+	Next
+	Return False
+End Function
+
+' Loads the CSS of the widget. GTK keeps the style of the drawn widget without a reference: if the CSS changes
+' while GTK draws (e.g. the font is set in OnPaint), the style is freed and GTK crashes after the drawing of the
+' widget (gtk_css_style_snapshot_outline). The CSS is loaded after the drawing then
+Private Sub gtk4compat_widget_set_css(ByVal widget As GtkWidget Ptr, ByRef ProviderName As Const String, ByRef css As Const String)
+	If gtk4compat_drawing > 0 Then
+		g_object_set_data_full(G_OBJECT(widget), ProviderName & "-css", g_strdup(css), Cast(GDestroyNotify, @g_free))
+		If g_object_get_data(G_OBJECT(widget), "mff-css-pending") Then Exit Sub
+		g_object_set_data(G_OBJECT(widget), "mff-css-pending", Cast(gpointer, 1))
+		g_idle_add_full(G_PRIORITY_HIGH_IDLE, Cast(GSourceFunc, @gtk4compat_widget_css_idle), g_object_ref(widget), Cast(GDestroyNotify, @g_object_unref))
+	Else
+		' The later CSS replaces the waiting one
+		g_object_set_data(G_OBJECT(widget), ProviderName & "-css", NULL)
+		gtk4compat_widget_load_css widget, ProviderName, css
+	End If
+End Sub
+
 ' Replaces gtk_widget_override_font: the font is set with a CSS provider of the widget.
 ' The font properties are inherited, the inner widgets (e.g. the label of a button) get the font too
 Private Sub gtk4compat_widget_set_font(ByVal widget As GtkWidget Ptr, ByVal pfd As PangoFontDescription Ptr)
 	If widget = 0 OrElse pfd = 0 Then Exit Sub
-	Dim As GtkCssProvider Ptr provider = g_object_get_data(G_OBJECT(widget), "mff-font-provider")
-	If provider = 0 Then
-		provider = gtk_css_provider_new()
-		gtk_style_context_add_provider(gtk_widget_get_style_context(widget), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
-		g_object_set_data_full(G_OBJECT(widget), "mff-font-provider", provider, Cast(GDestroyNotify, @g_object_unref))
-	End If
 	Dim As String css = "* {"
 	Dim As Const gchar Ptr family = pango_font_description_get_family(pfd)
 	If family <> 0 AndAlso *family <> "" Then css &= " font-family: """ & *family & """;"
@@ -1162,20 +1254,14 @@ Private Sub gtk4compat_widget_set_font(ByVal widget As GtkWidget Ptr, ByVal pfd 
 	If iSize > 0 Then css &= " font-size: " & Str(iSize / PANGO_SCALE) & IIf(pango_font_description_get_size_is_absolute(pfd), "px", "pt") & ";"
 	css &= " font-weight: " & Str(CInt(pango_font_description_get_weight(pfd))) & ";"
 	css &= " font-style: " & IIf(pango_font_description_get_style(pfd) = PANGO_STYLE_ITALIC, "italic", IIf(pango_font_description_get_style(pfd) = PANGO_STYLE_OBLIQUE, "oblique", "normal")) & "; }"
-	gtk4compat_css_provider_load_from_string(provider, StrPtr(css))
+	gtk4compat_widget_set_css widget, "mff-font-provider", css
 End Sub
 
 ' Text color (Windows COLORREF: &hBBGGRR) with its own CSS provider like the font
 Private Sub gtk4compat_widget_set_color(ByVal widget As GtkWidget Ptr, ByVal iColor As Integer)
 	If widget = 0 Then Exit Sub
-	Dim As GtkCssProvider Ptr provider = g_object_get_data(G_OBJECT(widget), "mff-color-provider")
-	If provider = 0 Then
-		provider = gtk_css_provider_new()
-		gtk_style_context_add_provider(gtk_widget_get_style_context(widget), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
-		g_object_set_data_full(G_OBJECT(widget), "mff-color-provider", provider, Cast(GDestroyNotify, @g_object_unref))
-	End If
 	Dim As String css = "* { color: rgb(" & Str(iColor And &hFF) & ", " & Str((iColor Shr 8) And &hFF) & ", " & Str((iColor Shr 16) And &hFF) & "); }"
-	gtk4compat_css_provider_load_from_string(provider, StrPtr(css))
+	gtk4compat_widget_set_css widget, "mff-color-provider", css
 End Sub
 
 ' Like GTK3: windows are destroyed, other widgets are removed from their parent
@@ -1606,7 +1692,7 @@ End Sub
 Private Sub gtk_window_set_icon_list(ByVal window_ As GtkWindow Ptr, ByVal lst As GList Ptr)
 End Sub
 
-Private Function gtk_window_set_icon_from_file(ByVal window_ As GtkWindow Ptr, ByVal filename As Const gchar Ptr, ByVal error_ As GError Ptr Ptr) As gboolean
+Private Function gtk_window_set_icon_from_file(ByVal window_ As GtkWindow Ptr, ByVal filename As Const gchar Ptr, ByVal gerror_ As GError Ptr Ptr) As gboolean
 	Return False
 End Function
 
@@ -2045,7 +2131,7 @@ Private Sub gtk_icon_theme_append_search_path(ByVal icon_theme As GtkIconTheme P
 	gtk_icon_theme_add_search_path(icon_theme, path)
 End Sub
 
-Private Function gtk_icon_theme_load_icon(ByVal icon_theme As GtkIconTheme Ptr, ByVal icon_name As Const gchar Ptr, ByVal size As gint, ByVal flags As gint, ByVal error_ As GError Ptr Ptr) As GdkPixbuf Ptr
+Private Function gtk_icon_theme_load_icon(ByVal icon_theme As GtkIconTheme Ptr, ByVal icon_name As Const gchar Ptr, ByVal size As gint, ByVal flags As gint, ByVal gerror_ As GError Ptr Ptr) As GdkPixbuf Ptr
 	If icon_theme = 0 OrElse icon_name = 0 Then Return NULL
 	If gtk_icon_theme_has_icon(icon_theme, icon_name) = False Then Return NULL
 	Dim As GtkIconPaintable Ptr paintable = gtk_icon_theme_lookup_icon(icon_theme, icon_name, NULL, size, 1, GTK_TEXT_DIR_NONE, 0)
@@ -2055,13 +2141,13 @@ Private Function gtk_icon_theme_load_icon(ByVal icon_theme As GtkIconTheme Ptr, 
 	If file Then
 		Dim As gchar Ptr path = g_file_get_path(file)
 		If path Then
-			pixbuf = gdk_pixbuf_new_from_file_at_size(path, size, size, error_)
+			pixbuf = gdk_pixbuf_new_from_file_at_size(path, size, size, gerror_)
 			g_free(path)
 		Else
 			' Icons from resources
 			Dim As gchar Ptr uri = g_file_get_uri(file)
 			If uri AndAlso Left(*uri, 11) = "resource://" Then
-				pixbuf = gdk_pixbuf_new_from_resource_at_scale(uri + 11, size, size, True, error_)
+				pixbuf = gdk_pixbuf_new_from_resource_at_scale(uri + 11, size, size, True, gerror_)
 			End If
 			g_free(uri)
 		End If
@@ -3190,18 +3276,18 @@ End Sub
 ' Icon infos are icon paintables in GTK4
 Type GtkIconInfo As GtkIconPaintable
 
-Private Function gtk_icon_info_load_icon(ByVal icon_info As GtkIconPaintable Ptr, ByVal error_ As GError Ptr Ptr) As GdkPixbuf Ptr
+Private Function gtk_icon_info_load_icon(ByVal icon_info As GtkIconPaintable Ptr, ByVal gerror_ As GError Ptr Ptr) As GdkPixbuf Ptr
 	If icon_info = 0 Then Return NULL
 	Dim As GdkPixbuf Ptr pixbuf
 	Dim As GFile Ptr file = gtk_icon_paintable_get_file(icon_info)
 	If file = 0 Then Return NULL
 	Dim As gchar Ptr path = g_file_get_path(file)
 	If path Then
-		pixbuf = gdk_pixbuf_new_from_file(path, error_)
+		pixbuf = gdk_pixbuf_new_from_file(path, gerror_)
 		g_free(path)
 	Else
 		Dim As gchar Ptr uri = g_file_get_uri(file)
-		If uri AndAlso Left(*uri, 11) = "resource://" Then pixbuf = gdk_pixbuf_new_from_resource(uri + 11, error_)
+		If uri AndAlso Left(*uri, 11) = "resource://" Then pixbuf = gdk_pixbuf_new_from_resource(uri + 11, gerror_)
 		g_free(uri)
 	End If
 	g_object_unref(file)

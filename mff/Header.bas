@@ -553,13 +553,13 @@ Namespace My.Sys.Forms
 	End Sub
 	
 	#ifdef __USE_GTK__
-		Private Sub Header.Column_Clicked(treeviewcolumn As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+		Private Sub Header.Column_Clicked Cdecl(treeviewcolumn As GtkTreeViewColumn Ptr, user_data As Any Ptr)
 			Dim As HeaderSection Ptr hsec = user_data
 			Dim As Header Ptr hdr = hsec->HeaderControl
 			If hdr->OnSectionClick Then hdr->OnSectionClick(*hdr->Designer, *hdr, *hsec, hdr->FSections.IndexOf(hsec), 0)
 		End Sub
 		
-		Private Function Header.Column_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function Header.Column_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			Dim As HeaderSection Ptr hsec = data1
 			Dim As Header Ptr hdr = hsec->HeaderControl
 			Dim As Integer AllocatedWidth = gtk_tree_view_column_get_width(hsec->Handle)
@@ -577,7 +577,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function Header.Column_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function Header.Column_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			#ifdef __USE_GTK4__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)
 			#else
@@ -588,7 +588,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function Header.Column_ButtonPressEvent(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+		Private Function Header.Column_ButtonPressEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			#ifdef __USE_GTK4__
 				If gtk4compat_event_type(Event) = GDK_2BUTTON_PRESS Then
 			#else
@@ -800,12 +800,12 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub Header.Header_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub Header.Header_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As Header Ptr hdr = user_data
 			hdr->Init
 		End Sub
 		
-		Private Function Header.Header_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function Header.Header_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			Dim As Header Ptr hdr = data1
 			#ifndef __USE_GTK2__
 				Dim As Integer AllocatedWidth = gtk_widget_get_allocated_width(widget), AllocatedHeight = gtk_widget_get_allocated_height(widget)
@@ -825,7 +825,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function Header.Header_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function Header.Header_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			#ifdef __USE_GTK4__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)
 			#else

@@ -216,13 +216,13 @@ Namespace My.Sys.Forms
 			cairo_restore(cr)
 		End Sub
 
-		Private Function PrintPreviewControl.DrawingArea_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+		Private Function PrintPreviewControl.DrawingArea_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			Dim As PrintPreviewControl Ptr ppc = Cast(Any Ptr, data1)
 			If ppc Then ppc->DrawPage(cr)
 			Return True
 		End Function
 
-		Private Function PrintPreviewControl.DrawingArea_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+		Private Function PrintPreviewControl.DrawingArea_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 			#ifdef __USE_GTK4__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)
 			#else

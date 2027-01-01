@@ -2117,7 +2117,7 @@ Namespace My.Sys.Forms
 		End Property
 		
 		#ifdef __USE_GTK__
-			Private Function Control.hover_cb(ByVal user_data As gpointer) As gboolean
+			Private Function Control.hover_cb Cdecl(ByVal user_data As gpointer) As gboolean
 				_Delete(Cast(Boolean Ptr, user_data))
 				If hover_timer_id Then
 					If user_data = MouseHoverMessage.pBoolean Then
@@ -3196,7 +3196,7 @@ Namespace My.Sys.Forms
 		End Sub
 		
 		#ifdef __USE_GTK__
-			Private Function Control.EventProc(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+			Private Function Control.EventProc Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 				Dim Message As Message
 				Dim As Control Ptr Ctrl = user_data
 				Message = Type(Ctrl, widget, Event, False)
@@ -3225,7 +3225,7 @@ Namespace My.Sys.Forms
 				Return Message.Result
 			End Function
 			
-			Private Function Control.EventAfterProc(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+			Private Function Control.EventAfterProc Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 				Dim Message As Message
 				Dim As Control Ptr Ctrl = user_data
 				Message = Type(Ctrl, widget, Event, False)
@@ -3239,8 +3239,8 @@ Namespace My.Sys.Forms
 
 			#ifdef __USE_GTK4__
 				' The "event" signal of GtkEventControllerLegacy
-				Private Function Control.LegacyEventProc(controller As GtkEventController Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
-					Dim Proc As Function(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean = g_object_get_data(G_OBJECT(controller), "mff-proc")
+				Private Function Control.LegacyEventProc Cdecl(controller As GtkEventController Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
+					Dim Proc As Function Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean = g_object_get_data(G_OBJECT(controller), "mff-proc")
 					Dim As GtkWidget Ptr widget = gtk_event_controller_get_widget(controller)
 					If Proc Then Return Proc(widget, Event, user_data)
 					Return EventProc(widget, Event, user_data)
@@ -3331,28 +3331,28 @@ Namespace My.Sys.Forms
 					p->PseudoEventType = OldType
 				End Sub
 
-				Private Sub Control.Control_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
+				Private Sub Control.Control_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl = 0 Then Exit Sub
 					Ctrl->DoMap
 					SendPseudoEvent widget, Ctrl, GDK_MAP
 				End Sub
 
-				Private Sub Control.Control_Unmap(widget As GtkWidget Ptr, user_data As Any Ptr)
+				Private Sub Control.Control_Unmap Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl = 0 Then Exit Sub
 					If Ctrl->OnHide Then Ctrl->OnHide(*Ctrl->Designer, *Ctrl)
 					SendPseudoEvent widget, Ctrl, GDK_UNMAP
 				End Sub
 
-				Private Sub Control.Control_Destroy(widget As GtkWidget Ptr, user_data As Any Ptr)
+				Private Sub Control.Control_Destroy Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl = 0 OrElse Ctrl->widget <> widget Then Exit Sub
 					If Ctrl->OnDestroy Then Ctrl->OnDestroy(*Ctrl->Designer, *Ctrl)
 					SendPseudoEvent widget, Ctrl, GDK_DESTROY
 				End Sub
 
-				Private Sub Control.Control_FocusEnter(controller As GtkEventController Ptr, user_data As Any Ptr)
+				Private Sub Control.Control_FocusEnter Cdecl(controller As GtkEventController Ptr, user_data As Any Ptr)
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl = 0 Then Exit Sub
 					gtk4compat_loops()->FocusIn = True
@@ -3367,7 +3367,7 @@ Namespace My.Sys.Forms
 					End If
 				End Sub
 
-				Private Sub Control.Control_FocusLeave(controller As GtkEventController Ptr, user_data As Any Ptr)
+				Private Sub Control.Control_FocusLeave Cdecl(controller As GtkEventController Ptr, user_data As Any Ptr)
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl = 0 Then Exit Sub
 					gtk4compat_loops()->FocusIn = False
@@ -3375,18 +3375,18 @@ Namespace My.Sys.Forms
 					If Ctrl AndAlso Ctrl->OnLostFocus Then Ctrl->OnLostFocus(*Ctrl->Designer, *Ctrl)
 				End Sub
 
-				Private Sub Control.Control_PointerEnter(controller As GtkEventController Ptr, x As gdouble, y As gdouble, user_data As Any Ptr)
+				Private Sub Control.Control_PointerEnter Cdecl(controller As GtkEventController Ptr, x As gdouble, y As gdouble, user_data As Any Ptr)
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl AndAlso Ctrl->OnMouseEnter Then Ctrl->OnMouseEnter(*Ctrl->Designer, *Ctrl)
 				End Sub
 
-				Private Sub Control.Control_PointerLeave(controller As GtkEventController Ptr, user_data As Any Ptr)
+				Private Sub Control.Control_PointerLeave Cdecl(controller As GtkEventController Ptr, user_data As Any Ptr)
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl AndAlso Ctrl->OnMouseLeave Then Ctrl->OnMouseLeave(*Ctrl->Designer, *Ctrl)
 				End Sub
 
 				' Dropped files (replaces gtk_drag_dest_set and "drag-data-received")
-				Private Function Control.DropTarget_Drop(target As GtkDropTarget Ptr, value As Const GValue Ptr, x As gdouble, y As gdouble, user_data As Any Ptr) As Boolean
+				Private Function Control.DropTarget_Drop Cdecl(target As GtkDropTarget Ptr, value As Const GValue Ptr, x As gdouble, y As gdouble, user_data As Any Ptr) As gboolean
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl = 0 OrElse Ctrl->OnDropFile = 0 Then Return False
 					If G_VALUE_HOLDS(value, GDK_TYPE_FILE_LIST) = 0 Then Return False
@@ -3620,7 +3620,7 @@ Namespace My.Sys.Forms
 				' are still marked to be allocated, and is lost when their allocation ends: the children kept their old
 				' sizes until the window was resized again, and the right side of a page of Options was cut (#896).
 				' The resize is queued again when the allocation has ended
-				Private Function ScrolledWindowResizeIdle(user_data As gpointer) As gboolean
+				Private Function ScrolledWindowResizeIdle Cdecl(user_data As gpointer) As gboolean
 					Dim As GtkWidget Ptr widget = user_data
 					Dim As GtkWidget Ptr ChildWidget = gtk_bin_get_child(GTK_BIN(widget))
 					gtk_widget_queue_resize(IIf(ChildWidget, ChildWidget, widget))
@@ -3629,7 +3629,7 @@ Namespace My.Sys.Forms
 				End Function
 			#endif
 
-			Private Sub Control.Control_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+			Private Sub Control.Control_SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 				Dim As Control Ptr Ctrl = Cast(Any Ptr, user_data)
 				If GTK_IS_LAYOUT(widget) OrElse GTK_IS_SCROLLED_WINDOW(widget) OrElse GTK_IS_BOX(widget) OrElse GTK_IS_DRAWING_AREA(widget) Then
 					Dim As Integer AllocatedWidth = allocation->width, AllocatedHeight = allocation->height
@@ -3657,7 +3657,7 @@ Namespace My.Sys.Forms
 				End If
 			End Sub
 			
-			Private Function Control.Control_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+			Private Function Control.Control_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 				Dim As Control Ptr Ctrl = Cast(Any Ptr, data1)
 				#ifdef __USE_GTK4__
 					If Ctrl <> 0 AndAlso (GTK_IS_LAYOUT(widget) OrElse GTK_IS_DRAWING_AREA(widget)) Then
@@ -3700,7 +3700,7 @@ Namespace My.Sys.Forms
 				Return False
 			End Function
 			
-			Private Function Control.Control_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+			Private Function Control.Control_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 				#ifdef __USE_GTK2__
 					Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
 					Control_Draw(widget, cr, data1)
@@ -3709,7 +3709,7 @@ Namespace My.Sys.Forms
 				Return False
 			End Function
 			
-			Private Function Control.Control_Scroll(self As GtkScrolledWindow Ptr, scroll As GtkScrollType Ptr, horizontal As Boolean, user_data As Any Ptr) As Boolean
+			Private Function Control.Control_Scroll Cdecl(self As GtkScrolledWindow Ptr, scroll As GtkScrollType Ptr, horizontal As Boolean, user_data As Any Ptr) As gboolean
 				Dim As Control Ptr Ctrl = user_data
 				If Ctrl->OnScroll Then Ctrl->OnScroll(*Ctrl->Designer, *Ctrl)
 				Return False
@@ -3759,20 +3759,20 @@ Namespace My.Sys.Forms
 					End If
 				End Sub
 				
-				Private Sub Control.GestureBegin(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
+				Private Sub Control.GestureBegin Cdecl(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
 					Gesture(self, sequence, GesturePhase.gpBegin, user_data)
 				End Sub
 				
-				Private Sub Control.GestureUpdate(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
+				Private Sub Control.GestureUpdate Cdecl(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
 					Gesture(self, sequence, GesturePhase.gpUpdate, user_data)
 				End Sub
 				
-				Private Sub Control.GestureEnd(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
+				Private Sub Control.GestureEnd Cdecl(self As GtkGesture Ptr, sequence As GdkEventSequence Ptr, user_data As Any Ptr)
 					Gesture(self, sequence, GesturePhase.gpEnd, user_data)
 				End Sub
 			#endif
 			
-			Private Sub Control.DragDataReceived(self As GtkWidget Ptr, context As GdkDragContext Ptr, x As gint, y As gint, selection_data As GtkSelectionData Ptr, info As guint, Time As guint, user_data As Any Ptr)
+			Private Sub Control.DragDataReceived Cdecl(self As GtkWidget Ptr, context As GdkDragContext Ptr, x As gint, y As gint, selection_data As GtkSelectionData Ptr, info As guint, Time As guint, user_data As Any Ptr)
 				#ifndef __USE_GTK4__
 					Dim As Control Ptr Ctrl = user_data
 					If info = 0 Then
@@ -3801,7 +3801,7 @@ Namespace My.Sys.Forms
 				#endif
 			End Sub
 			
-			Private Function Control.ConfigureEventProc(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+			Private Function Control.ConfigureEventProc Cdecl(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 				#ifndef __USE_GTK4__
 					Dim As Control Ptr Ctrl = user_data
 					If Ctrl Then
@@ -3842,7 +3842,7 @@ Namespace My.Sys.Forms
 				If *pField Then g_object_remove_weak_pointer(G_OBJECT(*pField), Cast(gpointer Ptr, pField))
 			End Sub
 
-			Private Sub Control.WeakWidget_Notify(data_ As gpointer, where_the_object_was As GObject Ptr)
+			Private Sub Control.WeakWidget_Notify Cdecl(data_ As gpointer, where_the_object_was As GObject Ptr)
 				Dim As WeakWidgetRef Ptr pRef = data_
 				' The field may already hold another widget, reset it only if it is the destroyed one
 				If *pRef->WidgetField = Cast(GtkWidget Ptr, where_the_object_was) Then *pRef->WidgetField = 0
@@ -3870,7 +3870,7 @@ Namespace My.Sys.Forms
 
 			Private Function Control.RegisterClass(ByRef wClassName As WString, Obj As Any Ptr, WndProcAddr As Any Ptr = 0) As Boolean
 				Dim As Boolean Result
-				Dim Proc As Function(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean = WndProcAddr
+				Dim Proc As Function Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean = WndProcAddr
 				g_object_set_data(G_OBJECT(widget), "MFFControl", Cast(gpointer, @This))
 				' Widgets of global controls can be destroyed by GTK (with their window) before the control destructor runs
 				SetWeakWidgetPointers True
@@ -3893,8 +3893,8 @@ Namespace My.Sys.Forms
 						GDK_BUTTON_RELEASE_MASK Or _
 						GDK_POINTER_MOTION_MASK Or _
 						GDK_POINTER_MOTION_HINT_MASK)
-						'Result = g_signal_connect(layoutwidget, "event", G_CALLBACK(IIf(WndProcAddr = 0, @EventProc, Proc)), Obj)
-						'Result = g_signal_connect(layoutwidget, "event-after", G_CALLBACK(IIf(WndProcAddr = 0, @EventAfterProc, Proc)), Obj)
+						'Result = g_signal_connect(layoutwidget, "event", IIf(WndProcAddr = 0, G_CALLBACK(@EventProc), G_CALLBACK(Proc)), Obj)
+						'Result = g_signal_connect(layoutwidget, "event-after", IIf(WndProcAddr = 0, G_CALLBACK(@EventAfterProc), G_CALLBACK(Proc)), Obj)
 						#ifndef __USE_GTK2__
 							g_signal_connect(layoutwidget, "draw", G_CALLBACK(@Control_Draw), Obj)
 							'g_signal_connect(layoutwidget, "size-allocate", G_CALLBACK(@Control_SizeAllocate), Obj)
@@ -3940,8 +3940,8 @@ Namespace My.Sys.Forms
 						GDK_BUTTON_RELEASE_MASK Or _
 						GDK_POINTER_MOTION_MASK Or _
 						GDK_POINTER_MOTION_HINT_MASK)
-						Result = g_signal_connect(widget, "event", G_CALLBACK(IIf(WndProcAddr = 0, @EventProc, Proc)), Obj)
-						Result = g_signal_connect(widget, "event-after", G_CALLBACK(IIf(WndProcAddr = 0, @EventAfterProc, Proc)), Obj)
+						Result = g_signal_connect(widget, "event", IIf(WndProcAddr = 0, G_CALLBACK(@EventProc), G_CALLBACK(Proc)), Obj)
+						Result = g_signal_connect(widget, "event-after", IIf(WndProcAddr = 0, G_CALLBACK(@EventAfterProc), G_CALLBACK(Proc)), Obj)
 						Result = g_signal_connect(G_OBJECT(widget), "configure-event", G_CALLBACK(@ConfigureEventProc), @This)
 						#ifndef __USE_GTK2__
 							g_signal_connect(widget, "draw", G_CALLBACK(@Control_Draw), Obj)
@@ -3971,8 +3971,8 @@ Namespace My.Sys.Forms
 						GDK_BUTTON_RELEASE_MASK Or _
 						GDK_POINTER_MOTION_MASK Or _
 						GDK_POINTER_MOTION_HINT_MASK)
-						Result = g_signal_connect(eventboxwidget, "event", G_CALLBACK(IIf(WndProcAddr = 0, @EventProc, Proc)), Obj)
-						Result = g_signal_connect(eventboxwidget, "event-after", G_CALLBACK(IIf(WndProcAddr = 0, @EventAfterProc, Proc)), Obj)
+						Result = g_signal_connect(eventboxwidget, "event", IIf(WndProcAddr = 0, G_CALLBACK(@EventProc), G_CALLBACK(Proc)), Obj)
+						Result = g_signal_connect(eventboxwidget, "event-after", IIf(WndProcAddr = 0, G_CALLBACK(@EventAfterProc), G_CALLBACK(Proc)), Obj)
 						#ifndef __USE_GTK2__
 							g_signal_connect(eventboxwidget, "draw", G_CALLBACK(@Control_Draw), Obj)
 						#else

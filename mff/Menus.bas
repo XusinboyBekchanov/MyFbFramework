@@ -565,7 +565,7 @@ Namespace My.Sys.Forms
 	#endif
 	
 	#ifdef __USE_GTK__
-		Private Sub MenuItem.MenuItemActivate(m_item As GtkMenuItem Ptr, user_data As Any Ptr)
+		Private Sub MenuItem.MenuItemActivate Cdecl(m_item As GtkMenuItem Ptr, user_data As Any Ptr)
 			Dim As MenuItem Ptr Ctrl = user_data
 			If Ctrl->FMenuItemChecked Then
 				Ctrl->FMenuItemChecked = False
@@ -610,7 +610,7 @@ Namespace My.Sys.Forms
 			Return "a" & Hex(Cast(UInteger, @This))
 		End Function
 		
-		Private Sub MenuItem.ModelActionActivate(action As GSimpleAction Ptr, parameter As GVariant Ptr, user_data As Any Ptr)
+		Private Sub MenuItem.ModelActionActivate Cdecl(action As GSimpleAction Ptr, parameter As GVariant Ptr, user_data As Any Ptr)
 			Dim As MenuItem Ptr mi = user_data
 			If mi = 0 Then Exit Sub
 			' Like a check menu item of GTK3: the mark changes, Checked is set by the handler
@@ -660,7 +660,7 @@ Namespace My.Sys.Forms
 		End Function
 		
 		' The mark of a checkable item follows the state of its action
-		Private Sub MenuItem.ModelCheckUpdate(action As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+		Private Sub MenuItem.ModelCheckUpdate Cdecl(action As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
 			Dim As GVariant Ptr State = g_action_get_state(G_ACTION(action))
 			If State = 0 Then Exit Sub
 			gtk_widget_set_opacity(GTK_WIDGET(user_data), IIf(g_variant_get_boolean(State), 1.0, 0.0))
@@ -668,7 +668,7 @@ Namespace My.Sys.Forms
 		End Sub
 		
 		' Like GtkModelButton: the menus are closed after the click (the button activates the action itself)
-		Private Sub MenuItem.ModelCustomClicked(button As GtkButton Ptr, user_data As Any Ptr)
+		Private Sub MenuItem.ModelCustomClicked Cdecl(button As GtkButton Ptr, user_data As Any Ptr)
 			Dim As GtkWidget Ptr Popover = gtk_widget_get_ancestor(GTK_WIDGET(button), GTK_TYPE_POPOVER)
 			While Popover
 				gtk_popover_popdown(GTK_POPOVER(Popover))
@@ -794,13 +794,13 @@ Namespace My.Sys.Forms
 		' WSLg sends leave and enter (at the same position) to the window when a popup grabs the pointer.
 		' GtkPopoverMenuBar opens the item under the pointer on enter: after the keyboard selected another
 		' item the menus were opened again and again. Enter without a move of the pointer is ignored
-		Private Sub MenuBarMotion(ctrl As GtkEventController Ptr, x As Double, y As Double, user_data As gpointer)
+		Private Sub MenuBarMotion Cdecl(ctrl As GtkEventController Ptr, x As Double, y As Double, user_data As gpointer)
 			Dim As Double Ptr LastPos = g_object_get_data(G_OBJECT(gtk_event_controller_get_widget(ctrl)), "mff-pointer-pos")
 			If LastPos = 0 Then Exit Sub
 			LastPos[0] = x: LastPos[1] = y: LastPos[2] = 1
 		End Sub
 
-		Private Sub MenuBarItemEnter(ctrl As GtkEventController Ptr, x As Double, y As Double, user_data As gpointer)
+		Private Sub MenuBarItemEnter Cdecl(ctrl As GtkEventController Ptr, x As Double, y As Double, user_data As gpointer)
 			Static As Boolean Busy
 			If Busy Then Exit Sub
 			Dim As GtkWidget Ptr Item = gtk_event_controller_get_widget(ctrl)
@@ -902,7 +902,7 @@ Namespace My.Sys.Forms
 			MenuWidget_Watch Widget, FWatchedWidget
 		End Sub
 		
-		Private Function Menu.ModelRebuildIdle(user_data As gpointer) As gboolean
+		Private Function Menu.ModelRebuildIdle Cdecl(user_data As gpointer) As gboolean
 			Dim As Menu Ptr mnu = user_data
 			mnu->FModelIdle = 0
 			' Building the model destroys the open popovers (and WSLg activates another window)

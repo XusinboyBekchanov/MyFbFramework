@@ -150,7 +150,7 @@ Namespace My.Sys.Forms
 	End Sub
 	
 	#ifdef __USE_GTK__
-		Private Function LinkLabel.ActivateLink(label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As Boolean
+		Private Function LinkLabel.ActivateLink Cdecl(label As GtkLabel Ptr, uri As gchar Ptr, user_data As gpointer) As gboolean
 			Dim As LinkLabel Ptr lab = user_data
 			Dim As Integer Action = 1
 			If lab->OnLinkClicked Then lab->OnLinkClicked(*lab->Designer, *lab, 0, *uri, Action)

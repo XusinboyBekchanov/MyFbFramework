@@ -237,7 +237,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub PageScroller.Layout_SizeAllocate(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
+		Private Sub PageScroller.Layout_SizeAllocate Cdecl(widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr)
 			Dim As PageScroller Ptr psc = user_data
 			If allocation->width <> psc->AllocatedWidth OrElse allocation->height <> psc->AllocatedHeight Then
 				psc->AllocatedWidth = allocation->width
@@ -325,7 +325,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Function PageScroller.Layout_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function PageScroller.Layout_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			Dim As PageScroller Ptr psc = Cast(Any Ptr, data1)
 			Dim allocation As GtkAllocation
 			Dim As Integer Pressed = 0
@@ -444,7 +444,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function PageScroller.Layout_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function PageScroller.Layout_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			Dim As PageScroller Ptr psc = Cast(Any Ptr, data1)
 			#ifdef __USE_GTK4__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(NULL)
@@ -456,7 +456,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function PageScroller.Layout_hover_cb(ByVal user_data As gpointer) As gboolean
+		Private Function PageScroller.Layout_hover_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			If hover_timer_id Then
 				If user_data = MouseHoverMessage.Widget Then
 					Dim As PageScroller Ptr psc = Cast(PageScroller Ptr, MouseHoverMessage.Sender)
@@ -467,7 +467,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function PageScroller.Layout_EventProc(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+		Private Function PageScroller.Layout_EventProc Cdecl(widget As GtkWidget Ptr, Event As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			Dim As PageScroller Ptr psc = user_data
 			Dim As GdkEvent Ptr e = Event
 			#ifdef __USE_GTK4__

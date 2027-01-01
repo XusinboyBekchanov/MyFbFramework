@@ -122,9 +122,9 @@ Namespace My.Sys.Forms
 		#elseif defined(__USE_GTK__)
 			Dim As PangoContext Ptr pcontext
 			Dim As PangoLayout Ptr layout
-			Declare Static Function OnDraw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As Boolean
+			Declare Static Function OnDraw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As gpointer) As gboolean
 			#ifndef __USE_GTK4__
-				Declare Static Function OnExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As Boolean
+				Declare Static Function OnExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As gpointer) As gboolean
 			#endif
 		#endif
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)

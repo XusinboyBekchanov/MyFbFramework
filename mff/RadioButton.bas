@@ -380,7 +380,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub RadioButton.RadioButton_Toggled(widget As GtkToggleButton Ptr, user_data As Any Ptr)
+		Private Sub RadioButton.RadioButton_Toggled Cdecl(widget As GtkToggleButton Ptr, user_data As Any Ptr)
 			Dim As RadioButton Ptr but = user_data
 			'"toggled" is emitted also for the button of the group which becomes unchecked; on Windows only
 			'the clicked button gets BN_CLICKED

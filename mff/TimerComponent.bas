@@ -36,7 +36,7 @@ Namespace My.Sys.Forms
 	#endif
 	
 	#ifdef __USE_GTK__
-		Private Function TimerComponent.TimerProc(ByVal user_data As gpointer) As gboolean
+		Private Function TimerComponent.TimerProc Cdecl(ByVal user_data As gpointer) As gboolean
 			With TimersList
 				Dim As TimerComponent Ptr tmr = user_data
 				If tmr <> 0 Then

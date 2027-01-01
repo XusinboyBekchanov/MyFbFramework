@@ -412,7 +412,7 @@ Namespace My.Sys.Forms
 	End Sub
 	
 	#ifdef __USE_GTK__
-		Private Sub CheckedListBox.Check(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, model As GtkListStore Ptr)
+		Private Sub CheckedListBox.Check Cdecl(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, model As GtkListStore Ptr)
 			Dim As GtkTreeIter iter
 			Dim As gboolean active
 			

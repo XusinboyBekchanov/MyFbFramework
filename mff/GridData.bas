@@ -848,7 +848,7 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_GTK__
-		Private Sub GridDataColumns.Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+		Private Sub GridDataColumns.Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
 			Dim As GridDataColumn Ptr PColumn = user_data
 			If PColumn = 0 Then Exit Sub
 			Dim As GridData Ptr lv = Cast(GridData Ptr, PColumn->Parent)
@@ -861,7 +861,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub GridDataColumns.Cell_Editing(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
+		Private Sub GridDataColumns.Cell_Editing Cdecl(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
 			Dim As GridDataColumn Ptr PColumn = user_data
 			If PColumn = 0 Then Exit Sub
 			Dim As GridData Ptr lv = Cast(GridData Ptr, PColumn->Parent)
@@ -2690,7 +2690,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub GridData.GridData_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+		Private Sub GridData.GridData_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
 			Dim As GridData Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeModel Ptr model
@@ -2703,7 +2703,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub GridData.GridData_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+		Private Sub GridData.GridData_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 			Dim As GridData Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeIter iter
@@ -2716,12 +2716,12 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub GridData.GridData_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub GridData.GridData_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As GridData Ptr lv = user_data
 			lv->Init
 		End Sub
 		
-		Private Function GridData.GridData_TestExpandRow(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
+		Private Function GridData.GridData_TestExpandRow Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
 			Dim As GridData Ptr lv = user_data
 			If lv Then
 				Dim As GtkTreeModel Ptr model

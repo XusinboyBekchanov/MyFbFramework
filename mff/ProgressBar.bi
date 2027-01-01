@@ -41,7 +41,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 		#else
-			Declare Static Function progress_cb(ByVal user_data As gpointer) As gboolean
+			Declare Static Function progress_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			Dim progress_bar_timer_id As UInteger
 		#endif
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)

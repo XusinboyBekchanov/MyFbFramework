@@ -1075,7 +1075,7 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_GTK__
-		Private Sub GridColumns.Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+		Private Sub GridColumns.Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
 			Dim As GridColumn Ptr PColumn = user_data
 			If PColumn = 0 Then Exit Sub
 			Dim As Grid Ptr lv = Cast(Grid Ptr, PColumn->Parent)
@@ -1083,7 +1083,7 @@ Namespace My.Sys.Forms
 			If lv->OnCellEdited Then lv->OnCellEdited(*lv->Designer, *lv, Val(*path), PColumn->Index, *new_text)
 		End Sub
 		
-		Private Sub GridColumns.Check(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
+		Private Sub GridColumns.Check Cdecl(cell As GtkCellRendererToggle Ptr, path As gchar Ptr, user_data As Any Ptr)
 			Dim As Grid Ptr lv = user_data
 			Dim As GtkListStore Ptr model = GTK_LIST_STORE(GridGetModel(lv->Handle))
 			Dim As GtkTreeIter iter
@@ -2458,7 +2458,7 @@ Namespace My.Sys.Forms
 		Private Sub Grid.HandleIsDestroyed(ByRef Sender As Control)
 		End Sub
 	#elseif defined(__USE_GTK__)
-		Private Sub Grid.Grid_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+		Private Sub Grid.Grid_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
 			Dim As Grid Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeModel Ptr model
@@ -2470,7 +2470,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub Grid.Grid_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+		Private Sub Grid.Grid_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 			Dim As Grid Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeIter iter
@@ -2491,12 +2491,12 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub Grid.Grid_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub Grid.Grid_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As Grid Ptr lv = user_data
 			lv->Clear
 		End Sub
 		
-		Private Function Grid.Grid_Scroll(self As GtkAdjustment Ptr, user_data As Any Ptr) As Boolean
+		Private Function Grid.Grid_Scroll Cdecl(self As GtkAdjustment Ptr, user_data As Any Ptr) As gboolean
 			Dim As Grid Ptr lv = user_data
 			If lv->OnEndScroll Then lv->OnEndScroll(*lv->Designer, *lv)
 			Return True

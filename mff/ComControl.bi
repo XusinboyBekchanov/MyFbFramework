@@ -15,6 +15,8 @@
 '#  NOTE the bitness: the OCX must match the exe bitness (mff32.exe loads      #
 '#      32-bit OCXs, mff64.exe loads 64-bit OCXs).                             #
 '#  Windows only (AtlAx + com.bi chain). Afx/WinFBX is not used.               #
+'#  With GTK on Windows it compiles, but nothing is hosted (Connected = False):#
+'#  AtlAxWin needs a WinAPI window. ComObjectEx works with GTK too.            #
 '#                                                                             #
 '#  VB6 syntax for the hosted control.                                         #
 '#  In VB6 the control on the form is typed: Grid1.Rows = 10,                  #

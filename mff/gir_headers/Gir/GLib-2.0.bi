@@ -2130,7 +2130,7 @@ TYPE _GSource
   AS GSList PTR poll_fds
   AS GSource PTR prev
   AS GSource PTR next
-  AS char PTR name
+  AS gchar PTR name
   AS GSourcePrivate PTR priv
 END TYPE
 DECLARE FUNCTION g_source_new(BYVAL AS GSourceFuncs PTR, BYVAL AS guint) AS GSource PTR
@@ -2143,7 +2143,7 @@ DECLARE FUNCTION g_source_get_can_recurse(BYVAL AS GSource PTR) AS gboolean
 DECLARE FUNCTION g_source_get_context(BYVAL AS GSource PTR) AS GMainContext PTR
 DECLARE SUB g_source_get_current_time(BYVAL AS GSource PTR, BYVAL AS GTimeVal PTR)
 DECLARE FUNCTION g_source_get_id(BYVAL AS GSource PTR) AS guint
-DECLARE FUNCTION g_source_get_name(BYVAL AS GSource PTR) AS const char PTR
+DECLARE FUNCTION g_source_get_name(BYVAL AS GSource PTR) AS const gchar PTR
 DECLARE FUNCTION g_source_get_priority(BYVAL AS GSource PTR) AS gint
 DECLARE FUNCTION g_source_get_ready_time(BYVAL AS GSource PTR) AS gint64
 DECLARE FUNCTION g_source_get_time(BYVAL AS GSource PTR) AS gint64
@@ -2159,14 +2159,14 @@ DECLARE SUB g_source_set_callback_indirect(BYVAL AS GSource PTR, BYVAL AS gpoint
 DECLARE SUB g_source_set_can_recurse(BYVAL AS GSource PTR, BYVAL AS gboolean)
 DECLARE SUB g_source_set_dispose_function(BYVAL AS GSource PTR, BYVAL AS GSourceDisposeFunc)
 DECLARE SUB g_source_set_funcs(BYVAL AS GSource PTR, BYVAL AS GSourceFuncs PTR)
-DECLARE SUB g_source_set_name(BYVAL AS GSource PTR, BYVAL AS const char PTR)
+DECLARE SUB g_source_set_name(BYVAL AS GSource PTR, BYVAL AS const gchar PTR)
 DECLARE SUB g_source_set_priority(BYVAL AS GSource PTR, BYVAL AS gint)
 DECLARE SUB g_source_set_ready_time(BYVAL AS GSource PTR, BYVAL AS gint64)
 DECLARE SUB g_source_unref(BYVAL AS GSource PTR)
 DECLARE FUNCTION g_source_remove_ ALIAS "g_source_remove"(BYVAL AS guint) AS gboolean
 DECLARE FUNCTION g_source_remove_by_funcs_user_data(BYVAL AS GSourceFuncs PTR, BYVAL AS gpointer) AS gboolean
 DECLARE FUNCTION g_source_remove_by_user_data(BYVAL AS gpointer) AS gboolean
-DECLARE SUB g_source_set_name_by_id(BYVAL AS guint, BYVAL AS const char PTR)
+DECLARE SUB g_source_set_name_by_id(BYVAL AS guint, BYVAL AS const gchar PTR)
 TYPE _GSourceCallbackFuncs
   ref AS SUB CDECL(BYVAL AS gpointer)
   unref AS SUB CDECL(BYVAL AS gpointer)
@@ -2510,12 +2510,12 @@ DECLARE FUNCTION g_ascii_strup(BYVAL AS const gchar PTR, BYVAL AS gssize) AS gch
 DECLARE FUNCTION g_ascii_tolower(BYVAL AS gint8 /'gchar'/) AS gint8 /'gchar'/
 DECLARE FUNCTION g_ascii_toupper(BYVAL AS gint8 /'gchar'/) AS gint8 /'gchar'/
 DECLARE FUNCTION g_ascii_xdigit_value(BYVAL AS gint8 /'gchar'/) AS gint
-DECLARE SUB g_assert_warning(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS const gint32 /'const int'/, BYVAL AS const char PTR, BYVAL AS const char PTR)
-DECLARE SUB g_assertion_message(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS const char PTR)
-DECLARE SUB g_assertion_message_cmpnum(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS double /'long double'/, BYVAL AS const char PTR, BYVAL AS double /'long double'/, BYVAL AS gint8 /'char'/)
-DECLARE SUB g_assertion_message_cmpstr(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS const char PTR)
-DECLARE SUB g_assertion_message_error(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS const GError PTR, BYVAL AS GQuark, BYVAL AS gint /'int'/)
-DECLARE SUB g_assertion_message_expr(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS const char PTR)
+DECLARE SUB g_assert_warning(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS const gint32 /'const int'/, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR)
+DECLARE SUB g_assertion_message(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR)
+DECLARE SUB g_assertion_message_cmpnum(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS double /'long double'/, BYVAL AS const gchar PTR, BYVAL AS double /'long double'/, BYVAL AS gint8 /'char'/)
+DECLARE SUB g_assertion_message_cmpstr(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR)
+DECLARE SUB g_assertion_message_error(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS const GError PTR, BYVAL AS GQuark, BYVAL AS gint /'int'/)
+DECLARE SUB g_assertion_message_expr(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR)
 DECLARE SUB g_atexit(BYVAL AS GVoidFunc)
 DECLARE FUNCTION g_atomic_int_add(BYVAL AS gint PTR, BYVAL AS gint) AS gint
 DECLARE FUNCTION g_atomic_int_and(BYVAL AS guint PTR, BYVAL AS guint) AS guint
@@ -2634,9 +2634,9 @@ DECLARE FUNCTION g_format_size_full(BYVAL AS guint64, BYVAL AS GFormatSizeFlags)
 DECLARE FUNCTION g_fprintf(BYVAL AS FILE PTR, BYVAL AS const gchar PTR, ...) AS gint
 DECLARE SUB g_free(BYVAL AS gpointer)
 DECLARE FUNCTION g_get_application_name() AS const gchar PTR
-DECLARE FUNCTION g_get_charset(BYVAL AS const char PTR PTR) AS gboolean
+DECLARE FUNCTION g_get_charset(BYVAL AS const gchar PTR PTR) AS gboolean
 DECLARE FUNCTION g_get_codeset() AS gchar PTR
-DECLARE FUNCTION g_get_console_charset(BYVAL AS const char PTR PTR) AS gboolean
+DECLARE FUNCTION g_get_console_charset(BYVAL AS const gchar PTR PTR) AS gboolean
 DECLARE FUNCTION g_get_current_dir() AS gchar PTR
 DECLARE SUB g_get_current_time(BYVAL AS GTimeVal PTR)
 DECLARE FUNCTION g_get_environ() AS gchar PTR PTR
@@ -2712,8 +2712,8 @@ DECLARE FUNCTION g_malloc_n(BYVAL AS gsize, BYVAL AS gsize) AS gpointer
 DECLARE FUNCTION g_markup_collect_attributes(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR PTR, BYVAL AS const gchar PTR PTR, BYVAL AS GError PTR PTR, BYVAL AS GMarkupCollectType, BYVAL AS const gchar PTR, ...) AS gboolean
 DECLARE FUNCTION g_markup_error_quark() AS GQuark
 DECLARE FUNCTION g_markup_escape_text(BYVAL AS const gchar PTR, BYVAL AS gssize) AS gchar PTR
-DECLARE FUNCTION g_markup_printf_escaped(BYVAL AS const char PTR, ...) AS gchar PTR
-DECLARE FUNCTION g_markup_vprintf_escaped(BYVAL AS const char PTR, BYVAL AS va_list) AS gchar PTR
+DECLARE FUNCTION g_markup_printf_escaped(BYVAL AS const gchar PTR, ...) AS gchar PTR
+DECLARE FUNCTION g_markup_vprintf_escaped(BYVAL AS const gchar PTR, BYVAL AS va_list) AS gchar PTR
 DECLARE FUNCTION g_mem_is_system_malloc() AS gboolean
 DECLARE SUB g_mem_profile()
 DECLARE SUB g_mem_set_vtable(BYVAL AS GMemVTable PTR)
@@ -2770,14 +2770,14 @@ DECLARE FUNCTION g_ref_count_compare(BYVAL AS any /'grefcount'/ PTR, BYVAL AS gi
 DECLARE FUNCTION g_ref_count_dec(BYVAL AS any /'grefcount'/ PTR) AS gboolean
 DECLARE SUB g_ref_count_inc(BYVAL AS any /'grefcount'/ PTR)
 DECLARE SUB g_ref_count_init(BYVAL AS any /'grefcount'/ PTR)
-DECLARE FUNCTION g_ref_string_acquire(BYVAL AS char PTR) AS char PTR
-DECLARE FUNCTION g_ref_string_length(BYVAL AS char PTR) AS gsize
-DECLARE FUNCTION g_ref_string_new(BYVAL AS const char PTR) AS char PTR
-DECLARE FUNCTION g_ref_string_new_intern(BYVAL AS const char PTR) AS char PTR
-DECLARE FUNCTION g_ref_string_new_len(BYVAL AS const char PTR, BYVAL AS gssize) AS char PTR
-DECLARE SUB g_ref_string_release(BYVAL AS char PTR)
+DECLARE FUNCTION g_ref_string_acquire(BYVAL AS gchar PTR) AS gchar PTR
+DECLARE FUNCTION g_ref_string_length(BYVAL AS gchar PTR) AS gsize
+DECLARE FUNCTION g_ref_string_new(BYVAL AS const gchar PTR) AS gchar PTR
+DECLARE FUNCTION g_ref_string_new_intern(BYVAL AS const gchar PTR) AS gchar PTR
+DECLARE FUNCTION g_ref_string_new_len(BYVAL AS const gchar PTR, BYVAL AS gssize) AS gchar PTR
+DECLARE SUB g_ref_string_release(BYVAL AS gchar PTR)
 DECLARE SUB g_reload_user_special_dirs_cache()
-DECLARE SUB g_return_if_fail_warning(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS const char PTR)
+DECLARE SUB g_return_if_fail_warning(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR)
 DECLARE FUNCTION g_rmdir(BYVAL AS const gchar PTR) AS gint /'int'/
 DECLARE SUB g_set_application_name(BYVAL AS const gchar PTR)
 DECLARE SUB g_set_error(BYVAL AS GError PTR PTR, BYVAL AS GQuark, BYVAL AS gint, BYVAL AS const gchar PTR, ...)
@@ -2811,7 +2811,7 @@ DECLARE FUNCTION g_spawn_error_quark() AS GQuark
 DECLARE FUNCTION g_spawn_exit_error_quark() AS GQuark
 DECLARE FUNCTION g_spawn_sync(BYVAL AS const gchar PTR, BYVAL AS gchar PTR PTR, BYVAL AS gchar PTR PTR, BYVAL AS GSpawnFlags, BYVAL AS GSpawnChildSetupFunc, BYVAL AS gpointer, BYVAL AS gchar PTR PTR, BYVAL AS gchar PTR PTR, BYVAL AS gint PTR, BYVAL AS GError PTR PTR) AS gboolean
 DECLARE FUNCTION g_sprintf(BYVAL AS gchar PTR, BYVAL AS const gchar PTR, ...) AS gint
-DECLARE FUNCTION g_stpcpy(BYVAL AS gchar PTR, BYVAL AS const char PTR) AS gchar PTR
+DECLARE FUNCTION g_stpcpy(BYVAL AS gchar PTR, BYVAL AS const gchar PTR) AS gchar PTR
 DECLARE FUNCTION g_str_equal(BYVAL AS gconstpointer, BYVAL AS gconstpointer) AS gboolean
 DECLARE FUNCTION g_str_has_prefix(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR) AS gboolean
 DECLARE FUNCTION g_str_has_suffix(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR) AS gboolean
@@ -2824,7 +2824,7 @@ DECLARE FUNCTION g_strcanon(BYVAL AS gchar PTR, BYVAL AS const gchar PTR, BYVAL 
 DECLARE FUNCTION g_strcasecmp(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR) AS gint
 DECLARE FUNCTION g_strchomp(BYVAL AS gchar PTR) AS gchar PTR
 DECLARE FUNCTION g_strchug(BYVAL AS gchar PTR) AS gchar PTR
-DECLARE FUNCTION g_strcmp0(BYVAL AS const char PTR, BYVAL AS const char PTR) AS gint /'int'/
+DECLARE FUNCTION g_strcmp0(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR) AS gint /'int'/
 DECLARE FUNCTION g_strcompress(BYVAL AS const gchar PTR) AS gchar PTR
 DECLARE FUNCTION g_strconcat(BYVAL AS const gchar PTR, ...) AS gchar PTR
 DECLARE FUNCTION g_strdelimit(BYVAL AS gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint8 /'gchar'/) AS gchar PTR
@@ -2860,16 +2860,16 @@ DECLARE FUNCTION g_strv_contains(BYVAL AS const gchar PTR const /'const gchar* c
 DECLARE FUNCTION g_strv_equal(BYVAL AS const gchar PTR const /'const gchar* const'/ PTR, BYVAL AS const gchar PTR const /'const gchar* const'/ PTR) AS gboolean
 DECLARE FUNCTION g_strv_get_type() AS GType
 DECLARE FUNCTION g_strv_length(BYVAL AS gchar PTR PTR) AS guint
-DECLARE SUB g_test_add_data_func(BYVAL AS const char PTR, BYVAL AS gconstpointer, BYVAL AS GTestDataFunc)
-DECLARE SUB g_test_add_data_func_full(BYVAL AS const char PTR, BYVAL AS gpointer, BYVAL AS GTestDataFunc, BYVAL AS GDestroyNotify)
-DECLARE SUB g_test_add_func(BYVAL AS const char PTR, BYVAL AS GTestFunc)
-DECLARE SUB g_test_add_vtable(BYVAL AS const char PTR, BYVAL AS gsize, BYVAL AS gconstpointer, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc)
-DECLARE SUB g_test_assert_expected_messages_internal(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR)
-DECLARE SUB g_test_bug(BYVAL AS const char PTR)
-DECLARE SUB g_test_bug_base(BYVAL AS const char PTR)
+DECLARE SUB g_test_add_data_func(BYVAL AS const gchar PTR, BYVAL AS gconstpointer, BYVAL AS GTestDataFunc)
+DECLARE SUB g_test_add_data_func_full(BYVAL AS const gchar PTR, BYVAL AS gpointer, BYVAL AS GTestDataFunc, BYVAL AS GDestroyNotify)
+DECLARE SUB g_test_add_func(BYVAL AS const gchar PTR, BYVAL AS GTestFunc)
+DECLARE SUB g_test_add_vtable(BYVAL AS const gchar PTR, BYVAL AS gsize, BYVAL AS gconstpointer, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc)
+DECLARE SUB g_test_assert_expected_messages_internal(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR)
+DECLARE SUB g_test_bug(BYVAL AS const gchar PTR)
+DECLARE SUB g_test_bug_base(BYVAL AS const gchar PTR)
 DECLARE FUNCTION g_test_build_filename(BYVAL AS GTestFileType, BYVAL AS const gchar PTR, ...) AS gchar PTR
-DECLARE FUNCTION g_test_create_case(BYVAL AS const char PTR, BYVAL AS gsize, BYVAL AS gconstpointer, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc) AS GTestCase PTR
-DECLARE FUNCTION g_test_create_suite(BYVAL AS const char PTR) AS GTestSuite PTR
+DECLARE FUNCTION g_test_create_case(BYVAL AS const gchar PTR, BYVAL AS gsize, BYVAL AS gconstpointer, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc, BYVAL AS GTestFixtureFunc) AS GTestCase PTR
+DECLARE FUNCTION g_test_create_suite(BYVAL AS const gchar PTR) AS GTestSuite PTR
 DECLARE SUB g_test_expect_message(BYVAL AS const gchar PTR, BYVAL AS GLogLevelFlags, BYVAL AS const gchar PTR)
 DECLARE SUB g_test_fail()
 DECLARE FUNCTION g_test_failed() AS gboolean
@@ -2877,12 +2877,12 @@ DECLARE FUNCTION g_test_get_dir(BYVAL AS GTestFileType) AS const gchar PTR
 DECLARE FUNCTION g_test_get_filename(BYVAL AS GTestFileType, BYVAL AS const gchar PTR, ...) AS const gchar PTR
 DECLARE FUNCTION g_test_get_root() AS GTestSuite PTR
 DECLARE SUB g_test_incomplete(BYVAL AS const gchar PTR)
-DECLARE SUB g_test_init(BYVAL AS gint /'int'/ PTR, BYVAL AS char PTR PTR PTR, ...)
+DECLARE SUB g_test_init(BYVAL AS gint /'int'/ PTR, BYVAL AS gchar PTR PTR PTR, ...)
 DECLARE SUB g_test_log_set_fatal_handler(BYVAL AS GTestLogFatalFunc, BYVAL AS gpointer)
-DECLARE FUNCTION g_test_log_type_name(BYVAL AS GTestLogType) AS const char PTR
-DECLARE SUB g_test_maximized_result(BYVAL AS double, BYVAL AS const char PTR, ...)
-DECLARE SUB g_test_message(BYVAL AS const char PTR, ...)
-DECLARE SUB g_test_minimized_result(BYVAL AS double, BYVAL AS const char PTR, ...)
+DECLARE FUNCTION g_test_log_type_name(BYVAL AS GTestLogType) AS const gchar PTR
+DECLARE SUB g_test_maximized_result(BYVAL AS double, BYVAL AS const gchar PTR, ...)
+DECLARE SUB g_test_message(BYVAL AS const gchar PTR, ...)
+DECLARE SUB g_test_minimized_result(BYVAL AS double, BYVAL AS const gchar PTR, ...)
 DECLARE SUB g_test_queue_destroy(BYVAL AS GDestroyNotify, BYVAL AS gpointer)
 DECLARE SUB g_test_queue_free(BYVAL AS gpointer)
 DECLARE FUNCTION g_test_rand_double() AS double
@@ -2894,15 +2894,15 @@ DECLARE FUNCTION g_test_run_suite(BYVAL AS GTestSuite PTR) AS gint /'int'/
 DECLARE SUB g_test_set_nonfatal_assertions()
 DECLARE SUB g_test_skip(BYVAL AS const gchar PTR)
 DECLARE FUNCTION g_test_subprocess() AS gboolean
-DECLARE SUB g_test_summary(BYVAL AS const char PTR)
+DECLARE SUB g_test_summary(BYVAL AS const gchar PTR)
 DECLARE FUNCTION g_test_timer_elapsed() AS double
 DECLARE FUNCTION g_test_timer_last() AS double
 DECLARE SUB g_test_timer_start()
-DECLARE SUB g_test_trap_assertions(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS guint64, BYVAL AS const char PTR)
+DECLARE SUB g_test_trap_assertions(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS guint64, BYVAL AS const gchar PTR)
 DECLARE FUNCTION g_test_trap_fork(BYVAL AS guint64, BYVAL AS GTestTrapFlags) AS gboolean
 DECLARE FUNCTION g_test_trap_has_passed() AS gboolean
 DECLARE FUNCTION g_test_trap_reached_timeout() AS gboolean
-DECLARE SUB g_test_trap_subprocess(BYVAL AS const char PTR, BYVAL AS guint64, BYVAL AS GTestSubprocessFlags)
+DECLARE SUB g_test_trap_subprocess(BYVAL AS const gchar PTR, BYVAL AS guint64, BYVAL AS GTestSubprocessFlags)
 DECLARE FUNCTION g_timeout_add(BYVAL AS guint, BYVAL AS GSourceFunc, BYVAL AS gpointer) AS guint
 DECLARE FUNCTION g_timeout_add_full(BYVAL AS gint, BYVAL AS guint, BYVAL AS GSourceFunc, BYVAL AS gpointer, BYVAL AS GDestroyNotify) AS guint
 DECLARE FUNCTION g_timeout_add_seconds(BYVAL AS guint, BYVAL AS GSourceFunc, BYVAL AS gpointer) AS guint
@@ -2965,11 +2965,11 @@ DECLARE FUNCTION g_unix_signal_add_full(BYVAL AS gint, BYVAL AS gint, BYVAL AS G
 DECLARE FUNCTION g_unix_signal_source_new(BYVAL AS gint) AS GSource PTR
 DECLARE FUNCTION g_unlink(BYVAL AS const gchar PTR) AS gint /'int'/
 DECLARE SUB g_unsetenv(BYVAL AS const gchar PTR)
-DECLARE FUNCTION g_uri_escape_string(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gboolean) AS char PTR
+DECLARE FUNCTION g_uri_escape_string(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gboolean) AS gchar PTR
 DECLARE FUNCTION g_uri_list_extract_uris(BYVAL AS const gchar PTR) AS gchar PTR PTR
-DECLARE FUNCTION g_uri_parse_scheme(BYVAL AS const char PTR) AS char PTR
-DECLARE FUNCTION g_uri_unescape_segment(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS const char PTR) AS char PTR
-DECLARE FUNCTION g_uri_unescape_string(BYVAL AS const char PTR, BYVAL AS const char PTR) AS char PTR
+DECLARE FUNCTION g_uri_parse_scheme(BYVAL AS const gchar PTR) AS gchar PTR
+DECLARE FUNCTION g_uri_unescape_segment(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR) AS gchar PTR
+DECLARE FUNCTION g_uri_unescape_string(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR) AS gchar PTR
 DECLARE SUB g_usleep(BYVAL AS gulong)
 DECLARE FUNCTION g_utf16_to_ucs4(BYVAL AS const gunichar2 PTR, BYVAL AS glong, BYVAL AS glong PTR, BYVAL AS glong PTR, BYVAL AS GError PTR PTR) AS gunichar PTR
 DECLARE FUNCTION g_utf16_to_utf8(BYVAL AS const gunichar2 PTR, BYVAL AS glong, BYVAL AS glong PTR, BYVAL AS glong PTR, BYVAL AS GError PTR PTR) AS gchar PTR
@@ -3007,6 +3007,6 @@ DECLARE FUNCTION g_vfprintf(BYVAL AS FILE PTR, BYVAL AS const gchar PTR, BYVAL A
 DECLARE FUNCTION g_vprintf(BYVAL AS const gchar PTR, BYVAL AS va_list) AS gint
 DECLARE FUNCTION g_vsnprintf(BYVAL AS gchar PTR, BYVAL AS gulong, BYVAL AS const gchar PTR, BYVAL AS va_list) AS gint
 DECLARE FUNCTION g_vsprintf(BYVAL AS gchar PTR, BYVAL AS const gchar PTR, BYVAL AS va_list) AS gint
-DECLARE SUB g_warn_message(BYVAL AS const char PTR, BYVAL AS const char PTR, BYVAL AS gint /'int'/, BYVAL AS const char PTR, BYVAL AS const char PTR)
+DECLARE SUB g_warn_message(BYVAL AS const gchar PTR, BYVAL AS const gchar PTR, BYVAL AS gint /'int'/, BYVAL AS const gchar PTR, BYVAL AS const gchar PTR)
 END EXTERN
 

@@ -622,7 +622,7 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_GTK__
-		Private Function Form.Client_Draw(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As Boolean
+		Private Function Form.Client_Draw Cdecl(widget As GtkWidget Ptr, cr As cairo_t Ptr, data1 As Any Ptr) As gboolean
 			If GTK_IS_LAYOUT(widget) Then
 				#ifndef __USE_GTK2__
 					Dim As Integer AllocatedWidth = gtk_widget_get_allocated_width(widget), AllocatedHeight = gtk_widget_get_allocated_height(widget)
@@ -636,7 +636,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function Form.Client_ExposeEvent(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As Boolean
+		Private Function Form.Client_ExposeEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventExpose Ptr, data1 As Any Ptr) As gboolean
 			#ifdef __USE_GTK2__
 				Dim As cairo_t Ptr cr = gdk_cairo_create(Event->window)
 				Client_Draw(widget, cr, data1)
@@ -1794,7 +1794,7 @@ Namespace My.Sys.Forms
 	#endif
 	
 	#if defined(__USE_GTK__)
-		Private Function Form.deactivate_cb(ByVal user_data As gpointer) As gboolean
+		Private Function Form.deactivate_cb Cdecl(ByVal user_data As gpointer) As gboolean
 			pApp->FDeactivated = False
 			If pApp->FActivated Then
 				pApp->FActivated = False
@@ -1808,7 +1808,7 @@ Namespace My.Sys.Forms
 	
 	#ifdef __USE_GTK4__
 		' The "close-request" signal (the delete event of GTK3). Returns True to keep the window
-		Private Function Form.Form_CloseRequest(window_ As GtkWindow Ptr, user_data As Any Ptr) As Boolean
+		Private Function Form.Form_CloseRequest Cdecl(window_ As GtkWindow Ptr, user_data As Any Ptr) As gboolean
 			Dim As Form Ptr frm = user_data
 			If frm = 0 Then Return False
 			Dim As Integer Action = 1
@@ -1834,7 +1834,7 @@ Namespace My.Sys.Forms
 		End Function
 		
 		' The "notify::is-active" signal (the focus change event of GTK3)
-		Private Sub Form.Form_ActiveChanged(window_ As GtkWindow Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
+		Private Sub Form.Form_ActiveChanged Cdecl(window_ As GtkWindow Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
 			Dim As Form Ptr frm = user_data
 			If frm = 0 Then Exit Sub
 			If gtk_window_is_active(window_) Then

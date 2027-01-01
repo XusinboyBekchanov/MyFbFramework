@@ -27,7 +27,7 @@ Namespace My.Sys.Forms
 		#ifdef __USE_WASM__
 			Declare Virtual Function GetContent() As UString
 		#elseif defined(__USE_GTK__) AndAlso Not defined(__USE_GTK2__)
-			Declare Static Function Overlay_get_child_position(self As GtkOverlay Ptr, widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr) As Boolean
+			Declare Static Function Overlay_get_child_position Cdecl(self As GtkOverlay Ptr, widget As GtkWidget Ptr, allocation As GdkRectangle Ptr, user_data As Any Ptr) As gboolean
 		#endif
 		NumericUpDownControl As NumericUpDown
 		#if defined(__USE_GTK__) AndAlso Not defined(__USE_GTK2__)

@@ -41,7 +41,7 @@
 	#endif
 #endif
 
-#if defined(__USE_WINAPI__) OrElse (defined(__FB_WIN32__) AndAlso Not defined(__USE_GTK4__))
+#if defined(__USE_WINAPI__) OrElse defined(__FB_WIN32__)
     #define UNICODE
     #include once "windows.bi"
 #else
@@ -799,8 +799,11 @@ Declare Function GetErrorString(ByVal Code As UInteger, ByVal MaxLen  As UShort 
 	#endif
 	'The portable GetSysColor: same name and indexes as the WinAPI function,
 	'same values as My.Sys.Forms.FlexSysColor (the WinAPI build calls the
-	'system function directly and never sees this declaration).
-	Declare Function GetSysColor(ByVal Index As Long) As Long
+	'system function directly and never sees this declaration; so does GTK
+	'on Windows, where windows.bi is included too).
+	#ifndef __FB_WIN32__
+		Declare Function GetSysColor(ByVal Index As Long) As Long
+	#endif
 #endif
 
 #ifndef __USE_MAKE__

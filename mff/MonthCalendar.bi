@@ -21,7 +21,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As My.Sys.Forms.Control)
 		#elseif defined(__USE_GTK__)
-			Declare Static Sub Calendar_DaySelected(calendar As GtkCalendar Ptr, user_data As Any Ptr)
+			Declare Static Sub Calendar_DaySelected Cdecl(calendar As GtkCalendar Ptr, user_data As Any Ptr)
 		#endif
 	Protected:
 		FSelectedDate    As Long

@@ -1008,7 +1008,7 @@ Namespace My.Sys.Forms
 	End Property
 	
 	#ifdef __USE_GTK__
-		Private Sub TreeListViewColumns.Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+		Private Sub TreeListViewColumns.Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
 			Dim As TreeListViewColumn Ptr PColumn = user_data
 			If PColumn = 0 Then Exit Sub
 			Dim As TreeListView Ptr lv = Cast(TreeListView Ptr, PColumn->Parent)
@@ -1025,7 +1025,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TreeListViewColumns.Cell_Editing(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
+		Private Sub TreeListViewColumns.Cell_Editing Cdecl(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
 			Dim As TreeListViewColumn Ptr PColumn = user_data
 			If PColumn = 0 Then Exit Sub
 			Dim As TreeListView Ptr lv = Cast(TreeListView Ptr, PColumn->Parent)
@@ -2296,7 +2296,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub TreeListView.TreeListView_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+		Private Sub TreeListView.TreeListView_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
 			Dim As TreeListView Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeModel Ptr model
@@ -2309,7 +2309,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TreeListView.TreeListView_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+		Private Sub TreeListView.TreeListView_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 			Dim As TreeListView Ptr lv = Cast(Any Ptr, user_data)
 			If lv Then
 				Dim As GtkTreeIter iter
@@ -2320,12 +2320,12 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TreeListView.TreeListView_Map(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub TreeListView.TreeListView_Map Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As TreeListView Ptr lv = user_data
 			lv->Init
 		End Sub
 		
-		Private Function TreeListView.TreeListView_TestExpandRow(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
+		Private Function TreeListView.TreeListView_TestExpandRow Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
 			Dim As TreeListView Ptr lv = user_data
 			If lv Then
 				Dim As GtkTreeModel Ptr model
@@ -2358,7 +2358,7 @@ Namespace My.Sys.Forms
 	End Sub
 	
 	#ifdef __USE_GTK__
-		Private Sub TreeListView.TreeListView_Scroll(self As GtkAdjustment Ptr, user_data As Any Ptr)
+		Private Sub TreeListView.TreeListView_Scroll Cdecl(self As GtkAdjustment Ptr, user_data As Any Ptr)
 			Dim As TreeListView Ptr lv = user_data
 			If lv->OnEndScroll Then lv->OnEndScroll(*lv->Designer, *lv)
 		End Sub

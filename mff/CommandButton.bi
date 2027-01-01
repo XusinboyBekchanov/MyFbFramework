@@ -35,7 +35,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 		#else
-			Declare Static Sub Clicked(widget As GtkButton Ptr, user_data As Any Ptr)
+			Declare Static Sub Clicked Cdecl(widget As GtkButton Ptr, user_data As Any Ptr)
 		#endif
 		Declare Static Sub GraphicChange(ByRef Designer As My.Sys.Object, ByRef Sender As My.Sys.Drawing.GraphicType, Image As Any Ptr, ImageType As Integer)
 		Declare Function EnumMenuItems(Item As MenuItem, ByRef List As List) As Boolean

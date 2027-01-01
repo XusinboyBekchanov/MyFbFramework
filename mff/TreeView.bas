@@ -1195,6 +1195,10 @@ Namespace My.Sys.Forms
 				If (g_darkModeSupported) Then
 					
 					AllowDarkModeForWindow(Message.hWnd, g_darkModeEnabled)
+					Dim As HWND TipHandle = TreeView_GetToolTips(Message.hWnd)
+					If TipHandle Then
+						If g_darkModeEnabled Then SetWindowTheme(TipHandle, "DarkMode_Explorer", nullptr) Else SetWindowTheme(TipHandle, NULL, NULL)
+					End If
 					
 					'Dim As HTHEME hTheme = OpenThemeData(nullptr, "ItemsView")
 					'If (hTheme) Then
@@ -1250,6 +1254,11 @@ Namespace My.Sys.Forms
 					Case NM_SETFOCUS
 					Case TVN_KEYDOWN
 					Case TVN_GETINFOTIP
+						Dim As NMTVGETINFOTIP Ptr InfoTip = Cast(NMTVGETINFOTIP Ptr, Message.lParam)
+						sn = Nodes.FindByHandle(InfoTip->hItem)
+						If FShowHint AndAlso sn <> 0 AndAlso InfoTip->pszText <> 0 AndAlso InfoTip->cchTextMax > 0 Then
+							If sn->Hint <> "" Then lstrcpyn(InfoTip->pszText, @(sn->Hint), InfoTip->cchTextMax)
+						End If
 					Case TVN_SINGLEEXPAND
 					Case TVN_SELCHANGING
 						sn = Nodes.FindByHandle(tvp->itemNew.hItem): If sn = 0 Then sn = SelectedNode
@@ -1260,7 +1269,6 @@ Namespace My.Sys.Forms
 						sn = Nodes.FindByHandle(tvp->itemNew.hItem): If sn = 0 Then sn = SelectedNode
 						If OnSelChanged AndAlso sn <> 0 Then OnSelChanged(*Designer, This, *sn)
 					Case TVN_GETDISPINFO
-					Case TVN_GETINFOTIP
 					Case TVN_SETDISPINFO
 					Case TVN_ITEMCHANGED
 					Case TVN_ITEMCHANGING
@@ -1400,7 +1408,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub TreeView.TreeView_RowActivated(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
+		Private Sub TreeView.TreeView_RowActivated Cdecl(tree_view As GtkTreeView Ptr, path As GtkTreePath Ptr, column As GtkTreeViewColumn Ptr, user_data As Any Ptr)
 			Dim As TreeView Ptr tv = Cast(Any Ptr, user_data)
 			If tv Then
 				Dim As GtkTreeModel Ptr model
@@ -1413,7 +1421,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TreeView.TreeView_SelectionChanged(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
+		Private Sub TreeView.TreeView_SelectionChanged Cdecl(selection As GtkTreeSelection Ptr, user_data As Any Ptr)
 			Dim As TreeView Ptr tv = Cast(Any Ptr, user_data)
 			If tv Then
 				Dim As GtkTreeIter iter
@@ -1510,25 +1518,25 @@ Namespace My.Sys.Forms
 		End Sub
 
 		#ifdef __USE_GTK4__
-			Private Sub TreeView.TreeView_DragFinished(drag As GdkDrag Ptr, user_data As Any Ptr)
+			Private Sub TreeView.TreeView_DragFinished Cdecl(drag As GdkDrag Ptr, user_data As Any Ptr)
 				Cast(TreeView Ptr, user_data)->EndNodeDrag()
 			End Sub
 
-			Private Sub TreeView.TreeView_DragCancel(drag As GdkDrag Ptr, reason As Long, user_data As Any Ptr)
+			Private Sub TreeView.TreeView_DragCancel Cdecl(drag As GdkDrag Ptr, reason As Long, user_data As Any Ptr)
 				Cast(TreeView Ptr, user_data)->EndNodeDrag()
 			End Sub
 		#else
-			Private Sub TreeView.TreeView_DragDataGet(widget As GtkWidget Ptr, context As GdkDragContext Ptr, seldata As GtkSelectionData Ptr, info As guint, time_ As guint, user_data As Any Ptr)
+			Private Sub TreeView.TreeView_DragDataGet Cdecl(widget As GtkWidget Ptr, context As GdkDragContext Ptr, seldata As GtkSelectionData Ptr, info As guint, time_ As guint, user_data As Any Ptr)
 				Dim As String TextUtf8 = ToUtf8(Cast(TreeView Ptr, user_data)->FDragText)
 				gtk_selection_data_set_text(seldata, StrPtr(TextUtf8), Len(TextUtf8))
 			End Sub
 
-			Private Sub TreeView.TreeView_DragEnd(widget As GtkWidget Ptr, context As GdkDragContext Ptr, user_data As Any Ptr)
+			Private Sub TreeView.TreeView_DragEnd Cdecl(widget As GtkWidget Ptr, context As GdkDragContext Ptr, user_data As Any Ptr)
 				Cast(TreeView Ptr, user_data)->EndNodeDrag()
 			End Sub
 		#endif
 
-		Private Function TreeView.TreeView_ButtonRelease(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As Boolean
+		Private Function TreeView.TreeView_ButtonRelease Cdecl(widget As GtkWidget Ptr, e As GdkEvent Ptr, user_data As Any Ptr) As gboolean
 			Dim As TreeView Ptr tv = user_data
 			Dim Message As Message
 			#ifdef __USE_GTK4__
@@ -1548,7 +1556,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function TreeView.TreeView_QueryTooltip(widget As GtkWidget Ptr, x As gint, y As gint, keyboard_mode As Boolean, tooltip As GtkTooltip Ptr, user_data As Any Ptr) As Boolean
+		Private Function TreeView.TreeView_QueryTooltip Cdecl(widget As GtkWidget Ptr, x As gint, y As gint, keyboard_mode As Boolean, tooltip As GtkTooltip Ptr, user_data As Any Ptr) As gboolean
 			Dim As TreeView Ptr tv = user_data
 			Dim As GtkTreeIter iter
 			Dim As GtkTreePath Ptr path
@@ -1566,7 +1574,7 @@ Namespace My.Sys.Forms
 			Return True
 		End Function
 		
-		Private Sub TreeView.Cell_Editing(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
+		Private Sub TreeView.Cell_Editing Cdecl(cell As GtkCellRenderer Ptr, editable As GtkCellEditable Ptr, path As Const gchar Ptr, user_data As Any Ptr)
 			Dim As TreeView Ptr tv = user_data
 			Dim As GtkTreeIter iter
 			Dim As GtkTreeModel Ptr model = gtk_tree_view_get_model(GTK_TREE_VIEW(tv->Handle))
@@ -1580,7 +1588,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TreeView.Cell_Edited(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
+		Private Sub TreeView.Cell_Edited Cdecl(renderer As GtkCellRendererText Ptr, path As gchar Ptr, new_text As gchar Ptr, user_data As Any Ptr)
 			Dim As TreeView Ptr tv = user_data
 			Dim As GtkTreeIter iter
 			Dim As GtkTreeModel Ptr model = gtk_tree_view_get_model(GTK_TREE_VIEW(tv->Handle))
@@ -1594,7 +1602,7 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Function TreeView.TestCollapseRow(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
+		Private Function TreeView.TestCollapseRow Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
 			Dim As TreeView Ptr tv = user_data
 			If tv Then
 				Dim bCancel As Boolean
@@ -1604,7 +1612,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function TreeView.TestExpandRow(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
+		Private Function TreeView.TestExpandRow Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
 			Dim As TreeView Ptr tv = user_data
 			If tv Then
 				Dim bCancel As Boolean
@@ -1614,7 +1622,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function TreeView.RowCollapsed(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
+		Private Function TreeView.RowCollapsed Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
 			Dim As TreeView Ptr tv = user_data
 			If tv Then
 				If tv->OnNodeCollapsed Then tv->OnNodeCollapsed(*tv->Designer, *tv, *tv->Nodes.FindByIterUser_Data(iter->user_data))
@@ -1622,7 +1630,7 @@ Namespace My.Sys.Forms
 			Return False
 		End Function
 		
-		Private Function TreeView.RowExpanded(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As Boolean
+		Private Function TreeView.RowExpanded Cdecl(tree_view As GtkTreeView Ptr, iter As GtkTreeIter Ptr, path As GtkTreePath Ptr, user_data As Any Ptr) As gboolean
 			Dim As TreeView Ptr tv = user_data
 			If tv Then
 				If tv->OnNodeExpanded Then tv->OnNodeExpanded(*tv->Designer, *tv, *tv->Nodes.FindByIterUser_Data(iter->user_data))
@@ -1693,7 +1701,7 @@ Namespace My.Sys.Forms
 				.ChildProc         = @WndProc
 				WLet(FClassAncestor, WC_TREEVIEW)
 				.ExStyle           = WS_EX_CLIENTEDGE
-				.Style             = WS_CHILD Or WS_VISIBLE Or TVS_HASLINES Or TVS_LINESATROOT Or TVS_HASBUTTONS
+				.Style             = WS_CHILD Or WS_VISIBLE Or TVS_HASLINES Or TVS_LINESATROOT Or TVS_HASBUTTONS Or TVS_INFOTIP
 				.BackColor       = GetSysColor(COLOR_WINDOW) 'David Change
 				FDefaultBackColor = .BackColor
 				.DoubleBuffered = True

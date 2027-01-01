@@ -162,7 +162,7 @@ Namespace My.Sys.Forms
 	#ifdef __USE_GTK__
 		'The scroll to the end once more when GTK has measured the lines and given its size to the text view (a text
 		'view which was just shown has no size yet)
-		Private Function TextBoxScrollEndIdle(ByVal user_data As gpointer) As gboolean
+		Private Function TextBoxScrollEndIdle Cdecl(ByVal user_data As gpointer) As gboolean
 			Dim As GtkWidget Ptr TV = user_data
 			If GTK_IS_TEXT_VIEW(TV) Then
 				Dim As GtkTextMark Ptr EndMark = gtk_text_buffer_get_mark(gtk_text_view_get_buffer(GTK_TEXT_VIEW(TV)), "mff-scroll-end")
@@ -1788,12 +1788,12 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub TextBox.Entry_Changed(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Entry_Changed Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If txt AndAlso txt->OnChange Then txt->OnChange(*txt->Designer, *txt)
 		End Sub
 		
-		Private Sub TextBox.TextBuffer_Changed(TextBuffer As GtkTextBuffer Ptr, user_data As Any Ptr)
+		Private Sub TextBox.TextBuffer_Changed Cdecl(TextBuffer As GtkTextBuffer Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If txt Then
 				If CInt(txt->FMaxLength > 0) AndAlso CInt(GTK_IS_TEXT_VIEW(txt->widget)) AndAlso CInt(Len(txt->Text) > txt->FMaxLength) Then
@@ -1804,58 +1804,58 @@ Namespace My.Sys.Forms
 			End If
 		End Sub
 		
-		Private Sub TextBox.Entry_Activate(entry As GtkEntry Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Entry_Activate Cdecl(entry As GtkEntry Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			Dim As Control Ptr btn = txt->GetForm()->FDefaultButton
 			If txt->OnActivate Then txt->OnActivate(*txt->Designer, *txt)
 			If btn AndAlso btn->OnClick Then btn->OnClick(*btn->Designer, *btn)
 		End Sub
 		
-		Private Function TextBox.Entry_FocusInEvent(widget As GtkWidget Ptr, Event As GdkEventFocus Ptr, user_data As Any Ptr) As Boolean
+		Private Function TextBox.Entry_FocusInEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventFocus Ptr, user_data As Any Ptr) As gboolean
 			Dim As TextBox Ptr txt = user_data
 			If txt AndAlso txt->OnGotFocus Then txt->OnGotFocus(*txt->Designer, *txt)
 			Return False
 		End Function
 		
-		Private Function TextBox.Entry_FocusOutEvent(widget As GtkWidget Ptr, Event As GdkEventFocus Ptr, user_data As Any Ptr) As Boolean
+		Private Function TextBox.Entry_FocusOutEvent Cdecl(widget As GtkWidget Ptr, Event As GdkEventFocus Ptr, user_data As Any Ptr) As gboolean
 			Dim As TextBox Ptr txt = user_data
 			If txt AndAlso txt->OnLostFocus Then txt->OnLostFocus(*txt->Designer, *txt)
 			Return False
 		End Function
 		
-		Private Sub TextBox.Entry_CopyClipboard(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Entry_CopyClipboard Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If txt AndAlso txt->OnCopy Then txt->OnCopy(*txt->Designer, *txt)
 		End Sub
 		
-		Private Sub TextBox.Entry_CutClipboard(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Entry_CutClipboard Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If txt AndAlso txt->OnCut Then txt->OnCut(*txt->Designer, *txt)
 		End Sub
 		
-		Private Sub TextBox.Entry_PasteClipboard(widget As GtkWidget Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Entry_PasteClipboard Cdecl(widget As GtkWidget Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			Dim Action As Integer = 1
 			If txt AndAlso txt->OnPaste Then txt->OnPaste(*txt->Designer, *txt, Action)
 		End Sub
 		
-		Private Sub TextBox.TextView_SetScrollAdjustments(textview As GtkTextView Ptr, arg1 As GtkAdjustment Ptr, arg2 As GtkAdjustment Ptr, user_data As Any Ptr)
+		Private Sub TextBox.TextView_SetScrollAdjustments Cdecl(textview As GtkTextView Ptr, arg1 As GtkAdjustment Ptr, arg2 As GtkAdjustment Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If GTK_IS_WIDGET(arg1) Then g_signal_connect(arg1, "value-changed", G_CALLBACK(@Adjustment_ValueChanged), txt)
 			If GTK_IS_WIDGET(arg2) Then g_signal_connect(arg2, "value-changed", G_CALLBACK(@Adjustment_ValueChanged), txt)
 		End Sub
 		
-		Private Sub TextBox.Adjustment_ValueChanged(adjustment As GtkAdjustment Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Adjustment_ValueChanged Cdecl(adjustment As GtkAdjustment Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If txt AndAlso txt->OnScroll Then txt->OnScroll(*txt->Designer, *txt)
 		End Sub
 		
-		Private Sub TextBox.Preedit_Changed(self As GtkWidget Ptr, preedit As gchar Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Preedit_Changed Cdecl(self As GtkWidget Ptr, preedit As gchar Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If txt AndAlso txt->OnUpdate Then txt->OnUpdate(*txt->Designer, *txt, WStr(*preedit))
 		End Sub
 		
-		Private Sub TextBox.Entry_InsertText(self As GtkEditable Ptr, new_text As gchar Ptr, new_text_length As gint, position As gint Ptr, user_data As Any Ptr)
+		Private Sub TextBox.Entry_InsertText Cdecl(self As GtkEditable Ptr, new_text As gchar Ptr, new_text_length As gint, position As gint Ptr, user_data As Any Ptr)
 			Dim As TextBox Ptr txt = user_data
 			If txt->CharCase <> ecNone Then
 				g_signal_handlers_block_by_func(G_OBJECT (self), G_CALLBACK(@Entry_InsertText), user_data)

@@ -266,7 +266,7 @@ Namespace My.Sys.Forms
 	End Operator
 	
 	#ifdef __USE_GTK__
-		Private Sub VScrollBar.Range_ValueChanged(range As GtkRange Ptr, user_data As Any Ptr)
+		Private Sub VScrollBar.Range_ValueChanged Cdecl(range As GtkRange Ptr, user_data As Any Ptr)
 			Dim As VScrollBar Ptr scr = user_data
 			#ifdef __USE_GTK4__
 				If scr->OnScroll Then scr->OnScroll(*scr->Designer, *scr, gtk4compat_range_get_value(range))

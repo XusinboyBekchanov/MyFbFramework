@@ -20,7 +20,7 @@ Private:
 		Declare Static Function PrintHookProc(hWnd As HWND, uMsg As UINT, wParam As WPARAM, lParam As LPARAM) As LRESULT
 	#elseif defined(__USE_GTK__)
 		FAccepted As Boolean
-		Declare Static Sub BeginPrint(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, user_data As gpointer)
+		Declare Static Sub BeginPrint Cdecl(op As GtkPrintOperation Ptr, context As GtkPrintContext Ptr, user_data As gpointer)
 	#endif
 Public:
 	Width As Integer                                    ' Not used

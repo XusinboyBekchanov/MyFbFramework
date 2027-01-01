@@ -38,7 +38,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsAllocated(ByRef Sender As Control)
 		#elseif defined(__USE_GTK__)
-			Declare Static Sub SpinButton_ValueChanged(self As GtkSpinButton Ptr, user_data As Any Ptr)
+			Declare Static Sub SpinButton_ValueChanged Cdecl(self As GtkSpinButton Ptr, user_data As Any Ptr)
 		#endif
 	Protected:
 		As UpDown UpDownControl
