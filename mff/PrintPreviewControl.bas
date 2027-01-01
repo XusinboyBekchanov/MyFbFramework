@@ -650,7 +650,7 @@ Namespace My.Sys.Forms
 		Canvas.Ctrl = @This
 		DefaultDocument.Name = "DefaultDocument"
 		Document = @DefaultDocument
-		FOrientation = PrinterOrientation.poPortait
+		FOrientation = PrinterOrientation.poPortrait
 		'Dim As UString DefaultPrinter = Document.PrinterSettings.GetDefaultPrinterDriver
 		'If DefaultPrinter > "" Then
 		'	This.PrinterName = DefaultPrinter

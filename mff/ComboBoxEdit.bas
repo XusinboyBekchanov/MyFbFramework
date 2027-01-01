@@ -564,7 +564,7 @@ Namespace My.Sys.Forms
 						If .FItemIndex <> -1 Then SetSelectedIndex(.FHandle, .FItemIndex)
 					#endif
 					#ifdef __USE_WINAPI__
-						.GetChilds
+						.GetChildren
 						If .Style <> cbOwnerDrawVariable AndAlso .FItemHeight <> 0 Then
 							.Perform(CB_SETITEMHEIGHT, 0, .ScaleY(.FItemHeight))
 						End If
@@ -587,7 +587,7 @@ Namespace My.Sys.Forms
 		End Sub
 	#endif
 	
-	Private Sub ComboBoxEdit.GetChilds
+	Private Sub ComboBoxEdit.GetChildren
 		#ifdef __USE_WINAPI__
 			Dim As HWND Child
 			FEditHandle = 0
@@ -646,7 +646,7 @@ Namespace My.Sys.Forms
 			If Style = cbDropDown OrElse Style = cbSimple Then
 				Dim As HWND txtHandle = FEditHandle
 				If txtHandle = 0 OrElse Not IsWindow(txtHandle) Then
-					GetChilds
+					GetChildren
 					txtHandle = FEditHandle
 				End If
 				If txtHandle <> 0 AndAlso IsWindow(txtHandle) Then

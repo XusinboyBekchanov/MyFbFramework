@@ -2429,16 +2429,16 @@ Namespace My.Sys.Forms
 		Private Sub Grid.WndProc(ByRef Message As Message)
 		End Sub
 		
-		Private Sub Grid.DrawRect(tDc As HDC, R As Rect, FillColor As Integer = -1, tSelctionRow As Integer = -1, tSelctionCol As Integer = -1)
-			Static As HBRUSH BSelction
+		Private Sub Grid.DrawRect(tDc As HDC, R As Rect, FillColor As Integer = -1, tSelectionRow As Integer = -1, tSelectionCol As Integer = -1)
+			Static As HBRUSH BSelection
 			Static As HBRUSH BCellBack
 			Static As Integer FillColorSave
-			If tSelctionRow = FRow AndAlso (FFullRowSelect OrElse (tSelctionCol = FCol)) Then
-				If BSelction Then DeleteObject BSelction
-				BSelction = CreateSolidBrush(IIf(tSelctionCol = FCol, FGridColorEditBack, FGridColorSelected))
-				FillRect tDc, @R, BSelction
+			If tSelectionRow = FRow AndAlso (FFullRowSelect OrElse (tSelectionCol = FCol)) Then
+				If BSelection Then DeleteObject BSelection
+				BSelection = CreateSolidBrush(IIf(tSelectionCol = FCol, FGridColorEditBack, FGridColorSelected))
+				FillRect tDc, @R, BSelection
 			Else
-				Dim As Integer TextColorBK, TextColorCol = Columns.Column(tSelctionCol)->BackColor
+				Dim As Integer TextColorBK, TextColorCol = Columns.Column(tSelectionCol)->BackColor
 				TextColorBK = IIf(FillColor <> -1, FillColor, IIf(TextColorCol = -1, This.BackColor, TextColorCol))
 				If TextColorBK  <> FillColorSave  Then
 					If BCellBack Then DeleteObject BCellBack

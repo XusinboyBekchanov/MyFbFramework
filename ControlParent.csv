@@ -17,9 +17,9 @@ GridRows	GridData
 GridRows	GridData
 HeaderSection	Header
 HTTPRequest	HTTPConnection
-HTTPResponce	HTTPConnection
+HTTPResponse	HTTPConnection
 HTTPServerRequest	HTTPServer
-HTTPServerResponce	HTTPServer
+HTTPServerResponse	HTTPServer
 List	LinkLabel
 ListItems	ListControl
 ListViewColumn	ListView

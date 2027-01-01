@@ -8,13 +8,15 @@ Namespace My.Sys.Forms
 		ResourceAddress As String
 		Body As String
 	End Type
-	Type HTTPResponce
+	Type HTTPResponse
 		Headers As String
 		StatusCode As Integer
 		Body As String
 		BodyFileName As String
 		Reason As String
 	End Type
+	'The old misspelled name, kept for existing programs
+	Type HTTPResponce As HTTPResponse
 	
 	'Provides a class for sending HTTP requests and receiving HTTP responses from a resource identified by a URI (Windows, Linux, Web).
 	Type HTTPConnection Extends Component
@@ -42,11 +44,11 @@ Namespace My.Sys.Forms
 		As String Host = "127.0.0.1"
 		As Integer Timeout = 3000
 		'Get response content and HTTP status code.
-		Declare Sub CallMethod(HTTPMethod As String, ByRef Request As HTTPRequest, ByRef Responce As HTTPResponce)
+		Declare Sub CallMethod(HTTPMethod As String, ByRef Request As HTTPRequest, ByRef Response As HTTPResponse)
 		Declare Constructor
 		Declare Destructor
 		OnReceive  As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As HTTPConnection, ByRef Request As HTTPRequest, ByRef Buffer As String)
-		OnComplete As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As HTTPConnection, ByRef Request As HTTPRequest, ByRef Responce As HTTPResponce)
+		OnComplete As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As HTTPConnection, ByRef Request As HTTPRequest, ByRef Response As HTTPResponse)
 	End Type
 End Namespace
 

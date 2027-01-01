@@ -14,13 +14,17 @@
 	#include once "win/winspool.bi"
 #endif
 
+'The old misspelled names, kept for existing programs
+#define poPortait poPortrait
+#define ppsLEGALr ppsLEGAL
+
 Namespace My.Sys.ComponentModel
 	Private Enum PrinterOrientation
 		#ifdef __USE_WINAPI__
-			poPortait =DMORIENT_PORTRAIT
+			poPortrait =DMORIENT_PORTRAIT
 			poLandscape=DMORIENT_LANDSCAPE
 		#else
-			poPortait
+			poPortrait
 			poLandscape
 		#endif
 	End Enum
@@ -48,7 +52,7 @@ Namespace My.Sys.ComponentModel
 	Private Enum PrinterPaperSize
 		#ifdef __USE_WINAPI__
 			ppsLetter=DMPAPER_LETTER	'Letter, 8 1/2- by 11-inches
-			ppsLEGALr=DMPAPER_LEGAL	'Legal, 8 1/2- by 14-inches
+			ppsLEGAL=DMPAPER_LEGAL	'Legal, 8 1/2- by 14-inches
 			ppsA4=DMPAPER_A4	'A4 Sheet, 210- by 297-millimeters
 			ppsCSHEET=DMPAPER_CSHEET	'C Sheet, 17- by 22-inches
 			ppsDSHEET=DMPAPER_DSHEET	'D Sheet, 22- by 34-inches
@@ -90,7 +94,7 @@ Namespace My.Sys.ComponentModel
 			'ppsLetter=DMPAPER_FANFOLD_LGL_GERMAN	'German Legal Fanfold, 8 1/2- by 13-inches
 		#else
 			ppsLetter	'Letter, 8 1/2- by 11-inches
-			ppsLEGALr	'Legal, 8 1/2- by 14-inches
+			ppsLEGAL	'Legal, 8 1/2- by 14-inches
 			ppsA4	'A4 Sheet, 210- by 297-millimeters
 			ppsCSHEET	'C Sheet, 17- by 22-inches
 			ppsDSHEET	'D Sheet, 22- by 34-inches
@@ -210,7 +214,7 @@ Namespace My.Sys.ComponentModel
 		Declare Function GetDefaultPrinterDriver () As String
 		Declare Function GetDefaultPrinterPort () As String
 		Declare Sub ShowPrinterProperties()
-		Declare Sub UpdateMargeins()
+		Declare Sub UpdateMargins()
 	Public:
 		#ifndef ReadProperty_Off
 			Declare Function ReadProperty(PropertyName As String) As Any Ptr

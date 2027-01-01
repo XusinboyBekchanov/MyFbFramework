@@ -29,6 +29,11 @@
 	#define G_PI 3.1415926
 #endif
 
+'The old misspelled names, kept for existing programs
+#define cmWithness cmWhiteness
+#define PolyBeizer PolyBezier
+#define PolyBeizerTo PolyBezierTo
+
 Namespace My.Sys.Drawing
 	#define QCanvas(__Ptr__) (*Cast(Canvas Ptr, __Ptr__))
 	
@@ -83,7 +88,7 @@ Namespace My.Sys.Drawing
 			cmSrcErase    = SRCERASE
 			cmSrcInvert   = SRCINVERT
 			cmSrcPaint    = SRCPAINT
-			cmWithness    = WHITENESS
+			cmWhiteness   = WHITENESS
 		End Enum
 		
 		Private Enum BrushFillMode
@@ -111,7 +116,7 @@ Namespace My.Sys.Drawing
 			cmSrcErase
 			cmSrcInvert
 			cmSrcPaint
-			cmWithness
+			cmWhiteness
 		End Enum
 		
 		Private Enum BrushFillMode
@@ -269,8 +274,8 @@ Namespace My.Sys.Drawing
 		Declare Sub Chord(x As Double, y As Double, x1 As Double, y1 As Double, nXRadial1 As Double, nYRadial1 As Double, nXRadial2 As Double, nYRadial2 As Double)
 		Declare Sub Polyline(Points() As Point, Count As Long)
 		Declare Sub PolylineTo(Points() As Point, Count As Long)
-		Declare Sub PolyBeizer(Points() As Point, Count As Long)
-		Declare Sub PolyBeizerTo(Points() As Point, Count As Long)
+		Declare Sub PolyBezier(Points() As Point, Count As Long)
+		Declare Sub PolyBezierTo(Points() As Point, Count As Long)
 		'Path-based drawing for complex shapes. All Path* methods work in device (physical)
 		'pixels without applying the Canvas scale transform, so a control that already
 		'scales its geometry (like Chart) can feed its coordinates in directly.

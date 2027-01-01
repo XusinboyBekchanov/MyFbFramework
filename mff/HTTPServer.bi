@@ -84,13 +84,15 @@ Namespace My.Sys.Forms
 		RelativeURL As String
 		Body As String
 	End Type
-	Type HTTPServerResponce
+	Type HTTPServerResponse
 		Headers As String
 		StatusCode As Integer
 		Body As String
 		BodyFileName As String
 		Reason As String
 	End Type
+	'The old misspelled name, kept for existing programs
+	Type HTTPServerResponce As HTTPServerResponse
 	
 	Type CLIENT
 		#ifdef __MFF_HTTPSERVER_SOCKETS__
@@ -136,7 +138,7 @@ Namespace My.Sys.Forms
 		Declare Function Run() As Integer
 		Declare Constructor
 		Declare Destructor
-		OnReceive As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As HTTPServer, ByRef Request As HTTPServerRequest, ByRef Responce As HTTPServerResponce)
+		OnReceive As Sub(ByRef Designer As My.Sys.Object, ByRef Sender As HTTPServer, ByRef Request As HTTPServerRequest, ByRef Response As HTTPServerResponse)
 	End Type
 End Namespace
 

@@ -219,16 +219,16 @@ Namespace My.Sys.Forms
 					ContentLength = 0
 					
 					' prepare response
-					Dim As HTTPServerResponce Responce
-					Dim As String  stReponseHeader
+					Dim As HTTPServerResponse Response
+					Dim As String  stResponseHeader
 					Dim As Integer FileLength = 0
 					Print Request.HTTPMethod, stPath
-					Responce.BodyFileName = stPath
+					Response.BodyFileName = stPath
 					If Request.HTTPMethod = "POST" Then
-						stReponseHeader = "HTTP/1.1 200 OK" '& stNL & stNL
-						'Responce.Headers = stReponseHeader
-						Responce.StatusCode = 200
-						Responce.Reason = "OK"
+						stResponseHeader = "HTTP/1.1 200 OK" '& stNL & stNL
+						'Response.Headers = stResponseHeader
+						Response.StatusCode = 200
+						Response.Reason = "OK"
 					Else
 						' read requested file from disk (no mutex, thanx to Zerospeed)
 						'A missing file is 404 (the page errors/404.html of the program if it has one), a file which can
@@ -244,71 +244,71 @@ Namespace My.Sys.Forms
 							If Open( stPath For Binary Access Read Shared As #FileHandle ) <> 0 Then ErrorCode = 403
 						End If
 						If ErrorCode <> 0 Then
-							Responce.StatusCode = ErrorCode
-							Responce.Reason = IIf(ErrorCode = 404, "Not Found", "Forbidden")
+							Response.StatusCode = ErrorCode
+							Response.Reason = IIf(ErrorCode = 404, "Not Found", "Forbidden")
 							Dim As String ErrorPage = ExePath + "/errors/" & ErrorCode & ".html"
 							FileHandle = FreeFile
 							If Dir(ErrorPage) <> "" AndAlso Open(ErrorPage For Binary Access Read Shared As #FileHandle) = 0 Then
-								Responce.Body = Space(LOF(FileHandle))
-								If Len(Responce.Body) Then Get #FileHandle, , Responce.Body
+								Response.Body = Space(LOF(FileHandle))
+								If Len(Response.Body) Then Get #FileHandle, , Response.Body
 								Close #FileHandle
-								stReponseHeader = "Content-Type: text/html; charset=utf-8"
+								stResponseHeader = "Content-Type: text/html; charset=utf-8"
 							Else
-								Responce.Body = ErrorCode & " " & Responce.Reason & ": " & URLPath
-								stReponseHeader = "Content-Type: text/plain; charset=utf-8"
+								Response.Body = ErrorCode & " " & Response.Reason & ": " & URLPath
+								stResponseHeader = "Content-Type: text/plain; charset=utf-8"
 							End If
-							FileLength = Len(Responce.Body)
-							Responce.Headers = stReponseHeader & stNL & "Content-Length: " & FileLength & stNL & "Connection: close"
-							Responce.BodyFileName = stPath
+							FileLength = Len(Response.Body)
+							Response.Headers = stResponseHeader & stNL & "Content-Length: " & FileLength & stNL & "Connection: close"
+							Response.BodyFileName = stPath
 						Else
 							FileLength = LOF(FileHandle)    'file len
 							If FileLength <> 0 Then
 								'ReDim FileBuffer(FileLength) As Byte
-								Responce.Body = Space(FileLength)
-								Get #FileHandle, , Responce.Body 'FileBuffer()
+								Response.Body = Space(FileLength)
+								Get #FileHandle, , Response.Body 'FileBuffer()
 							End If
 							Close #FileHandle
-							'stReponseHeader = "HTTP/1.1 200 OK" & stNL
+							'stResponseHeader = "HTTP/1.1 200 OK" & stNL
 							'no-cache: a rebuilt page (the .js, .wasm and .data of a WebAssembly program) is loaded again
-							stReponseHeader = "Cache-Control: no-cache" & stNL
-							stReponseHeader += "Content-Type: " & ContentTypeOf(stPath) & stNL
-							stReponseHeader += "Content-Length: " & Str(FileLength) & stNL
-							stReponseHeader += "Connection: close"
-							Responce.Headers = stReponseHeader
-							Responce.StatusCode = 200
-							Responce.Reason = "OK"
+							stResponseHeader = "Cache-Control: no-cache" & stNL
+							stResponseHeader += "Content-Type: " & ContentTypeOf(stPath) & stNL
+							stResponseHeader += "Content-Length: " & Str(FileLength) & stNL
+							stResponseHeader += "Connection: close"
+							Response.Headers = stResponseHeader
+							Response.StatusCode = 200
+							Response.Reason = "OK"
 						End If
 						MutexUnlock(Cast(HTTPServer Ptr, client->server)->filemutex)
 					End If
-					If Cast(HTTPServer Ptr, client->server)->OnReceive Then Cast(HTTPServer Ptr, client->server)->OnReceive(* (Cast(HTTPServer Ptr, client->server)->Designer), *Cast(HTTPServer Ptr, client->server), Request, Responce)
-					If Responce.BodyFileName <> stPath Then
-						stPath = Responce.BodyFileName
+					If Cast(HTTPServer Ptr, client->server)->OnReceive Then Cast(HTTPServer Ptr, client->server)->OnReceive(* (Cast(HTTPServer Ptr, client->server)->Designer), *Cast(HTTPServer Ptr, client->server), Request, Response)
+					If Response.BodyFileName <> stPath Then
+						stPath = Response.BodyFileName
 						MutexLock(Cast(HTTPServer Ptr, client->server)->filemutex)
 						FileHandle = FreeFile
 						If Open( stPath For Binary Access Read Shared As #FileHandle ) <> 0 Then
-							'Responce.Headers = "HTTP/1.1 403 Forbbiden" & stNL & stNL
-							Responce.StatusCode = 403
-							Responce.BodyFileName = ExePath + "/errors/403.html"
-							Responce.Reason = "Forbbiden"
+							'Response.Headers = "HTTP/1.1 403 Forbidden" & stNL & stNL
+							Response.StatusCode = 403
+							Response.BodyFileName = ExePath + "/errors/403.html"
+							Response.Reason = "Forbidden"
 						Else
 							FileLength = LOF(FileHandle)    'file len
 							If FileLength <> 0 Then
 								'ReDim FileBuffer(FileLength) As Byte
-								Get #FileHandle, , Responce.Body 'FileBuffer()
+								Get #FileHandle, , Response.Body 'FileBuffer()
 							End If
 							Close #FileHandle
 						End If
 						MutexUnlock(Cast(HTTPServer Ptr, client->server)->filemutex)
 					ElseIf Request.HTTPMethod = "POST" Then
-						FileLength = Len(Responce.Body)
+						FileLength = Len(Response.Body)
 					End If
-					If Responce.Headers = "" Then
-						stReponseHeader = "HTTP/1.1 " & Trim(Str(Responce.StatusCode)) & " " & Responce.Reason & stNL & stNL
+					If Response.Headers = "" Then
+						stResponseHeader = "HTTP/1.1 " & Trim(Str(Response.StatusCode)) & " " & Response.Reason & stNL & stNL
 					Else
-						stReponseHeader = "HTTP/1.1 " & Trim(Str(Responce.StatusCode)) & " " & Responce.Reason & stNL & Responce.Headers & stNL & stNL
+						stResponseHeader = "HTTP/1.1 " & Trim(Str(Response.StatusCode)) & " " & Response.Reason & stNL & Response.Headers & stNL & stNL
 					End If
 					'the response header and the data in one buffer (a big file, like a .wasm, is not copied byte by byte)
-					Dim As String SendData = stReponseHeader & .Left(Responce.Body, FileLength)
+					Dim As String SendData = stResponseHeader & .Left(Response.Body, FileLength)
 					Dim As Integer SendBufferLen = Len(SendData)
 					'send response
 					Dim As Byte Ptr sendptr

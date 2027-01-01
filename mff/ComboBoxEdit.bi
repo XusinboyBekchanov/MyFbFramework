@@ -39,7 +39,7 @@ Namespace My.Sys.Forms
 		FSelColor         As Integer
 		ASortStyle(2)     As Integer
 		AIntegralHeight(2) As Integer
-		Declare Sub GetChilds
+		Declare Sub GetChildren
 	Protected:
 		AStyle(5)         As Integer
 		FDropDownCount    As Integer

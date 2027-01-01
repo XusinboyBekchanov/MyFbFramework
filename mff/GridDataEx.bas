@@ -3580,7 +3580,7 @@ Namespace My.Sys.Forms
 			With *FPrintDoc
 				.Designer = @This
 				.DocumentName = IIf(Len(Title) > 0, Title, WStr("GridDataEx"))
-				.PrinterSettings.Orientation = IIf(Landscape, PrinterOrientation.poLandscape, PrinterOrientation.poPortait)
+				.PrinterSettings.Orientation = IIf(Landscape, PrinterOrientation.poLandscape, PrinterOrientation.poPortrait)
 				.OnPrintPage = @PrintDoc_PrintPage
 				.Repaint
 				.Print

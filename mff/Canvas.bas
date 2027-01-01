@@ -1911,7 +1911,7 @@ Namespace My.Sys.Drawing
 		If Not HandleSetted Then ReleaseDevice Handle_
 	End Sub
 	
-	Private Sub Canvas.PolyBeizer(Points() As Point, Count As Long)
+	Private Sub Canvas.PolyBezier(Points() As Point, Count As Long)
 		Dim As Any Ptr Handle_
 		If Not HandleSetted Then Handle_ = GetDevice
 		
@@ -1988,7 +1988,7 @@ Namespace My.Sys.Drawing
 		If Not HandleSetted Then ReleaseDevice Handle_
 	End Sub
 	
-	Private Sub Canvas.PolyBeizerTo(Points() As Point, Count As Long)
+	Private Sub Canvas.PolyBezierTo(Points() As Point, Count As Long)
 		Dim As Any Ptr Handle_
 		If Not HandleSetted Then Handle_ = GetDevice
 		#ifdef __USE_CAIRO__

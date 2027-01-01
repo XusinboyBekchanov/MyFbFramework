@@ -33,6 +33,9 @@ Const CONSOLE_BUFFER_MAXSIZE As Long = 8191 '缓冲区最大字符数
 #define clWhite                 7 '   &HFFFFFF   '   RGB(255, 255, 255)   '纯白
 #define clYellow                6 '   &H00FFFF   '   RGB(255, 255, 0)   '纯黄
 
+'The old misspelled name, kept for existing programs
+#define CursorVisable CursorVisible
+
 Private Type ConsoleType
 	'私有变量
 Private:
@@ -72,8 +75,8 @@ Public:
 	Declare Property CursorSize() As Long
 	Declare Property CursorSize(v As Long)
 	' Whether the cursor is visible
-	Declare Property CursorVisable() As Boolean
-	Declare Property CursorVisable(v As Boolean)
+	Declare Property CursorVisible() As Boolean
+	Declare Property CursorVisible(v As Boolean)
 	' Foreground color value range: 0 - 15
 	Declare Property ForeColor() As Integer
 	Declare Property ForeColor(v As Integer)
@@ -303,13 +306,13 @@ Private Property ConsoleType.CursorSize(v As Long)
 	SetConsoleCursorInfo m_StdOut, @tmp
 End Property
 
-Private Property ConsoleType.CursorVisable() As Boolean
+Private Property ConsoleType.CursorVisible() As Boolean
 	Dim tmp As CONSOLE_CURSOR_INFO
 	GetConsoleCursorInfo m_StdOut, @tmp
 	Return tmp.bVisible
 End Property
 
-Private Property ConsoleType.CursorVisable(v As Boolean)
+Private Property ConsoleType.CursorVisible(v As Boolean)
 	Dim tmp As CONSOLE_CURSOR_INFO
 	GetConsoleCursorInfo m_StdOut, @tmp
 	tmp.bVisible = v

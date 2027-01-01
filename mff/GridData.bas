@@ -1482,20 +1482,20 @@ Namespace My.Sys.Forms
 			End If
 			
 		End Sub
-		Private Sub GridData.DrawRect(tDc As hDC,R As Rect,FillColor As Integer = -1,tSelctionRow As Integer = -1,tSelctionCol As Integer = -1)
+		Private Sub GridData.DrawRect(tDc As hDC,R As Rect,FillColor As Integer = -1,tSelectionRow As Integer = -1,tSelectionCol As Integer = -1)
 			#ifdef __USE_WINAPI__
-				Static As HBRUSH BSelction
+				Static As HBRUSH BSelection
 				Static As HBRUSH BCellBack
 				Static As Integer FillColorSave
 				Dim As LPPOINT lppt
-				If tSelctionRow=mRow AndAlso mShowSelection Then
-					If BSelction Then DeleteObject BSelction
-					If tSelctionCol=mCol Then
-						BSelction=CreateSolidBrush(mGridColorEditBack)
+				If tSelectionRow=mRow AndAlso mShowSelection Then
+					If BSelection Then DeleteObject BSelection
+					If tSelectionCol=mCol Then
+						BSelection=CreateSolidBrush(mGridColorEditBack)
 					Else
-						BSelction=CreateSolidBrush(mGridColorSelected)
+						BSelection=CreateSolidBrush(mGridColorSelected)
 					End If
-					FillRect tDc,@R,BSelction
+					FillRect tDc,@R,BSelection
 				Else
 					If FillColor<>FillColorSave  Then
 						If BCellBack Then DeleteObject BCellBack

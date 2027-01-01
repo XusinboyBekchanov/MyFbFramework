@@ -57,7 +57,7 @@ Namespace My.Sys.Forms
 		FUseSSLExplicitlySet = True
 	End Property
 	
-	Private Sub HTTPConnection.CallMethod(HTTPMethod As String, ByRef Request As HTTPRequest, ByRef Responce As HTTPResponce)
+	Private Sub HTTPConnection.CallMethod(HTTPMethod As String, ByRef Request As HTTPRequest, ByRef Response As HTTPResponse)
 		FAbort = False
 		Dim As Integer RequestPort = IIf(Port = 0, IIf(UseSSL, 443, 80), Port)
 		#ifdef __USE_WASM__
@@ -67,10 +67,10 @@ Namespace My.Sys.Forms
 			Dim ptr_ As ZString Ptr = SendHTTPRequest(URL, HTTPMethod, Request.Body)
 			Var Pos1 = InStr(*ptr_, ":")
 			If Pos1 > 0 Then
-				Responce.StatusCode = Val(.Left(*ptr_, Pos1 - 1))
-				Responce.Body = Mid(*ptr_, Pos1 + 1)
+				Response.StatusCode = Val(.Left(*ptr_, Pos1 - 1))
+				Response.Body = Mid(*ptr_, Pos1 + 1)
 			Else
-				Responce.Body = *ptr_
+				Response.Body = *ptr_
 			End If
 			FreePtr(ptr_)
 		#elseif defined(__USE_WINAPI__)
@@ -81,10 +81,10 @@ Namespace My.Sys.Forms
 			
 			hSession = InternetOpen("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36", INTERNET_OPEN_TYPE_DIRECT, "", "", 0)
 			If hSession = 0 Then
-				Responce.StatusCode= 405
-				Responce.Body = "{""Error"":{""Message"":""FAILED To Open Internet session"",""code"":405}}"
-				If OnReceive Then OnReceive(*Designer, This, Request, Responce.Body)
-				If OnComplete Then OnComplete(*Designer, This, Request, Responce)
+				Response.StatusCode= 405
+				Response.Body = "{""Error"":{""Message"":""FAILED To Open Internet session"",""code"":405}}"
+				If OnReceive Then OnReceive(*Designer, This, Request, Response.Body)
+				If OnComplete Then OnComplete(*Designer, This, Request, Response)
 				Return
 			End If
 			'CONNECT_TIMEOUT
@@ -97,10 +97,10 @@ Namespace My.Sys.Forms
 			'hConnect = InternetOpenUrl(hSession, IIf(UseSSL, "https", "http") & "://" & Host & IIf((UseSSL AndAlso RequestPort = 443) OrElse (UseSSL = False AndAlso RequestPort = 80), "", ":" & Trim(Str(RequestPort))), "", 0, INTERNET_FLAG_RELOAD, 0)
 			hConnect = InternetConnect(hSession, Host, RequestPort, NULL, NULL, INTERNET_SERVICE_HTTP, 0, 0)
 			If hConnect = 0 Then
-				Responce.StatusCode= 406
-				Responce.Body = "{""error"":{""message"":""Failed to open URL"",""code"":406}}"
-				If OnReceive Then OnReceive(*Designer, This, Request, Responce.Body)
-				If OnComplete Then OnComplete(*Designer, This, Request, Responce)
+				Response.StatusCode= 406
+				Response.Body = "{""error"":{""message"":""Failed to open URL"",""code"":406}}"
+				If OnReceive Then OnReceive(*Designer, This, Request, Response.Body)
+				If OnComplete Then OnComplete(*Designer, This, Request, Response)
 				InternetCloseHandle(hSession)
 				Return
 			End If
@@ -109,10 +109,10 @@ Namespace My.Sys.Forms
 			If UseSSL Then dwFlags Or= INTERNET_FLAG_SECURE
 			hRequest = HttpOpenRequest(hConnect, HTTPMethod, "/" & Request.ResourceAddress, NULL, NULL, NULL, dwFlags, 0)
 			If hRequest = 0 Then
-				Responce.StatusCode= 407
-				Responce.Body = "{""error"":{""message"":""Failed to open request"",""code"":407}}"
-				If OnReceive Then OnReceive(*Designer, This, Request, Responce.Body)
-				If OnComplete Then OnComplete(*Designer, This, Request, Responce)
+				Response.StatusCode= 407
+				Response.Body = "{""error"":{""message"":""Failed to open request"",""code"":407}}"
+				If OnReceive Then OnReceive(*Designer, This, Request, Response.Body)
+				If OnComplete Then OnComplete(*Designer, This, Request, Response)
 				InternetCloseHandle(hConnect)
 				InternetCloseHandle(hSession)
 				Return
@@ -128,10 +128,10 @@ Namespace My.Sys.Forms
 			Loop
 			
 			If retryCount >= 3 Then
-				Responce.StatusCode= 408
-				Responce.Body = "{""error"":{""message"":""Failed to send request after 3 attempts (Error: " &  GetLastError() & ")"", ""code"": 408}}"
-				If OnReceive Then OnReceive(*Designer, This, Request, Responce.Body)
-				If OnComplete Then OnComplete(*Designer, This, Request, Responce)
+				Response.StatusCode= 408
+				Response.Body = "{""error"":{""message"":""Failed to send request after 3 attempts (Error: " &  GetLastError() & ")"", ""code"": 408}}"
+				If OnReceive Then OnReceive(*Designer, This, Request, Response.Body)
+				If OnComplete Then OnComplete(*Designer, This, Request, Response)
 				InternetCloseHandle(hRequest)
 				InternetCloseHandle(hConnect)
 				InternetCloseHandle(hSession)
@@ -141,14 +141,14 @@ Namespace My.Sys.Forms
 			Dim As Integer statusCode
 			Dim As DWORD statusCodeSize = SizeOf(statusCode)
 			HttpQueryInfo(hRequest, HTTP_QUERY_STATUS_CODE Or HTTP_QUERY_FLAG_NUMBER, @statusCode, @statusCodeSize, 0)
-			Responce.StatusCode = statusCode
+			Response.StatusCode = statusCode
 			
 			Dim As DWORD responseHeadersSize = 0
 			HttpQueryInfo(hRequest, HTTP_QUERY_RAW_HEADERS_CRLF, 0, @responseHeadersSize, 0)
 			If responseHeadersSize > 0 Then
 				'Dim As ZString * 4096 responseHeadersBytes
 				'If HttpQueryInfo(hRequest, HTTP_QUERY_RAW_HEADERS_CRLF, @responseHeadersBytes, SizeOf(responseHeadersBytes), 0) Then
-				'	Responce.Headers = responseHeadersBytes
+				'	Response.Headers = responseHeadersBytes
 				'End If
 			End If
 			
@@ -167,11 +167,11 @@ Namespace My.Sys.Forms
 					FAbort = True
 					szBuffer = ""
 				End If
-				Responce.Body &= szBuffer '*BufferPtr
+				Response.Body &= szBuffer '*BufferPtr
 				If OnReceive Then OnReceive(*Designer, This, Request, szBuffer)
 			Loop While FAbort = False
 			_Deallocate(BufferPtr)
-			If OnComplete Then OnComplete(*Designer, This, Request, Responce)
+			If OnComplete Then OnComplete(*Designer, This, Request, Response)
 			InternetCloseHandle(hRequest)
 			InternetCloseHandle(hConnect)
 			InternetCloseHandle(hSession)
@@ -223,7 +223,7 @@ Namespace My.Sys.Forms
 				bytes_read = g_input_stream_read(inp, Cast(Any Ptr, StrPtr(buffer)), 1024, 0, 0)
 				If bytes_read > 0 Then
 					chunk = .Left(buffer, bytes_read)
-					Responce.Body &= chunk
+					Response.Body &= chunk
 					If OnReceive Then OnReceive(*Designer, This, Request, chunk)
 				End If
 			Loop Until bytes_read <= 0

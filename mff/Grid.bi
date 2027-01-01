@@ -287,7 +287,7 @@ Namespace My.Sys.Forms
 			Declare Static Sub WndProc(ByRef Message As Message)
 			Declare Static Sub HandleIsDestroyed(ByRef Sender As Control)
 			Declare Sub EditControlShow(ByVal tRow As Integer, ByVal tCol As Integer)
-			Declare Sub DrawRect(tDc As HDC, R As Rect, FillColor As Integer = -1, tSelctionRow As Integer = -1, tSelctionCol As Integer = -1)
+			Declare Sub DrawRect(tDc As HDC, R As Rect, FillColor As Integer = -1, tSelectionRow As Integer = -1, tSelectionCol As Integer = -1)
 		#endif
 		Declare Virtual Sub ProcessMessage(ByRef Message As Message)
 		#ifdef __USE_GTK__

@@ -523,7 +523,7 @@ Namespace My.Sys.ComponentModel
 			'hdc = CreateIC (ByVal NULL,   printerName, ByVal NULL, ByVal NULL)
 			hdc = GetDC(0)
 			If hdc = 0 Then Exit Property
-			If Orientation = PrinterOrientation.poPortait Then
+			If Orientation = PrinterOrientation.poPortrait Then
 				nResult = PageWidth
 			Else
 				nResult = PageLength
@@ -535,7 +535,7 @@ Namespace My.Sys.ComponentModel
 			'DeleteDC hdc
 		#else
 			' Screen pixels at 96 DPI, same as the WinAPI branch on a standard display
-			nResult = IIf(Orientation = PrinterOrientation.poPortait, PageWidth, PageLength) * 96 / 254
+			nResult = IIf(Orientation = PrinterOrientation.poPortrait, PageWidth, PageLength) * 96 / 254
 		#endif
 		Return nResult
 		'Return GetPrinterHorizontalResolution(printerName)
@@ -549,7 +549,7 @@ Namespace My.Sys.ComponentModel
 			'hdc = CreateIC (ByVal NULL,   printerName, ByVal NULL, ByVal NULL)
 			hdc = GetDC(0)
 			If hdc = 0 Then Exit Property
-			If Orientation = PrinterOrientation.poPortait Then
+			If Orientation = PrinterOrientation.poPortrait Then
 				nResult = PageLength
 			Else
 				nResult = PageWidth
@@ -560,7 +560,7 @@ Namespace My.Sys.ComponentModel
 			ReleaseDC 0, hdc
 			'DeleteDC hdc
 		#else
-			nResult = IIf(Orientation = PrinterOrientation.poPortait, PageLength, PageWidth) * 96 / 254
+			nResult = IIf(Orientation = PrinterOrientation.poPortrait, PageLength, PageWidth) * 96 / 254
 		#endif
 		Return nResult
 		'Return GetPrinterVerticalResolution(printerName)
@@ -596,7 +596,7 @@ Namespace My.Sys.ComponentModel
 				'Web and Android: the papers of Page Setup (PageSetupDialog.Execute), there is no list of the printer
 				Select Case m_PageSize
 				Case PrinterPaperSize.ppsA3: Return 2970
-				Case PrinterPaperSize.ppsLetter, PrinterPaperSize.ppsLEGALr: Return 2159
+				Case PrinterPaperSize.ppsLetter, PrinterPaperSize.ppsLEGAL: Return 2159
 				Case PrinterPaperSize.ppsTABLOID: Return 2794
 				Case PrinterPaperSize.ppsEXECUTIVE: Return 1842
 				Case PrinterPaperSize.ppsSTATEMENT: Return 1397
@@ -617,7 +617,7 @@ Namespace My.Sys.ComponentModel
 				Select Case m_PageSize
 				Case PrinterPaperSize.ppsA3: Return 4200
 				Case PrinterPaperSize.ppsLetter: Return 2794
-				Case PrinterPaperSize.ppsLEGALr: Return 3556
+				Case PrinterPaperSize.ppsLEGAL: Return 3556
 				Case PrinterPaperSize.ppsTABLOID: Return 4318
 				Case PrinterPaperSize.ppsEXECUTIVE: Return 2667
 				Case PrinterPaperSize.ppsSTATEMENT: Return 2159
@@ -872,7 +872,7 @@ Namespace My.Sys.ComponentModel
 	
 	
 	
-	Private Sub Printer.UpdateMargeins()
+	Private Sub Printer.UpdateMargins()
 		'x, y are measured from the left and top edges of the paper
 		'if x or y are omitted then last valuew, xLast, yLast are used
 		Dim As Long xc, yc, xm, leftNoPrn, rightNoPrn, topNoPrn, bottomNoPrn
@@ -1058,7 +1058,7 @@ Namespace My.Sys.ComponentModel
 			'Web and Android: there is no list of the printer (the printer is chosen in the print dialog of the browser or
 			'of the system when the document is printed): the papers of Page Setup, in tenths of a millimeter
 			Dim As PrinterPaperSize Kinds(6) = {PrinterPaperSize.ppsA4, PrinterPaperSize.ppsA3, PrinterPaperSize.ppsLetter, _
-				PrinterPaperSize.ppsLEGALr, PrinterPaperSize.ppsTABLOID, PrinterPaperSize.ppsEXECUTIVE, PrinterPaperSize.ppsSTATEMENT}
+				PrinterPaperSize.ppsLEGAL, PrinterPaperSize.ppsTABLOID, PrinterPaperSize.ppsEXECUTIVE, PrinterPaperSize.ppsSTATEMENT}
 			Dim As String Names(6) = {"A4", "A3", "Letter", "Legal", "Tabloid", "Executive", "Statement"}
 			Dim As Integer Widths(6) = {2100, 2970, 2159, 2159, 2794, 1842, 1397}
 			Dim As Integer Heights(6) = {2970, 4200, 2794, 3556, 4318, 2667, 2159}

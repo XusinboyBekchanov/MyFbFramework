@@ -13,7 +13,7 @@
 #if defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 	'The papers of the list: the kind and the size in millimeters (portrait)
 	Dim Shared As PrinterPaperSize PageSetupPapers(6) = {PrinterPaperSize.ppsA4, PrinterPaperSize.ppsA3, PrinterPaperSize.ppsLetter, _
-		PrinterPaperSize.ppsLEGALr, PrinterPaperSize.ppsTABLOID, PrinterPaperSize.ppsEXECUTIVE, PrinterPaperSize.ppsSTATEMENT}
+		PrinterPaperSize.ppsLEGAL, PrinterPaperSize.ppsTABLOID, PrinterPaperSize.ppsEXECUTIVE, PrinterPaperSize.ppsSTATEMENT}
 	Dim Shared As Single PageSetupPaperSizes(6, 1) = {{210, 297}, {297, 420}, {215.9, 279.4}, {215.9, 355.6}, {279.4, 431.8}, {184.2, 266.7}, {139.7, 215.9}}
 
 	Private Sub PageSetupDialog.AddLabel(ByRef lbl As Label, ByRef LabelCaption As WString, x As Integer, y As Integer, w As Integer)
@@ -89,7 +89,7 @@ Private Function PageSetupDialog.Execute() As Boolean
 		Select Case PaperSize
 		Case PrinterPaperSize.ppsA4: Paper = gtk_paper_size_new("iso_a4")
 		Case PrinterPaperSize.ppsLetter: Paper = gtk_paper_size_new("na_letter")
-		Case PrinterPaperSize.ppsLEGALr: Paper = gtk_paper_size_new("na_legal")
+		Case PrinterPaperSize.ppsLEGAL: Paper = gtk_paper_size_new("na_legal")
 		Case Else
 			If PaperWidth > 0 AndAlso PaperHeight > 0 Then
 				' Paper sizes are portrait, orientation is set separately
@@ -128,12 +128,12 @@ Private Function PageSetupDialog.Execute() As Boolean
 				Select Case *gtk_paper_size_get_name(NewPaper)
 				Case "iso_a4": PaperSize = PrinterPaperSize.ppsA4
 				Case "na_letter": PaperSize = PrinterPaperSize.ppsLetter
-				Case "na_legal": PaperSize = PrinterPaperSize.ppsLEGALr
+				Case "na_legal": PaperSize = PrinterPaperSize.ppsLEGAL
 				End Select
 				If gtk_page_setup_get_orientation(NewSetup) = GTK_PAGE_ORIENTATION_LANDSCAPE Then
 					Orientation = PrinterOrientation.poLandscape
 				Else
-					Orientation = PrinterOrientation.poPortait
+					Orientation = PrinterOrientation.poPortrait
 				End If
 				' Sizes with orientation applied, like ptPaperSize on WinAPI
 				PaperWidth = gtk_page_setup_get_paper_width(NewSetup, Unit_)
@@ -224,7 +224,7 @@ Private Function PageSetupDialog.Execute() As Boolean
 		If frmDialog.ShowModal(*pApp->MainForm) <> ModalResults.OK Then Return False
 		Dim As Integer Index = Max(0, Min(FPaperIndex, UBound(PageSetupPapers)))
 		PaperSize = PageSetupPapers(Index)
-		Orientation = IIf(FLandscape, PrinterOrientation.poLandscape, PrinterOrientation.poPortait)
+		Orientation = IIf(FLandscape, PrinterOrientation.poLandscape, PrinterOrientation.poPortrait)
 		'The sizes with the orientation like on GTK
 		PaperWidth = PageSetupPaperSizes(Index, IIf(FLandscape, 1, 0))
 		PaperHeight = PageSetupPaperSizes(Index, IIf(FLandscape, 0, 1))
@@ -239,7 +239,7 @@ End Function
 
 Private Constructor PageSetupDialog
 	WLet(FClassName, "PageSetupDialog")
-	Orientation = PrinterOrientation.poPortait
+	Orientation = PrinterOrientation.poPortrait
 	LeftMargin = 30
 	TopMargin = 20
 	RightMargin = 15

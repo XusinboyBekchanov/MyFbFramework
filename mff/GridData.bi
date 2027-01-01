@@ -405,7 +405,7 @@ Namespace My.Sys.Forms
 
 		#ifdef __USE_WINAPI__
 			Declare Sub EditControlShow(ByRef tComboColOld As Integer, ByVal tRow As Integer, ByVal tCol As Integer)
-			Declare Sub DrawRect(tDc As HDC, R As Rect, FillColor As Integer = -1, tSelctionRow As Integer = -1, tSelctionCol As Integer = -1)
+			Declare Sub DrawRect(tDc As HDC, R As Rect, FillColor As Integer = -1, tSelectionRow As Integer = -1, tSelectionCol As Integer = -1)
 			Declare Sub DrawLine(HDC As HDC, x1 As Integer, y1 As Integer, x2 As Integer, y2 As Integer, lColor As Integer, lWidth As Integer = 1, lLineType As Integer = PS_SOLID)
 			Declare Sub DrawSortArrow(DC As HDC, lX As Integer, lY As Integer, lWidth As Integer, lStep As Integer, nOrientation As SortStyle)
 			Declare Sub DrawHeaderItem(tDC As HDC, iCol As Integer, ByVal R As Rect)

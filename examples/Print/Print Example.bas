@@ -351,7 +351,7 @@ End Sub
 Private Sub Form1Type.cboOrientation_Selected(ByRef Sender As ComboBoxEdit, ItemIndex As Integer)
 	If ItemIndex = 0 Then
 	'	If FPageHeight < FPageWidth Then Swap FPageWidth, FPageHeight
-		PrintPreviewControl1.Orientation = PrinterOrientation.poPortait
+		PrintPreviewControl1.Orientation = PrinterOrientation.poPortrait
 	ElseIf ItemIndex = 1 Then
 	'	If FPageWidth < FPageHeight Then Swap FPageWidth, FPageHeight
 		PrintPreviewControl1.Orientation = PrinterOrientation.poLandscape
