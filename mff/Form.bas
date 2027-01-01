@@ -3428,6 +3428,7 @@ End Namespace
 				pApp->Instance = (*env)->CallObjectMethod(env, at, getApplication)
 				Instance = pApp->Instance
 				Activity = (*env)->NewGlobalRef(env, This_)
+				StartWaitingTimers
 				Dim As jobject res = CallObjectMethod(pApp->Instance, "android/content/Context", "getResources", "()Landroid/content/res/Resources;")
 				Dim As jobject displaymetrics = CallObjectMethod(res, "android/content/res/Resources", "getDisplayMetrics", "()Landroid/util/DisplayMetrics;")
 				Dim As jclass displaymetricsClass = (*env)->FindClass(env, "android/util/DisplayMetrics")

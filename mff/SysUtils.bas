@@ -398,14 +398,38 @@ End Namespace
 	End Sub
 
 	'Timers (TimerComponent); Id is the address of the TimerComponent
+	'The timers which were enabled before the activity was known (in the constructor of a form, a shared variable):
+	'StartWaitingTimers starts them
+	Dim Shared As Any Ptr WaitingTimers(Any)
+	Dim Shared As Integer WaitingIntervals(Any)
+
 	Sub StartTimer(Id As Any Ptr, ByVal Interval As Integer)
-		If env = 0 OrElse Activity = 0 OrElse Id = 0 Then Exit Sub
+		If Id = 0 Then Exit Sub
+		If env = 0 OrElse Activity = 0 Then
+			StopTimer Id
+			Dim As Integer n = UBound(WaitingTimers) + 1
+			ReDim Preserve WaitingTimers(n), WaitingIntervals(n)
+			WaitingTimers(n) = Id
+			WaitingIntervals(n) = Interval
+			Exit Sub
+		End If
 		(*env)->CallVoidMethod(env, Activity, ActivityMethodID("timerStart", "(JI)V"), CLngInt(CInt(Id)), Interval)
 	End Sub
 
 	Sub StopTimer(Id As Any Ptr)
-		If env = 0 OrElse Activity = 0 OrElse Id = 0 Then Exit Sub
+		If Id = 0 Then Exit Sub
+		For i As Integer = 0 To UBound(WaitingTimers)
+			If WaitingTimers(i) = Id Then WaitingTimers(i) = 0
+		Next
+		If env = 0 OrElse Activity = 0 Then Exit Sub
 		(*env)->CallVoidMethod(env, Activity, ActivityMethodID("timerStop", "(J)V"), CLngInt(CInt(Id)))
+	End Sub
+
+	Sub StartWaitingTimers()
+		For i As Integer = 0 To UBound(WaitingTimers)
+			If WaitingTimers(i) Then StartTimer WaitingTimers(i), WaitingIntervals(i)
+		Next
+		Erase WaitingTimers, WaitingIntervals
 	End Sub
 	
 	'Table view: a row per item, its cells are separated by Chr(9) (the columns of TableSetColumns), single choice

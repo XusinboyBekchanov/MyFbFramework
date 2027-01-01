@@ -13,6 +13,11 @@
 	#ifndef __USE_JNI__
 		#define __USE_JNI__
 	#endif
+	'The Android IDE runs the programs which it compiled on the device in its own APK: the package of its activity
+	#ifdef __MFF_ANDROID_IDE__
+		#undef Package
+		#define Package com_visualfbeditor_ide
+	#endif
 #elseif defined(__FB_JS__)
 	#ifndef __USE_WASM__
 		#define __USE_WASM__
@@ -573,6 +578,8 @@ Const HELP_SETPOPUP_POS = &Hd
 	'mffActivity calls the exported mffActivity_onTimer(Id) every Interval milliseconds until StopTimer
 	Declare Sub StartTimer(Id As Any Ptr, ByVal Interval As Integer)
 	Declare Sub StopTimer(Id As Any Ptr)
+	'mffActivity_onCreate: the timers which were enabled before it
+	Declare Sub StartWaitingTimers()
 	'Asks the view to paint again (after the current message)
 	Declare Sub CanvasRepaint(Id As Any Ptr)
 	'The touches of the view go to the exported mffActivity_onViewTouch (CM_MOUSE* and the OnMouse* events)
