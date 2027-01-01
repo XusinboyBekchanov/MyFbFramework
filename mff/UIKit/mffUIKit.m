@@ -32,6 +32,9 @@ static void mffSetCtrl(id obj, void *ctrl) {
 	objc_setAssociatedObject(obj, &kMffCtrlKey, [NSValue valueWithPointer:ctrl], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+@class MffDialogView;
+static MffDialogView *mffDialogOf(UIView *form);
+
 static void *mffGetCtrl(id obj) {
 	NSValue *v = objc_getAssociatedObject(obj, &kMffCtrlKey);
 	return v ? [v pointerValue] : NULL;
@@ -129,11 +132,20 @@ static void mffPressCancel(UIView *v) {
 	objc_setAssociatedObject(v, &kMffPressTimerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+/* The number of the taps of the touch which mffOnMouse tells now (2 - a double tap). iOS counts them by the time of the
+   touches, not by the time when the program gets to them */
+static int mffTaps;
+int mffTouchTapCount(void) { return mffTaps; }
+
+static __weak UIView *mffPressView;
 static void mffPressStart(UIView *v, UITouch *touch, BOOL leftWasDown) {
 	mffPressCancel(v);
+	mffPressView = v;
 	objc_setAssociatedObject(v, &kMffPressFiredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	CGPoint p = [touch locationInView:v];
-	objc_setAssociatedObject(v, &kMffPressPointKey, [NSValue valueWithCGPoint:p], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	/* The place in the window: a view which moves with the finger (a control in the designer) is always at the same place
+	   under it, the long press ended its drag */
+	objc_setAssociatedObject(v, &kMffPressPointKey, [NSValue valueWithCGPoint:[touch locationInView:nil]], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	__weak UIView *wv = v;
 	NSTimer *t = [NSTimer scheduledTimerWithTimeInterval:0.6 repeats:NO block:^(NSTimer *timer) {
 		UIView *sv = wv;
@@ -152,8 +164,21 @@ static void mffPressStart(UIView *v, UITouch *touch, BOOL leftWasDown) {
 
 /* The touch moved: no long press */
 static void mffPressMoved(UIView *v, UITouch *touch) {
-	CGPoint a = [objc_getAssociatedObject(v, &kMffPressPointKey) CGPointValue], b = [touch locationInView:v];
+	CGPoint a = [objc_getAssociatedObject(v, &kMffPressPointKey) CGPointValue], b = [touch locationInView:nil];
 	if (fabs(a.x - b.x) > 10 || fabs(a.y - b.y) > 10) mffPressCancel(v);
+}
+
+/* The point of a touch in the view when the program gets it: a control which is dragged in the designer can move between
+   the touch and mffAfterEvent (its place in the view at the touch made it jump). p - the point at the touch, for a view
+   which is not in a window any more */
+static CGPoint mffPointNow(UIView *v, CGPoint window, CGPoint p) {
+	return v.window ? [v convertPoint:window fromView:nil] : p;
+}
+
+/* The designer took a dot of a control: a finger which waits on it does not open the context menu */
+void mffTouchNoLongPress(void) {
+	UIView *v = mffPressView;
+	if (v) mffPressCancel(v);
 }
 
 /* The end of the touch: YES if the long press was fired */
@@ -171,6 +196,13 @@ static BOOL mffPressEnd(UIView *v) {
 @property (nonatomic, strong) UIImage *mffImage;
 @property (nonatomic) BOOL mffImageCenter, mffModal, mffModalDone, mffIsForm, mffKeyboard;
 @property (nonatomic) CGSize mffDesignSize;
+/* A form: its caption; without a border (a splash form) it has no bar with the button which closes it */
+@property (nonatomic, copy) NSString *mffFormTitle;
+@property (nonatomic) BOOL mffBorderless;
+@end
+
+/* The control Splitter */
+@interface MffSplitter : MffView
 @end
 
 @implementation MffView
@@ -252,6 +284,18 @@ static BOOL mffPressEnd(UIView *v) {
 	}
 	return self;
 }
+/* A splitter is thin for a finger: a press up to 8 points from it goes to it (4 over a button or the strip of the tabs) */
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
+	UIView *hit = [super hitTest:p withEvent:e];
+	if (!hit || [hit isKindOfClass:[MffSplitter class]]) return hit;
+	CGFloat d = [hit isKindOfClass:[UIControl class]] ? 4 : 8;
+	for (UIView *v in self.subviews) {
+		if (![v isKindOfClass:[MffSplitter class]] || v.hidden) continue;
+		CGRect f = v.frame;
+		if (CGRectContainsPoint(f.size.width < f.size.height ? CGRectInset(f, -d, 0) : CGRectInset(f, 0, -d), p)) return v;
+	}
+	return hit;
+}
 - (void)drawRect:(CGRect)r {
 	if (self.mffImage) {
 		CGSize s = self.mffImage.size;
@@ -273,15 +317,19 @@ static BOOL mffPressEnd(UIView *v) {
 	}
 }
 - (void)touch:(NSSet *)t action:(int)action event:(UIEvent *)e {
+	int taps = (int)[[t anyObject] tapCount];
 	void *ctrl = mffGetCtrl(self);
 	if (!ctrl) return;
-	CGPoint p = [[t anyObject] locationInView:self];
+	CGPoint w = [[t anyObject] locationInView:nil];
 	/* The right button of a mouse of an iPad (iOS 13.4) */
 	int button = 0;
 	if (@available(iOS 13.4, *)) if (e.buttonMask & UIEventButtonMaskSecondary) button = 1;
 	/* After the touch, in their order (mffAfterEvent): a double click in the designer opens the code of the event */
-	int x = (int)p.x, y = (int)p.y;
-	mffAfterEvent(^{ mffOnMouse(ctrl, action, button, x, y, 0); });
+	CGPoint p = [[t anyObject] locationInView:self];
+	mffAfterEvent(^{
+		CGPoint q = mffPointNow(self, w, p);
+		mffTaps = taps; mffOnMouse(ctrl, action, button, (int)q.x, (int)q.y, 0); mffTaps = 0;
+	});
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
 	[self touch:t action:0 event:e];
@@ -299,11 +347,83 @@ static BOOL mffPressEnd(UIView *v) {
 	if (mffPressEnd(self)) return;
 	[self touch:t action:1 event:e];
 	void *ctrl = mffGetCtrl(self);
-	if (ctrl && self != mffMainFormView) {
+	if (ctrl) {
 		BOOL dbl = [[t anyObject] tapCount] == 2;
 		/* After the touch (mffAfterEvent): the event can open a MsgBox */
 		mffAfterEvent(^{ if (dbl) mffOnDblClick(ctrl); else mffOnClick(ctrl); });
 	}
+}
+@end
+
+/* It moves with the finger: no long press, and its point is the one of the time when the program gets it (the splitter can
+   move between the touch and mffAfterEvent) */
+@implementation MffSplitter
+- (void)mffDrag:(NSSet *)t action:(int)action {
+	void *ctrl = mffGetCtrl(self);
+	if (!ctrl) return;
+	CGPoint w = [[t anyObject] locationInView:nil];
+	mffAfterEvent(^{
+		CGPoint p = [self convertPoint:w fromView:nil];
+		mffOnMouse(ctrl, action, 0, (int)lround(p.x), (int)lround(p.y), 0);
+	});
+}
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self mffDrag:t action:0]; }
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { [self mffDrag:t action:2]; }
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self mffDrag:t action:1]; }
+- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self mffDrag:t action:1]; }
+@end
+
+/* A designed form of the IDE. Its native controls (UIButton, UITextField...) do not take the touches (a button would be
+   pressed): the form gets them and gives them to the designer as the ones of the control, like the views of
+   MyFbFramework: a tap selects the control, a drag moves it, a double tap opens its event */
+@interface MffDesignedForm : MffView
+/* The native control under the touch and the one which got the press */
+@property (nonatomic, weak) UIView *mffHitView, *mffTouchView;
+@end
+
+@implementation MffDesignedForm
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
+	UIView *hit = [super hitTest:p withEvent:e];
+	self.mffHitView = nil;
+	if (hit && hit != self && ![hit isKindOfClass:[MffView class]]) {
+		UIView *v = hit;
+		while (v && v != self && !mffGetCtrl(v)) v = v.superview;
+		/* The strip of the tabs changes the page also in the designer */
+		if (v && v != self && ![v isKindOfClass:[MffView class]]) { self.mffHitView = v; return self; }
+	}
+	return hit;
+}
+- (void)mffTouch:(NSSet *)t action:(int)action {
+	UIView *v = self.mffTouchView;
+	void *ctrl = v ? mffGetCtrl(v) : NULL;
+	if (!ctrl) return;
+	int taps = (int)[[t anyObject] tapCount];
+	CGPoint w = [[t anyObject] locationInView:nil], p = [[t anyObject] locationInView:v];
+	mffAfterEvent(^{
+		CGPoint q = mffPointNow(v, w, p);
+		mffTaps = taps; mffOnMouse(ctrl, action, 0, (int)q.x, (int)q.y, 0); mffTaps = 0;
+	});
+}
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
+	self.mffTouchView = self.mffHitView;
+	if (!self.mffTouchView) { [super touchesBegan:t withEvent:e]; return; }
+	[self mffTouch:t action:0];
+	mffPressStart(self.mffTouchView, [t anyObject], YES);
+}
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {
+	if (!self.mffTouchView) { [super touchesMoved:t withEvent:e]; return; }
+	mffPressMoved(self.mffTouchView, [t anyObject]);
+	[self mffTouch:t action:2];
+}
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {
+	if (!self.mffTouchView) { [super touchesEnded:t withEvent:e]; return; }
+	if (!mffPressEnd(self.mffTouchView)) [self mffTouch:t action:1];
+	self.mffTouchView = nil;
+}
+- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e {
+	if (!self.mffTouchView) { [super touchesCancelled:t withEvent:e]; return; }
+	if (!mffPressEnd(self.mffTouchView)) [self mffTouch:t action:1];
+	self.mffTouchView = nil;
 }
 @end
 
@@ -393,6 +513,9 @@ static BOOL mffPressEnd(UIView *v) {
 @property (nonatomic, strong) UIScrollView *scroller;
 @property (nonatomic, strong) UISegmentedControl *segments;
 @property (nonatomic, strong) NSMutableArray *closeButtons;
+/* The lines of mffTabsSet and the style their pictures are drawn for (0 - there are no pictures) */
+@property (nonatomic, copy) NSString *mffLines;
+@property (nonatomic) UIUserInterfaceStyle mffDrawnStyle;
 /* The width of the text (and of the picture) of each tab */
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *tabWidths;
 @property (nonatomic) int tabPosition;
@@ -409,14 +532,42 @@ static MffTabsView *mffTabsOf(UIView *v) {
 
 @implementation MffSegments
 - (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+	NSInteger before = self.selectedSegmentIndex;
 	[super touchesEnded:t withEvent:e];
-	if ([[t anyObject] tapCount] != 2) return;
 	void *ctrl = mffGetCtrl(mffTabsOf(self));
-	if (ctrl) mffAfterEvent(^{ mffOnDblClick(ctrl); });
+	if (!ctrl) return;
+	if ([[t anyObject] tapCount] == 2) mffAfterEvent(^{ mffOnDblClick(ctrl); });
+	/* A tap on the selected tab changes nothing, it is only a click */
+	else if (before >= 0 && before == self.selectedSegmentIndex && [self pointInside:[[t anyObject] locationInView:self] withEvent:e]) {
+		CGPoint p = [[t anyObject] locationInView:self];
+		CGFloat x = 0;
+		for (NSInteger i = 0; i < before; i++) x += [self widthForSegmentAtIndex:i];
+		CGFloat w = [self widthForSegmentAtIndex:before];
+		if (w > 0 && p.x >= x && p.x < x + w) mffAfterEvent(^{ mffOnClick(ctrl); });
+	}
 }
 @end
 
+static UIUserInterfaceStyle mffViewStyle(UIView *v);
+void mffTabsSet(void *view, const char *titles);
+
 @implementation MffTabsView
+/* The text of a tab with a picture is a part of its picture: it is drawn again in the color of the new style */
+- (void)mffCheckStyle {
+	if (self.mffDrawnStyle == UIUserInterfaceStyleUnspecified || self.mffDrawnStyle == mffViewStyle(self)) return;
+	/* A copy: mffTabsSet replaces mffLines */
+	char *lines = strdup([self.mffLines UTF8String] ?: "");
+	mffTabsSet((__bridge void *)self, lines);
+	free(lines);
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+	[super traitCollectionDidChange:previous];
+	[self mffCheckStyle];
+}
+- (void)didMoveToWindow {
+	[super didMoveToWindow];
+	if (self.window) [self mffCheckStyle];
+}
 - (void)layoutSubviews {
 	[super layoutSubviews];
 	CGRect b = self.bounds;
@@ -459,10 +610,20 @@ static MffTabsView *mffTabsOf(UIView *v) {
 }
 @end
 
+/* The column of a palette: a drag which begins on a button scrolls too (a UIScrollView leaves it to the button) */
+@interface MffColumnScroll : UIScrollView
+@end
+
+@implementation MffColumnScroll
+- (BOOL)touchesShouldCancelInContentView:(UIView *)v { return YES; }
+@end
+
 @interface MffButtonsView : MffView
 @property (nonatomic, strong) NSMutableArray *buttons;
 @property (nonatomic) CGFloat contentWidth;
 @property (nonatomic) BOOL rows;
+/* A palette: its items are in a column which scrolls */
+@property (nonatomic, strong) UIScrollView *column;
 @property (nonatomic, strong) NSMutableSet *expandGaps;
 - (void)layoutExpand;
 @end
@@ -493,6 +654,18 @@ static char kMffGapBeforeKey, kMffLeastWidthKey;
 }
 - (void)layoutSubviews {
 	[super layoutSubviews];
+	if (self.column) {
+		CGFloat w = self.bounds.size.width, h = 0;
+		self.column.frame = self.bounds;
+		for (id b in self.buttons) {
+			if (![b isKindOfClass:[UIView class]]) continue;
+			CGRect f = [(UIView *)b frame];
+			f.size.width = MAX(w, 32);
+			[(UIView *)b setFrame:f];
+			h = MAX(h, CGRectGetMaxY(f));
+		}
+		self.column.contentSize = CGSizeMake(w, h);
+	}
 	[self layoutExpand];
 }
 @end
@@ -727,14 +900,19 @@ static void mffTableTapped(UITableView *t, NSInteger row) {
 	if (ctrl) mffAfterEvent(^{ mffOnChange(ctrl, index); });
 }
 - (void)buttonsTap:(UIButton *)b {
-	void *ctrl = mffGetCtrl(b.superview);
+	UIView *bar = b.superview;
+	while (bar && ![bar isKindOfClass:[MffButtonsView class]]) bar = bar.superview;
+	void *ctrl = bar ? mffGetCtrl(bar) : NULL;
 	int index = (int)b.tag;
 	if (ctrl) mffAfterEvent(^{ mffOnChange(ctrl, index); });
 }
-/* A menu of the bar: its tag is the index of its line; its items in a sheet, without items it is an item itself */
+/* A menu of the bar: its tag is the index of its line; its items in a sheet, without items it is an item itself. The
+   program makes the lines again first (mffOnMenu of -1): items were enabled, checked, added after the bar was shown */
 - (void)menuBarTap:(UIButton *)b {
-	int index = (int)b.tag;
 	mffAfterEvent(^{
+		mffOnMenu(-1);
+		if (b.hidden || b.alpha < 1) return;
+		int index = (int)b.tag;
 		NSArray *lines = [mffMenuBarItems length] ? [mffMenuBarItems componentsSeparatedByString:@"\n"] : @[];
 		NSArray *n = index + 1 < (int)[lines count] ? [lines[index + 1] componentsSeparatedByString:@"\t"] : nil;
 		if ([n count] >= 4 && [n[0] intValue] > 0) mffMenuBarOpen((NSUInteger)index + 1, 1, b);
@@ -946,6 +1124,9 @@ static UITableView *mffTable(void *view) {
 }
 @end
 
+/* The views of the controls which are not freed yet (only their addresses): mffViewControl */
+static CFMutableSetRef mffLiveViews;
+
 void *mffViewCreate(const char *kind, void *ctrl) {
 	NSString *k = mffStr(kind);
 	CGRect r = CGRectMake(0, 0, 100, 30);
@@ -956,6 +1137,10 @@ void *mffViewCreate(const char *kind, void *ctrl) {
 		v.backgroundColor = [UIColor systemBackgroundColor];
 		v.mffIsForm = YES;
 		obj = v;
+	} else if ([k isEqualToString:@"Splitter"]) {
+		obj = [[MffSplitter alloc] initWithFrame:r];
+	} else if ([k isEqualToString:@"DesignedForm"]) {
+		obj = [[MffDesignedForm alloc] initWithFrame:r];
 	} else if ([k isEqualToString:@"CommandButton"]) {
 		UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
 		b.frame = r;
@@ -1059,19 +1244,89 @@ void *mffViewCreate(const char *kind, void *ctrl) {
 		if (!mffEarlyViews) mffEarlyViews = [NSHashTable weakObjectsHashTable];
 		[mffEarlyViews addObject:obj];
 	}
-	return (__bridge_retained void *)obj;
+	if (!mffLiveViews) mffLiveViews = CFSetCreateMutable(NULL, 0, NULL);
+	void *view = (__bridge_retained void *)obj;
+	CFSetAddValue(mffLiveViews, view);
+	return view;
 }
 
 void mffViewFree(void *view) {
 	if (!view) return;
+	if (mffLiveViews) CFSetRemoveValue(mffLiveViews, view);
 	id o = (__bridge_transfer id)view;
 	mffSetCtrl(o, NULL);
 	if ([o isKindOfClass:[UIView class]]) mffRemoveView((UIView *)o);
 }
 
-void *mffViewControl(void *view) { return view ? mffGetCtrl(mffObj(view)) : NULL; }
+/* The handle of a view which is freed already has no control, like a window of Windows which is destroyed */
+void *mffViewControl(void *view) { return view && mffLiveViews && CFSetContainsValue(mffLiveViews, view) ? mffGetCtrl(mffObj(view)) : NULL; }
 
 void *mffViewLayout(void *view) { return view; }
+
+/* A form over the main form (a dialog): the bar with its caption and the button which closes it (a phone has no frame of
+   a window), under it the form in its own size, it scrolls when the screen is smaller. It is a form for the ones which
+   look for the forms of the root view (ProgramHost.m) */
+@interface MffDialogView : MffView
+@property (nonatomic, strong) MffView *form;
+@property (nonatomic, strong) UIView *bar;
+@property (nonatomic, strong) UILabel *title;
+@property (nonatomic, strong) UIButton *close;
+@property (nonatomic, strong) UIScrollView *scroller;
+@end
+
+enum { MFF_DIALOG_BAR = 40 };
+
+@implementation MffDialogView
+- (instancetype)initWithForm:(MffView *)form {
+	self = [super initWithFrame:CGRectZero];
+	if (!self) return nil;
+	self.mffIsForm = YES;
+	self.backgroundColor = [UIColor systemBackgroundColor];
+	self.form = form;
+	self.bar = [[UIView alloc] initWithFrame:CGRectZero];
+	self.bar.backgroundColor = [UIColor secondarySystemBackgroundColor];
+	self.title = [[UILabel alloc] initWithFrame:CGRectZero];
+	self.title.font = [UIFont boldSystemFontOfSize:15];
+	self.title.text = form.mffFormTitle;
+	self.close = [UIButton buttonWithType:UIButtonTypeSystem];
+	[self.close setTitle:@"\u2715" forState:UIControlStateNormal];
+	self.close.titleLabel.font = [UIFont systemFontOfSize:20];
+	self.close.accessibilityLabel = @"Close";
+	[self.close addTarget:self action:@selector(mffCloseTap) forControlEvents:UIControlEventTouchUpInside];
+	self.scroller = [[MffColumnScroll alloc] initWithFrame:CGRectZero];
+	self.scroller.bounces = NO;
+	self.scroller.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+	[self.bar addSubview:self.title];
+	[self.bar addSubview:self.close];
+	[self addSubview:self.scroller];
+	[self addSubview:self.bar];
+	[self.scroller addSubview:form];
+	return self;
+}
+/* The end of a program ends the wait of its dialogs (ProgramHost.m) */
+- (void)setMffModalDone:(BOOL)done { [super setMffModalDone:done]; self.form.mffModalDone = done; }
+- (void)mffCloseTap {
+	void *ctrl = mffGetCtrl(self.form);
+	if (ctrl) mffAfterEvent(^{ mffOnClose(ctrl); });
+}
+- (void)layoutSubviews {
+	[super layoutSubviews];
+	CGSize s = self.bounds.size;
+	self.bar.frame = CGRectMake(0, 0, s.width, MFF_DIALOG_BAR);
+	self.close.frame = CGRectMake(s.width - 48, 0, 48, MFF_DIALOG_BAR);
+	self.title.frame = CGRectMake(12, 0, MAX(0, s.width - 12 - 100), MFF_DIALOG_BAR);
+	self.scroller.frame = CGRectMake(0, MFF_DIALOG_BAR, s.width, MAX(0, s.height - MFF_DIALOG_BAR));
+	CGSize d = self.form.mffDesignSize, v = self.scroller.bounds.size;
+	CGRect f = CGRectMake(0, 0, MAX(d.width, v.width), MAX(d.height, v.height));
+	if (!CGRectEqualToRect(f, self.form.frame)) self.form.frame = f;
+	self.scroller.contentSize = f.size;
+}
+@end
+
+static MffDialogView *mffDialogOf(UIView *form) {
+	UIView *d = form.superview.superview;
+	return [d isKindOfClass:[MffDialogView class]] && ((MffDialogView *)d).form == form ? (MffDialogView *)d : nil;
+}
 
 void mffViewAddChild(void *parent, void *child) {
 	UIView *p = mffView(parent), *c = mffView(child);
@@ -1084,7 +1339,10 @@ void mffViewSetBounds(void *view, int x, int y, int w, int h) {
 	UIView *v = mffView(view);
 	/* A form has the size of the screen */
 	if (v && [v isKindOfClass:[MffView class]] && ((MffView *)v).mffIsForm) {
-		if (!mffFormResizing) ((MffView *)v).mffDesignSize = CGSizeMake(w, h);
+		if (!mffFormResizing) {
+			((MffView *)v).mffDesignSize = CGSizeMake(w, h);
+			[mffDialogOf(v) setNeedsLayout];
+		}
 		return;
 	}
 	if (!v) return;
@@ -1111,6 +1369,7 @@ void mffViewSetText(void *view, const char *text) {
 	else if ([o isKindOfClass:[UITextField class]]) [(UITextField *)o setText:s];
 	else if ([o isKindOfClass:[UITextView class]]) [(UITextView *)o setText:s];
 	else if ([o isKindOfClass:[MffGroupView class]]) { ((MffGroupView *)o).mffTitle = mffNoMnemonic(s); [(UIView *)o setNeedsDisplay]; }
+	else if ([o isKindOfClass:[MffView class]] && ((MffView *)o).mffIsForm) { ((MffView *)o).mffFormTitle = s; mffDialogOf(o).title.text = s; }
 }
 
 char *mffViewGetText(void *view) {
@@ -1421,7 +1680,8 @@ int mffPositionGet(void *view) {
 static char kMffOnTopKey;
 static void mffRaiseOnTop(UIView *root) {
 	for (UIView *s in [root.subviews copy]) {
-		if ([objc_getAssociatedObject(s, &kMffOnTopKey) boolValue]) [root bringSubviewToFront:s];
+		UIView *form = [s isKindOfClass:[MffDialogView class]] ? ((MffDialogView *)s).form : s;
+		if ([objc_getAssociatedObject(form, &kMffOnTopKey) boolValue]) [root bringSubviewToFront:s];
 	}
 }
 
@@ -1429,6 +1689,9 @@ static void mffRaiseOnTop(UIView *root) {
 void mffFormShow(void *view, int modal) {
 	UIView *v = mffView(view);
 	if (!v) return;
+	/* A form in the designer of the IDE is not a window: it is shown in the panel of the designer, which it is put into
+	   after this (Add Form: an empty window stayed over the IDE, and the form in design mode does not close) */
+	if ([v isKindOfClass:[MffDesignedForm class]]) { v.hidden = NO; return; }
 	if (!mffRunning) {
 		if (!mffFormsToShow) mffFormsToShow = [NSMutableArray array];
 		if (![mffFormsToShow containsObject:v]) [mffFormsToShow addObject:v];
@@ -1436,13 +1699,18 @@ void mffFormShow(void *view, int modal) {
 	}
 	if (!v.superview) {
 		UIView *root = mffMainWindow.rootViewController.view;
-		[root addSubview:v];
+		/* A form after a splash form is the main form */
+		BOOL noMain = !mffMainFormView || ([mffMainFormView isKindOfClass:[MffView class]] && ((MffView *)mffMainFormView).mffBorderless);
+		BOOL dialog = !noMain && [v isKindOfClass:[MffView class]] && !((MffView *)v).mffBorderless;
+		[root addSubview:dialog ? [[MffDialogView alloc] initWithForm:(MffView *)v] : v];
 		mffRaiseOnTop(root);
-		if (!mffMainFormView) mffMainFormView = v;
+		if (noMain) mffMainFormView = v;
 		[root setNeedsLayout];
 		[root layoutIfNeeded];
 		void *ctrl = mffGetCtrl(v);
+		mffFormResizing = YES;
 		if (ctrl) mffOnResize(ctrl, (int)v.bounds.size.width, (int)v.bounds.size.height);
+		mffFormResizing = NO;
 	}
 	v.hidden = NO;
 	if (modal && [v isKindOfClass:[MffView class]]) {
@@ -1460,18 +1728,28 @@ void mffFormHide(void *view) {
 	if (!v) return;
 	if ([v isKindOfClass:[MffView class]]) ((MffView *)v).mffModalDone = YES;
 	[mffFormsToShow removeObject:v];
+	MffDialogView *dialog = mffDialogOf(v);
+	UIView *root = mffMainWindow.rootViewController.view;
 	[v removeFromSuperview];
+	if (dialog) { mffRemoveView(dialog); [root setNeedsLayout]; }
 	/* The form on the top goes on (a splash form is hidden, the main form stays) */
-	if (v == mffMainFormView) mffMainFormView = [mffMainWindow.rootViewController.view.subviews lastObject];
+	if (v == mffMainFormView) {
+		UIView *last = [root.subviews lastObject];
+		mffMainFormView = [last isKindOfClass:[MffDialogView class]] ? ((MffDialogView *)last).form : last;
+	}
 }
 void mffFormSetState(void *view, int state) { (void)view; (void)state; }
-void mffFormSetBorder(void *view, int style) { (void)view; (void)style; }
+void mffFormSetBorder(void *view, int style) {
+	UIView *v = mffView(view);
+	if ([v isKindOfClass:[MffView class]]) ((MffView *)v).mffBorderless = style == 0;
+}
 /* iOS has one window: the view of the form is over the views of the other forms (a form shown later too) */
 void mffFormSetOnTop(void *view, int onTop) {
 	UIView *v = mffView(view);
 	if (!v) return;
 	objc_setAssociatedObject(v, &kMffOnTopKey, onTop ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-	if (onTop && v.superview) [v.superview bringSubviewToFront:v];
+	UIView *outer = mffDialogOf(v) ?: v;
+	if (onTop && outer.superview) [outer.superview bringSubviewToFront:outer];
 }
 void mffFormSetMainMenu(void *view, const char *items) { (void)view; (void)items; }
 
@@ -1615,7 +1893,8 @@ static void mffMenuBarApply(void) {
 		b.hidden = NO;
 		b.tag = index;
 		if (![[b titleForState:UIControlStateNormal] isEqualToString:title]) [b setTitle:title forState:UIControlStateNormal];
-		b.enabled = enabled;
+		/* A disabled menu is grey, but it gets the tap: it can be enabled since then (menuBarTap) */
+		b.alpha = enabled ? 1 : 0.4;
 	}
 	/* The buttons which are not needed now are hidden, not taken away */
 	for (NSUInteger k = n; k < [buttons count]; k++) buttons[k].hidden = YES;
@@ -1637,27 +1916,87 @@ int mffScreenSize(int vertical) {
 @end
 
 @interface MffRootController : UIViewController
+@property (nonatomic) CGRect mffKeyboardFrame; /* of the keyboard of the screen, in the screen; empty - it is not shown */
+@property (nonatomic, strong) UIControl *mffKeyboardHide;
 @end
 
 @implementation MffRootController
+- (void)viewDidLoad {
+	[super viewDidLoad];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(mffKeyboardChange:) name:UIKeyboardWillChangeFrameNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(mffKeyboardChange:) name:UIKeyboardWillHideNotification object:nil];
+}
+/* The layout comes later: the keyboard can be shown by SetFocus in an event of the program */
+- (void)mffKeyboardChange:(NSNotification *)n {
+	BOOL hide = [n.name isEqualToString:UIKeyboardWillHideNotification];
+	self.mffKeyboardFrame = hide ? CGRectZero : [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+	[self.view setNeedsLayout];
+}
+- (void)mffKeyboardHideTap { [self.view.window endEditing:YES]; }
+/* The keyboard of a phone has no key which hides it: a button at the right end of the bar of the menu */
+- (void)mffLayoutKeyboardHide:(BOOL)shown bar:(UIView *)bar right:(CGFloat)right {
+	if (shown && !self.mffKeyboardHide) {
+		UIControl *c = [[UIControl alloc] initWithFrame:CGRectZero];
+		UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"keyboard.chevron.compact.down"]];
+		i.contentMode = UIViewContentModeCenter;
+		i.frame = c.bounds;
+		i.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+		[c addSubview:i];
+		c.backgroundColor = [UIColor secondarySystemBackgroundColor];
+		c.isAccessibilityElement = YES;
+		c.accessibilityLabel = @"Hide keyboard";
+		[c addTarget:self action:@selector(mffKeyboardHideTap) forControlEvents:UIControlEventTouchUpInside];
+		self.mffKeyboardHide = c;
+	}
+	self.mffKeyboardHide.hidden = !shown;
+	if (!shown || !bar) return;
+	if ([self.mffKeyboardHide superview] != bar) [bar addSubview:self.mffKeyboardHide];
+	CGSize s = bar.bounds.size;
+	self.mffKeyboardHide.frame = CGRectMake(s.width - 48 - right, MAX(0, s.height - 30), 48, 30);
+	[bar bringSubviewToFront:self.mffKeyboardHide];
+}
 /* The bar of the menu and the forms in the safe area */
 - (void)mffLayoutForms {
 	CGRect a = self.view.safeAreaLayoutGuide.layoutFrame;
+	/* The forms end above the keyboard of the screen, otherwise it covers the last lines of the text */
+	BOOL keyboard = NO;
+	if (!CGRectIsEmpty(self.mffKeyboardFrame) && self.view.window) {
+		CGRect k = [self.view convertRect:[self.view.window convertRect:self.mffKeyboardFrame fromWindow:nil] fromView:nil];
+		/* Not the floating keyboard of an iPad: it does not reach the bottom of the screen */
+		if (CGRectGetMaxY(k) >= CGRectGetMaxY(self.view.bounds) - 1 && k.origin.y < CGRectGetMaxY(a) && k.origin.y > a.origin.y) {
+			a.size.height = k.origin.y - a.origin.y;
+			keyboard = YES;
+		}
+	}
+	/* A dialog is over the bar of the menu too: the menu is not used while it is open */
+	CGRect whole = a;
+	MffDialogView *dialog = nil;
+	UIView *firstDialog = nil;
+	for (UIView *v in self.view.subviews) {
+		if (![v isKindOfClass:[MffDialogView class]]) continue;
+		if (!firstDialog) firstDialog = v;
+		dialog = (MffDialogView *)v;
+	}
 	/* The bar of the menu is above the forms */
 	if (mffMenuBar && [mffMenuBar superview] == self.view) {
 		CGFloat h = mffMenuBarLayout(a.size.width);
 		mffMenuBar.frame = CGRectMake(a.origin.x, a.origin.y, a.size.width, h);
-		[self.view bringSubviewToFront:mffMenuBar];
+		NSArray *order = self.view.subviews;
+		if (!firstDialog) [self.view bringSubviewToFront:mffMenuBar];
+		else if ([order indexOfObject:mffMenuBar] > [order indexOfObject:firstDialog]) [self.view insertSubview:mffMenuBar belowSubview:firstDialog];
 		a.origin.y += h;
-		a.size.height -= h;
+		a.size.height = MAX(0, a.size.height - h);
 	}
 	/* A form fills the safe area in its own size, not scaled (the text stays readable): the controls which are docked
 	   follow the size of the screen */
 	for (UIView *v in self.view.subviews) {
 		if (v == mffMenuBar) continue;
+		BOOL isDialog = [v isKindOfClass:[MffDialogView class]];
 		v.transform = CGAffineTransformIdentity;
-		v.frame = a;
+		v.frame = isDialog ? whole : a;
 	}
+	[dialog layoutIfNeeded];
+	[self mffLayoutKeyboardHide:keyboard bar:dialog ? dialog.bar : mffMenuBar right:dialog ? 48 : 0];
 }
 - (void)viewSafeAreaInsetsDidChange {
 	[super viewSafeAreaInsetsDidChange];
@@ -1791,6 +2130,13 @@ void mffOpenURL(const char *url) {
 	if (u) [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:nil];
 }
 
+/* The style which a view has on the screen. A view which is not in the window has not the one of the program yet */
+static UIUserInterfaceStyle mffViewStyle(UIView *v) {
+	UIUserInterfaceStyle s = v.window ? v.traitCollection.userInterfaceStyle : mffStyle;
+	if (s == UIUserInterfaceStyleUnspecified) s = [UIScreen mainScreen].traitCollection.userInterfaceStyle;
+	return s == UIUserInterfaceStyleDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+}
+
 /* Tabs, buttons */
 void mffTabsSet(void *view, const char *titles) {
 	id o = mffObj(view);
@@ -1798,6 +2144,11 @@ void mffTabsSet(void *view, const char *titles) {
 	MffTabsView *tabs = o;
 	UISegmentedControl *seg = tabs.segments;
 	NSInteger selected = seg.selectedSegmentIndex;
+	tabs.mffLines = mffStr(titles);
+	tabs.mffDrawnStyle = UIUserInterfaceStyleUnspecified;
+	/* Not labelColor itself: it was drawn in the color of the style of the phone (black in the dark IDE) */
+	UIUserInterfaceStyle style = mffViewStyle(tabs);
+	UIColor *textColor = [[UIColor labelColor] resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:style]];
 	[seg removeAllSegments];
 	for (UIButton *c in tabs.closeButtons) mffRemoveView(c);
 	tabs.closeButtons = [NSMutableArray array];
@@ -1811,9 +2162,10 @@ void mffTabsSet(void *view, const char *titles) {
 		CGFloat textWidth = ceil([title sizeWithAttributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13]}].width);
 		[tabs.tabWidths addObject:@(textWidth + (img ? 20 : 0) + (closable ? 22 : 0) + 20)];
 		if (img || closable) {
+			tabs.mffDrawnStyle = style;
 			/* A segment has a picture or a title: the picture of the tab with its title (and the place of the close button) */
 			UIFont *font = [UIFont systemFontOfSize:13];
-			NSDictionary *a = @{NSFontAttributeName: font, NSForegroundColorAttributeName: [UIColor labelColor]};
+			NSDictionary *a = @{NSFontAttributeName: font, NSForegroundColorAttributeName: textColor};
 			CGSize ts = [title sizeWithAttributes:a];
 			CGFloat iw = img ? 16 : 0, gap = img ? 4 : 0, cw = closable ? 22 : 0;
 			CGSize size = CGSizeMake(ceil(iw + gap + ts.width + cw), 20);
@@ -1855,7 +2207,14 @@ void mffButtonsSet(void *view, const char *items) {
 	CGFloat x = 0, y = 0, rowHeight = 0, width = v.bounds.size.width, right = 0, rowEnd = 0;
 	v.expandGaps = [NSMutableSet set];
 	v.rows = NO;
-	for (NSUInteger i = 0; i < [lines count]; i++) {
+	/* The first item 5: the items are in a column (ToolPalette), it is not an item of the control */
+	NSUInteger firstLine = ([lines count] > 0 && [lines[0] isEqualToString:@"5"]) ? 1 : 0;
+	if (firstLine && !v.column) {
+		MffColumnScroll *s = [[MffColumnScroll alloc] initWithFrame:v.bounds];
+		[v addSubview:s];
+		v.column = s;
+	}
+	for (NSUInteger i = firstLine; i < [lines count]; i++) {
 		NSArray *f = [lines[i] componentsSeparatedByString:@"\t"];
 		NSString *first = f[0];
 		unichar flag = [first length] ? [first characterAtIndex:0] : '0';
@@ -1891,12 +2250,24 @@ void mffButtonsSet(void *view, const char *items) {
 		if (!img || [options rangeOfString:@"S"].location != NSNotFound) [b setTitle:[first length] > 1 ? mffNoMnemonic([first substringFromIndex:1]) : @"" forState:UIControlStateNormal];
 		b.enabled = flag != '1';
 		b.selected = flag == '2';
-		b.tag = i;
+		b.tag = i - firstLine;
 		[b addTarget:mffTarget() action:@selector(buttonsTap:) forControlEvents:UIControlEventTouchUpInside];
 		[b sizeToFit];
 		CGSize s = b.frame.size;
 		s.width = MAX(s.width + 8, 32);
 		s.height = MAX(s.height, 32);
+		if (firstLine) {
+			/* A narrow panel: the beginning of the name is seen */
+			b.titleLabel.font = [UIFont systemFontOfSize:13];
+			b.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+			b.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+			b.frame = CGRectMake(0, y, MAX(width, s.width), s.height);
+			[v.column addSubview:b];
+			[v.buttons addObject:b];
+			y += s.height;
+			right = MAX(right, s.width);
+			continue;
+		}
 		/* Only a tall view (ToolPalette) has more rows: a ToolBar gets its width after its buttons (ReBar) */
 		if (x > 0 && width > 0 && x + s.width > width && v.bounds.size.height >= s.height * 2) { x = 0; y += rowHeight; rowHeight = 0; rowEnd = 0; v.rows = YES; }
 		b.frame = CGRectMake(x, y, s.width, s.height);
@@ -1909,6 +2280,7 @@ void mffButtonsSet(void *view, const char *items) {
 		rowHeight = MAX(rowHeight, s.height);
 	}
 	v.contentWidth = right;
+	if (firstLine) [v setNeedsLayout];
 	[v layoutExpand];
 }
 int mffButtonsItem(void *view, int index, int what) {
@@ -2324,15 +2696,37 @@ static void mffWait(MffPicker *p) {
 	while (!p.done) [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
 }
 
-/* Open: the picker of the system (a copy of the file in the sandbox of the program). Save: the file in the Documents of the
-   program, its other folders can not be written */
-char *mffFileDialog(int mode, const char *caption, const char *initialDir, const char *fileName, const char *filter, int filterIndex) {
-	(void)caption; (void)initialDir; (void)filter; (void)filterIndex;
-	if (!mffRunning) return NULL;
-	if (mode == 2) {
-		NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
-		return mffDup([docs stringByAppendingPathComponent:[mffStr(fileName) length] ? [mffStr(fileName) lastPathComponent] : @"Untitled"]);
+/* Save: the name of the file is asked. A name without an extension gets the one of the filter ("Text|*.bas|..."), like on
+   the other systems. The file is in the folder of the dialog if it is in the Documents of the program, else in the
+   Documents: the Files app shows only them and the other folders of the program can not be written */
+static char *mffSaveDialog(const char *caption, const char *initialDir, const char *fileName, const char *filter, int filterIndex) {
+	NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+	NSString *dir = [mffStr(initialDir) stringByStandardizingPath], *root = [docs stringByStandardizingPath];
+	BOOL isDir = NO;
+	if (!([dir isEqualToString:root] || [dir hasPrefix:[root stringByAppendingString:@"/"]]) || ![[NSFileManager defaultManager] fileExistsAtPath:dir isDirectory:&isDir] || !isDir) dir = docs;
+	NSString *ext = @"";
+	NSArray *filters = [mffStr(filter) componentsSeparatedByString:@"|"];
+	NSInteger index = MAX(filterIndex, 1) * 2 - 1;
+	if (index < (NSInteger)[filters count]) ext = [[[filters[index] componentsSeparatedByString:@";"] firstObject] pathExtension];
+	if ([ext rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"*?"]].location != NSNotFound) ext = @"";
+	NSString *(^withExt)(NSString *) = ^NSString *(NSString *name) {
+		return [name length] && [ext length] && ![[name pathExtension] length] ? [name stringByAppendingFormat:@".%@", ext] : name;
+	};
+	NSString *name = withExt([mffStr(fileName) lastPathComponent]);
+	for (;;) {
+		char *text = mffInputBox(caption, "", [name UTF8String], 0);
+		if (!text) return NULL;
+		name = [mffStr(text) stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+		free(text);
+		name = withExt([name stringByReplacingOccurrencesOfString:@"/" withString:@"_"]);
+		if ([name length] && ![name isEqualToString:@"."] && ![name isEqualToString:@".."]) return mffDup([dir stringByAppendingPathComponent:name]);
 	}
+}
+
+/* Open: the picker of the system (a copy of the file in the sandbox of the program) */
+char *mffFileDialog(int mode, const char *caption, const char *initialDir, const char *fileName, const char *filter, int filterIndex) {
+	if (!mffRunning) return NULL;
+	if (mode == 2) return mffSaveDialog(caption, initialDir, fileName, filter, filterIndex);
 	MffPicker *p = [[MffPicker alloc] init];
 	#pragma clang diagnostic push
 	#pragma clang diagnostic ignored "-Wdeprecated-declarations"

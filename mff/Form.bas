@@ -2961,6 +2961,8 @@ Namespace My.Sys.Forms
 				If OnHide Then OnHide(*Designer, This)
 				FVisible = False
 				mffFormHide(FHandle)
+				'There is no WM_ACTIVATE: the form which is under the hidden one is the active one again
+				If pApp AndAlso pApp->ActiveForm = @This Then pApp->ActiveForm = IIf(FOwner, Cast(Form Ptr, FOwner), pApp->MainForm)
 			End If
 		#endif
 	End Sub

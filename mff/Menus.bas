@@ -2841,10 +2841,12 @@ End Namespace
 
 #ifdef __USE_APPLE__
 	Dim Shared As My.Sys.Forms.MenuItem Ptr MenuBarItems(Any)
+	Dim Shared As My.Sys.Forms.Menu Ptr MenuOfBar
 
 	'The items of the MainMenu of the main form are the bar of the menu of macOS
 	Sub MenuBarShow(ByVal pMenu As My.Sys.Forms.Menu Ptr)
 		If pMenu = 0 Then Exit Sub
+		MenuOfBar = pMenu
 		Dim As UString sItems
 		Erase MenuBarItems
 		My.Sys.Forms.PopupMenuAddItems pMenu->Count, pMenu, 0, 0, sItems, MenuBarItems()
@@ -2852,6 +2854,8 @@ End Namespace
 	End Sub
 
 	Sub mffOnMenu Cdecl Alias "mffOnMenu"(ByVal Index As Long) Export
+		'iOS: a menu of the bar is opened, the host gets the items as they are now
+		If Index = -1 Then MenuBarShow MenuOfBar: Exit Sub
 		If Index >= 0 AndAlso Index <= UBound(MenuBarItems) Then MenuItemChoose MenuBarItems(Index)
 	End Sub
 

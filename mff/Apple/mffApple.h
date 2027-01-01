@@ -198,7 +198,8 @@ void mffOnMove(void *ctrl, int x, int y);
 void mffOnClose(void *ctrl);
 void mffOnTimer(void *id);
 void mffOnPaint(void *ctrl);
-/* An item of the bar of the menu: the index of its line of mffMenuBarSet */
+/* An item of the bar of the menu: the index of its line of mffMenuBarSet; -1 - a menu of the bar is opened, the program
+   sets the lines again with the present state of the items (iOS) */
 void mffOnMenu(int index);
 /* The state of the item of the bar: 1 - Enabled, 2 - Checked, -1 - no item */
 int mffMenuState(int index);

@@ -1826,7 +1826,12 @@ Namespace My.Sys.Forms
 				'A designed form is a plain view in the panel of the designer of the IDE, not a window
 				If FDesignMode AndAlso sKind = "Form" Then sKind = "DesignedForm"
 				'An MDI child is a plain view in its frame in the client area of its MDI form (Form.MDIShow)
-				If sKind = "Form" AndAlso FParent <> 0 AndAlso FParent->ClassName <> "Form" Then sKind = "DesignedForm"
+				#ifdef __USE_UIKIT__
+					'(iOS: the controls of a DesignedForm do not get the touches)
+					If sKind = "Form" AndAlso FParent <> 0 AndAlso FParent->ClassName <> "Form" Then sKind = "MDIChild"
+				#else
+					If sKind = "Form" AndAlso FParent <> 0 AndAlso FParent->ClassName <> "Form" Then sKind = "DesignedForm"
+				#endif
 				FHandle = mffViewCreate(sKind, @This)
 				If FHandle = 0 Then Exit Sub
 				layoutview = mffViewLayout(FHandle)

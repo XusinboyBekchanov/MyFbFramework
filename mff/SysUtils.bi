@@ -18,7 +18,7 @@
 		#undef Package
 		#define Package com_visualfbeditor_ide
 	#endif
-#elseif defined(__FB_JS__)
+#elseif defined(__FB_JS__) AndAlso Not defined(__USE_UIKIT__)
 	#ifndef __USE_WASM__
 		#define __USE_WASM__
 	#endif

@@ -38,7 +38,22 @@ case "$SRC" in
 	$CC -c -O1 -w -fno-strict-aliasing -fwrapv -fno-math-errno -fno-exceptions -fno-asynchronous-unwind-tables -funwind-tables "$SRC" -o "$OUT.o"
 	;;
 esac
-$CC -c -O1 -fobjc-arc -Wall "$DIR/mffUIKit.m" -o "$OUT.mff.o"
+# A host of its own, which includes mffUIKit.m, is compiled in place of it, with the .c files of its folder: MFF_HOST=File.m
+# or the line of ios-host.txt next to Program.c (from its folder). The IDE runs the programs which it compiles on the
+# device with it (src/iOSCompiler)
+SRCDIR="$(cd "$(dirname "$SRC")" && pwd)"
+HOST="$MFF_HOST"
+if [ -z "$HOST" ] && [ -f "$SRCDIR/ios-host.txt" ]; then
+	HOST="$SRCDIR/$(grep -v '^#' "$SRCDIR/ios-host.txt" | tr -d '\r' | head -n 1)"
+fi
+rm -rf "$OUT.host"
+mkdir -p "$OUT.host"
+if [ -n "$HOST" ]; then
+	for F in "$(dirname "$HOST")"/*.c; do
+		[ -f "$F" ] && $CC -c -O2 -Wall "$F" -o "$OUT.host/$(basename "$F").o"
+	done
+fi
+$CC -c -O1 -fobjc-arc -Wall "${HOST:-$DIR/mffUIKit.m}" -o "$OUT.host/host.o"
 RT0=""
 [ -f "$LIB/fbrt0.o" ] && RT0="$LIB/fbrt0.o"
 NAME="$(basename "$OUT")"
@@ -47,13 +62,12 @@ mkdir -p "$APP"
 # A bundle of macOS of the same name (Program.app/Contents): the Simulator would read its Info.plist and refuse the
 # program (code 22, no valid CFBundleVersion)
 rm -rf "$APP/Contents"
-$CC -o "$APP/$NAME" $RT0 "$OUT.o" "$OUT.mff.o" -L"$LIB" -lfbmt -lpthread -lm -framework UIKit -framework WebKit -framework CoreGraphics -framework Foundation
-rm -f "$OUT.o" "$OUT.mff.o"
+$CC -o "$APP/$NAME" $RT0 "$OUT.o" "$OUT.host"/*.o -L"$LIB" -lfbmt -lpthread -lm -framework UIKit -framework WebKit -framework CoreGraphics -framework Foundation
+rm -rf "$OUT.o" "$OUT.host"
 # The icon of the Home Screen: iOS takes it only from the files of the bundle (Icon of a form does not change it).
 # MFF_ICON=File, or AppIcon.png (a square picture without transparency: iOS rounds its corners itself), Program.png
 # (.icns, .ico) or Icon.png in Resources next to Program.c (or one folder up), as the pictures of the sizes of the iPhone
 # and the iPad (loose files, without an asset catalog of Xcode)
-SRCDIR="$(cd "$(dirname "$SRC")" && pwd)"
 ICON="$MFF_ICON"
 if [ -z "$ICON" ]; then
 	for R in "$SRCDIR/Resources" "$SRCDIR/../Resources"; do
@@ -90,6 +104,7 @@ cat > "$APP/Info.plist" <<EOF
 	<key>MinimumOSVersion</key><string>14.0</string>
 	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
 	<key>UILaunchScreen</key><dict/>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 $ICONS
 </dict>
