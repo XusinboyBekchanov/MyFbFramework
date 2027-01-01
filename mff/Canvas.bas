@@ -299,7 +299,7 @@
 		#if defined(__USE_WASM__) OrElse defined(__USE_APPLE__)
 			Return ToUtf8(*Cast(WString Ptr, Image))
 		#else
-			If env = 0 OrElse (*env)->IsInstanceOf(env, Image, (*env)->FindClass(env, "java/lang/String")) = 0 Then Return ""
+			If env = 0 OrElse (*env)->IsInstanceOf(env, Image, FindJNIClass("java/lang/String")) = 0 Then Return ""
 			Dim As ZString Ptr pPath = (*env)->GetStringUTFChars(env, Image, 0)
 			If pPath = 0 Then Return ""
 			Function = *pPath

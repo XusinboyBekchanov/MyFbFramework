@@ -566,6 +566,9 @@ Namespace My
 				If MainForm = 0 OrElse MainForm->Handle = 0 Then PageSleep(1)
 			#elseif defined(__USE_APPLE__)
 				mffAppDoEvents()
+			#elseif defined(__USE_JNI__)
+				'Android: only while the main form is made, later the events come when the program returns to Java
+				StartEvents
 			#endif
 		End Sub
 	#endif

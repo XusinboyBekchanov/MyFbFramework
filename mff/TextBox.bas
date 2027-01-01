@@ -427,8 +427,9 @@ Namespace My.Sys.Forms
 			If FText = 0 Then Return "" Else Return *FText
 		#elseif defined(__USE_JNI__)
 			If FHandle Then
+				Dim As JNILocalFrame LocalFrame
 				Dim As jobject CharSequence = CallObjectMethod(FHandle, "android/widget/EditText", "getText", "()Ljava/lang/CharSequence;")
-				Dim As jclass cCharSequence = (*env)->FindClass(env, "java/lang/CharSequence")
+				Dim As jclass cCharSequence = FindJNIClass("java/lang/CharSequence")
 				Dim As jmethodID mLength = (*env)->GetMethodID(env, cCharSequence, "length", "()I")
 				Dim As jmethodID mCharAt = (*env)->GetMethodID(env, cCharSequence, "charAt", "(I)C")
 				Dim As Integer length = (*env)->CallIntMethod(env, CharSequence, mLength)
@@ -481,6 +482,7 @@ Namespace My.Sys.Forms
 			End If
 		#elseif defined(__USE_JNI__)
 			If FHandle AndAlso FText <> 0 Then
+				Dim As JNILocalFrame LocalFrame
 				(*env)->CallVoidMethod(env, FHandle, GetMethodID("android/widget/EditText", "setText", "(Ljava/lang/CharSequence;)V"), (*env)->NewStringUTF(env, ToUtf8(*FText)))
 			End If
 		#elseif defined(__USE_WASM__)
@@ -514,8 +516,9 @@ Namespace My.Sys.Forms
 			Return FText_
 		#elseif defined(__USE_JNI__)
 			If FHandle Then
+				Dim As JNILocalFrame LocalFrame
 				Dim As jobject CharSequence = CallObjectMethod(FHandle, "android/widget/EditText", "getText", "()Ljava/lang/CharSequence;")
-				Dim As jclass cCharSequence = (*env)->FindClass(env, "java/lang/CharSequence")
+				Dim As jclass cCharSequence = FindJNIClass("java/lang/CharSequence")
 				Dim As jmethodID mLength = (*env)->GetMethodID(env, cCharSequence, "length", "()I")
 				Dim As jmethodID mCharAt = (*env)->GetMethodID(env, cCharSequence, "charAt", "(I)C")
 				Dim As Integer length = (*env)->CallIntMethod(env, CharSequence, mLength)
@@ -579,6 +582,7 @@ Namespace My.Sys.Forms
 			End If
 		#elseif defined(__USE_JNI__)
 			If Owner->FHandle Then
+				Dim As JNILocalFrame LocalFrame
 				(*env)->CallVoidMethod(env, Owner->FHandle, GetMethodID("android/widget/EditText", "setText", "(Ljava/lang/CharSequence;)V"), (*env)->NewStringUTF(env, ToUtf8(Sender)))
 			End If
 		#elseif defined(__USE_WASM__)

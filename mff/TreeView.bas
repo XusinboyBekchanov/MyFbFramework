@@ -374,6 +374,8 @@ Namespace My.Sys.Forms
 				TreeView_DeleteItem(Parent->Handle, This.Handle)
 				This.Handle = 0
 			End If
+		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
+			If Parent Then Cast(TreeView Ptr, Parent)->ForgetNode @This
 		#endif
 		If FHint Then _Deallocate(FHint)
 		If FName Then _Deallocate(FName)
@@ -921,6 +923,13 @@ Namespace My.Sys.Forms
 			End Function
 		#endif
 		
+		Private Sub TreeView.ForgetNode(ByVal PNode As TreeNode Ptr)
+			If FSelectedNode = PNode Then FSelectedNode = 0
+			For i As Integer = 0 To UBound(FRowNodes)
+				If FRowNodes(i) = PNode Then FRowNodes(i) = 0
+			Next
+		End Sub
+
 		Private Sub TreeView.UpdateRows()
 			If FHandle = 0 Then Exit Sub
 			#ifdef __USE_COCOA__

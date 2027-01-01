@@ -609,6 +609,8 @@ Namespace My.Sys.Forms
 				If FAutosize Then Perform(TB_AUTOSIZE, 0, 0)
 				RecreateWnd
 			End If
+		#elseif defined(__USE_JNI__)
+			UpdateItems
 		#endif
 	End Property
 	
@@ -751,6 +753,9 @@ Namespace My.Sys.Forms
 			#if defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 				'The first item 5: the palette is a column which scrolls vertically (mffActivity.buttonsSet, mffButtonsSet)
 				Items = "5"
+				#ifdef __USE_JNI__
+					If FStyle = tpsIcons Then Items = "5I"
+				#endif
 				Count = 0
 			#endif
 			For i As Integer = 0 To Groups.Count - 1

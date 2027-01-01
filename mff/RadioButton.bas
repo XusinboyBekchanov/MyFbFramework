@@ -135,6 +135,7 @@ Namespace My.Sys.Forms
 			#endif
 		#elseif defined(__USE_JNI__)
 			If FHandle Then
+				Dim As JNILocalFrame LocalFrame
 				(*env)->CallVoidMethod(env, FHandle, GetMethodID(*FClassAncestor, "setText", "(Ljava/lang/CharSequence;)V"), (*env)->NewStringUTF(env, ToUtf8(RemoveMnemonic(*FText))))
 			End If
 		#elseif defined(__USE_WASM__)

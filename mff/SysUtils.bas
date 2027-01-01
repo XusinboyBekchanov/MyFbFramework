@@ -190,8 +190,31 @@ End Namespace
 	
 	#define AddToPackage(Package, EventName) __FB_QUOTE__(Java_##Package##_##EventName)
 	
+	Constructor JNILocalFrame
+		If env Then Pushed = CBool(CLng((*env)->PushLocalFrame(env, 16)) = 0)
+	End Constructor
+	
+	Destructor JNILocalFrame
+		If Pushed AndAlso env <> 0 Then (*env)->PopLocalFrame(env, 0)
+	End Destructor
+	
+	'FindClass makes a new local reference at every call: each class is found once and kept as a global reference
 	Function FindJNIClass(className As String) As jclass
-		Return (*env)->FindClass(env, className)
+		Static As String ClassNames(Any)
+		Static As jclass Classes(Any)
+		For i As Integer = 0 To UBound(ClassNames)
+			If ClassNames(i) = className Then Return Classes(i)
+		Next
+		Dim As jclass LocalClass = (*env)->FindClass(env, className)
+		'Not found: the exception is left to the caller
+		If LocalClass = 0 Then Return 0
+		Dim As Integer n = UBound(ClassNames) + 1
+		ReDim Preserve ClassNames(n)
+		ReDim Preserve Classes(n)
+		ClassNames(n) = className
+		Classes(n) = (*env)->NewGlobalRef(env, LocalClass)
+		(*env)->DeleteLocalRef(env, LocalClass)
+		Return Classes(n)
 	End Function
 	
 	Function GetMethodID(className As String, methodName As String, typeName As String) As jmethodID
@@ -220,7 +243,17 @@ End Namespace
 	End Function
 	
 	Function ActivityMethodID(methodName As String, typeName As String) As jmethodID
-		Return (*env)->GetMethodID(env, (*env)->GetObjectClass(env, Activity), methodName, typeName)
+		'The class of the activity is kept too (GetObjectClass makes a local reference)
+		Static As jobject ClassActivity
+		Static As jclass ActivityClass
+		If ActivityClass = 0 OrElse ClassActivity <> Activity Then
+			Dim As jclass LocalClass = (*env)->GetObjectClass(env, Activity)
+			If ActivityClass Then (*env)->DeleteGlobalRef(env, ActivityClass)
+			ActivityClass = (*env)->NewGlobalRef(env, LocalClass)
+			(*env)->DeleteLocalRef(env, LocalClass)
+			ClassActivity = Activity
+		End If
+		Return (*env)->GetMethodID(env, ActivityClass, methodName, typeName)
 	End Function
 	
 	'List helpers with the same names as on the Web side; Id is a Spinner (ComboBoxEdit) or a ListView (ListControl)
@@ -697,6 +730,42 @@ End Namespace
 		Return Method
 	End Function
 
+	'App.DoEvents during the start (mffActivity.startEvents), not in the other threads: env is of the main thread
+	Sub StartEvents
+		If JNIStartThread = 0 OrElse JNIThreadSelf() <> JNIStartThread Then Exit Sub
+		Dim As jmethodID Method = OptionalActivityMethodID("startEvents", "()V")
+		If Method Then (*env)->CallVoidMethod(env, Activity, Method)
+	End Sub
+
+	Function WaitEvents(ByVal Milliseconds As Integer) As Boolean
+		If env = 0 OrElse Activity = 0 Then Return False
+		Dim As jmethodID Method = OptionalActivityMethodID("waitEvents", "(I)V")
+		If Method = 0 Then Return False
+		(*env)->CallVoidMethod(env, Activity, Method, CLng(Milliseconds))
+		Return True
+	End Function
+
+	Function KeyboardHeight() As Integer
+		If env = 0 OrElse Activity = 0 Then Return 0
+		Dim As jmethodID Method = OptionalActivityMethodID("keyboardHeight", "()I")
+		If Method = 0 Then Return 0
+		'jint is 64-bit here, Java returns 32 bits
+		Return CLng((*env)->CallIntMethod(env, Activity, Method))
+	End Function
+
+	Function TouchTapCount() As Integer
+		If env = 0 OrElse Activity = 0 Then Return 0
+		Dim As jmethodID Method = OptionalActivityMethodID("touchTapCount", "()I")
+		If Method = 0 Then Return 0
+		Return CLng((*env)->CallIntMethod(env, Activity, Method))
+	End Function
+
+	Sub ShowTitleBar(ByVal Show As Boolean)
+		If env = 0 OrElse Activity = 0 Then Exit Sub
+		Dim As jmethodID Method = OptionalActivityMethodID("showTitleBar", "(Z)V")
+		If Method Then (*env)->CallVoidMethod(env, Activity, Method, CUByte(IIf(Show, 1, 0)))
+	End Sub
+
 	'Printing: the pages are MffPage views of mffActivity.java (PrintDocument, PrintPreviewControl)
 	Function PageCreate(ByVal PageWidth As Integer, ByVal PageHeight As Integer) As Any Ptr
 		If env = 0 OrElse Activity = 0 Then Return 0
@@ -725,7 +794,7 @@ End Namespace
 		If env = 0 OrElse Activity = 0 OrElse Pages = 0 OrElse Count <= 0 Then Exit Sub
 		Dim As jmethodID Method = OptionalActivityMethodID("printPages", "([Landroid/view/View;Ljava/lang/String;IIZ)V")
 		If Method = 0 Then Exit Sub
-		Dim As jobjectArray jPages = (*env)->NewObjectArray(env, Count, (*env)->FindClass(env, "android/view/View"), 0)
+		Dim As jobjectArray jPages = (*env)->NewObjectArray(env, Count, FindJNIClass("android/view/View"), 0)
 		If jPages = 0 Then Exit Sub
 		For i As Integer = 0 To Count - 1
 			(*env)->SetObjectArrayElement(env, jPages, i, Pages[i])

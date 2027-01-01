@@ -91,6 +91,8 @@ Namespace My.Sys.Forms
 			FStyle = Value
 			#ifdef __USE_WINAPI__
 				Base.Style = WS_CHILD Or AStyle(abs_(FStyle))
+			#elseif defined(__USE_JNI__)
+				WLet(FClassAncestor, IIf(FStyle = sbVertical, "mff:VerticalSeekBar", "mff:SeekBar"))
 			#endif
 			If This.Parent Then This.Parent->RequestAlign
 		End If
@@ -238,6 +240,10 @@ Namespace My.Sys.Forms
 					#endif
 					#ifdef __USE_APPLE__
 						mffScrollPageSet(.FHandle, .FPageSize)
+					#endif
+					#ifdef __USE_JNI__
+						'The bar is thin for a finger like the Splitter
+						If .FStyle = sbVertical Then SetTouchArea(.FHandle, .ScaleX(6))
 					#endif
 					..SetRange(.FHandle, .FMin, .FMax)
 					SetPosition(.FHandle, .FPosition)

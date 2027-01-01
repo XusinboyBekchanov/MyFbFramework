@@ -401,7 +401,8 @@ Namespace My.Sys.ComponentModel
 				'(VerticalBox, RequestAlign) became larger only in its fields of the native side
 				FLeft = iLeft: FTop = iTop: FWidth = iWidth: FHeight = iHeight
 				If env = 0 OrElse FHandle = 0 Then Exit Sub
-				Dim As jclass class_view = (*env)->FindClass(env, "android/view/View")
+				Dim As JNILocalFrame LocalFrame
+				Dim As jclass class_view = FindJNIClass("android/view/View")
 				'The main Form is the Activity: its size is the one of the screen
 				If (*env)->IsInstanceOf(env, FHandle, class_view) = 0 Then Exit Sub
 				'The edges in pixels: the right edge of a control is the left one of the control next to it (the left and the
@@ -427,7 +428,7 @@ Namespace My.Sys.ComponentModel
 					If OldParams Then (*env)->DeleteLocalRef(env, OldParams)
 				End Scope
 				Dim As jmethodID setLayoutParams = (*env)->GetMethodID(env, class_view, "setLayoutParams", "(Landroid/view/ViewGroup$LayoutParams;)V")
-				Dim As jclass class_LayoutParams = (*env)->FindClass(env, "android/widget/AbsoluteLayout$LayoutParams")
+				Dim As jclass class_LayoutParams = FindJNIClass("android/widget/AbsoluteLayout$LayoutParams")
 				Dim As jmethodID ConstructorMethod = (*env)->GetMethodID(env, class_LayoutParams, "<init>", "(IIII)V")
 				Dim As jobject LayoutParams = (*env)->NewObject(env, class_LayoutParams, ConstructorMethod, PixelWidth, PixelHeight, PixelLeft, PixelTop)
 				'Dim As jfieldID LeftField = (*env)->GetFieldID(env, class_MarginLayoutParams, "leftMargin", "I")
@@ -498,11 +499,12 @@ Namespace My.Sys.ComponentModel
 						FLeft = 0
 					Else
 						If FHandle Then
-							Dim As jclass class_view = (*env)->FindClass(env, "android/view/View")
+							Dim As JNILocalFrame LocalFrame
+							Dim As jclass class_view = FindJNIClass("android/view/View")
 							Dim As jmethodID getLayoutParamsMethod = (*env)->GetMethodID(env, class_view, "getLayoutParams", "()Landroid/view/ViewGroup$LayoutParams;")
 							Dim As jobject MarginLayoutParams = (*env)->CallObjectMethod(env, FHandle, getLayoutParamsMethod)
 							If IsAbsoluteLayoutParams(MarginLayoutParams) Then
-								Dim As jclass class_MarginLayoutParams = (*env)->FindClass(env, "android/widget/AbsoluteLayout$LayoutParams")
+								Dim As jclass class_MarginLayoutParams = FindJNIClass("android/widget/AbsoluteLayout$LayoutParams")
 								Dim As jfieldID xField = (*env)->GetFieldID(env, class_MarginLayoutParams, "x", "I")
 								FLeft = UnScaleX((*env)->GetIntField(env, MarginLayoutParams, xField))
 							End If
@@ -563,6 +565,7 @@ Namespace My.Sys.ComponentModel
 						FLeft = 0
 					Else
 						If FHandle Then
+							Dim As JNILocalFrame LocalFrame
 							Dim As jobject MarginLayoutParams = CallObjectMethod(FHandle, "android/view/View", "getLayoutParams", "()Landroid/view/ViewGroup$LayoutParams;")
 							If IsAbsoluteLayoutParams(MarginLayoutParams) Then FTop = UnScaleY(GetIntField(MarginLayoutParams, "android/widget/AbsoluteLayout$LayoutParams", "y", "I"))
 							'If FParent Then FTop -= FParent->Margins.Top
@@ -630,6 +633,7 @@ Namespace My.Sys.ComponentModel
 				End If
 			#elseif defined(__USE_JNI__)
 				If FHandle Then
+					Dim As JNILocalFrame LocalFrame
 					'A second Form is not the Activity and has no window, the size of the design is kept
 					If ClassName = "Form" AndAlso (*env)->IsInstanceOf(env, FHandle, FindJNIClass("android/app/Activity")) Then
 						Dim As jobject iWindow = CallObjectMethod(FHandle, "android/app/Activity", "getWindow", "()Landroid/view/Window;")
@@ -690,6 +694,7 @@ Namespace My.Sys.ComponentModel
 				End If
 			#elseif defined(__USE_JNI__)
 				If FHandle Then
+					Dim As JNILocalFrame LocalFrame
 					'A second Form is not the Activity and has no window, the size of the design is kept
 					If ClassName = "Form" AndAlso (*env)->IsInstanceOf(env, FHandle, FindJNIClass("android/app/Activity")) Then
 						Dim As jobject iWindow = CallObjectMethod(FHandle, "android/app/Activity", "getWindow", "()Landroid/view/Window;")

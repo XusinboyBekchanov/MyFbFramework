@@ -185,6 +185,8 @@ Namespace My.Sys.Forms
 		#if defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			'Shows the visible nodes again (after a change of the nodes)
 			Declare Sub UpdateRows()
+			'The node is deleted: it is not the selected one and has no row any more
+			Declare Sub ForgetNode(ByVal PNode As TreeNode Ptr)
 		#endif
 		#ifndef ReadProperty_Off
 			'Loads persisted tree structure

@@ -1038,6 +1038,8 @@ End Namespace
 	'All the messages of the Web/Android side go to the controls through DispatchControlMessage. A program can watch
 	'them before the control (VisualFBEditor: the designer): ControlMessageHook returns True if it handled the message
 	Dim Shared ControlMessageHook As Function(ByVal Ctrl As My.Sys.Forms.Control Ptr, ByRef msg As Message) As Boolean
+	'A control loses its handle (FreeWnd): the program forgets what it keeps for the handle
+	Dim Shared ControlFreeHook As Sub(ByVal Ctrl As My.Sys.Forms.Control Ptr)
 	Declare Sub DispatchControlMessage(ByVal Ctrl As My.Sys.Forms.Control Ptr, ByRef msg As Message)
 #endif
 

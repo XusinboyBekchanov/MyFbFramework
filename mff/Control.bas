@@ -1470,6 +1470,10 @@ Namespace My.Sys.Forms
 		#endif
 
 		Private Sub Control.CreateWnd
+			#ifdef __USE_JNI__
+				StartEvents
+				Dim As JNILocalFrame LocalFrame
+			#endif
 			If FParent Then
 				xdpi = FParent->xdpi
 				ydpi = FParent->ydpi
@@ -1724,13 +1728,13 @@ Namespace My.Sys.Forms
 					Dim As jstring jKind = (*env)->NewStringUTF(env, Mid(sClassAncestor, 16))
 					FHandle = (*env)->CallObjectMethod(env, Activity, ActivityMethodID("createView", "(Ljava/lang/String;)Landroid/view/View;"), jKind)
 					(*env)->DeleteLocalRef(env, jKind)
-					If FHandle AndAlso (*env)->IsInstanceOf(env, FHandle, (*env)->FindClass(env, sClassAncestor)) = 0 Then
+					If FHandle AndAlso (*env)->IsInstanceOf(env, FHandle, FindJNIClass(sClassAncestor)) = 0 Then
 						(*env)->DeleteLocalRef(env, FHandle)
 						FHandle = 0
 					End If
 				End If
 				If FHandle = 0 AndAlso Mid(sClassAncestor, 1, 4) <> "mff:" Then
-					Dim As jclass class_object = (*env)->FindClass(env, sClassAncestor)
+					Dim As jclass class_object = FindJNIClass(sClassAncestor)
 					If class_object = 0 OrElse (*env)->ExceptionCheck(env) Then
 						(*env)->ExceptionClear(env)
 						Print "MyFbFramework: Android class not found: " & sClassAncestor & " (" & *FClassName & "), AbsoluteLayout is used"
@@ -1747,7 +1751,7 @@ Namespace My.Sys.Forms
 					Dim As jstring jKind = (*env)->NewStringUTF(env, Mid(sClassAncestor, 5))
 					FHandle = (*env)->CallObjectMethod(env, Activity, ActivityMethodID("createView", "(Ljava/lang/String;)Landroid/view/View;"), jKind)
 					(*env)->DeleteLocalRef(env, jKind)
-					If (*env)->IsInstanceOf(env, FHandle, (*env)->FindClass(env, "android/widget/AbsoluteLayout")) Then layoutview = FHandle
+					If (*env)->IsInstanceOf(env, FHandle, FindJNIClass("android/widget/AbsoluteLayout")) Then layoutview = FHandle
 				End If
 				Text = *FText
 			#elseif defined(__USE_WASM__)
@@ -1877,7 +1881,7 @@ Namespace My.Sys.Forms
 								SetKeyEvent(IIf(layoutview, layoutview, FHandle), FKeyEvents)
 							End If
 							If layoutview Then
-								Dim As jclass class_view = (*env)->FindClass(env, "android/view/View")
+								Dim As jclass class_view = FindJNIClass("android/view/View")
 								(*env)->CallVoidMethod(env, layoutview, (*env)->GetMethodID(env, class_view, "setId", "(I)V"), FID)
 								Dim As jmethodID setOnClickListener = (*env)->GetMethodID(env, class_view, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V")
 								(*env)->CallVoidMethod(env, layoutview, setOnClickListener, AppMainForm->Handle)
@@ -1885,15 +1889,15 @@ Namespace My.Sys.Forms
 								(*env)->CallVoidMethod(env, layoutview, addOnLayoutChangeListener, AppMainForm->Handle)
 							End If
 							'A Form in a parent is the Activity, not a View: it is not added to the layout of the parent
-							If This.Parent AndAlso This.Parent->layoutview AndAlso (*env)->IsInstanceOf(env, FHandle, (*env)->FindClass(env, "android/view/View")) Then
+							If This.Parent AndAlso This.Parent->layoutview AndAlso (*env)->IsInstanceOf(env, FHandle, FindJNIClass("android/view/View")) Then
 								(*env)->CallVoidMethod(env, FHandle, GetMethodID("android/view/View", "setId", "(I)V"), FID)
 								'A color which was set before the view was made (the default color keeps the style of the Android widget)
 								If FBackColor <> FDefaultBackColor Then ApplyBackColor
 								'A control hidden before its view was made (a page of a TabControl, ...)
 								If FVisible = False Then (*env)->CallVoidMethod(env, FHandle, GetMethodID("android/view/View", "setVisibility", "(I)V"), 8)
-								Dim As jclass class_viewgroup = (*env)->FindClass(env, "android/view/ViewGroup")
+								Dim As jclass class_viewgroup = FindJNIClass("android/view/ViewGroup")
 								Dim As jmethodID addviewMethod = (*env)->GetMethodID(env, class_viewgroup, "addView", "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V")
-								Dim As jclass class_MarginLayoutParams = (*env)->FindClass(env, "android/widget/AbsoluteLayout$LayoutParams")
+								Dim As jclass class_MarginLayoutParams = FindJNIClass("android/widget/AbsoluteLayout$LayoutParams")
 								Dim As jmethodID ConstructorMethod = (*env)->GetMethodID(env, class_MarginLayoutParams, "<init>", "(IIII)V")
 								'The edges in pixels like Component.Move (the controls next to each other have no gap)
 								Dim As jobject MarginLayoutParams = (*env)->NewObject(env, class_MarginLayoutParams, ConstructorMethod, ScaleX(FLeft + FWidth) - ScaleX(FLeft), _
@@ -1907,8 +1911,8 @@ Namespace My.Sys.Forms
 								If DesignCaptionHeight Then FormDesignFrame(FHandle, ToUtf8(WGet(FText)), ScaleY(DesignCaptionHeight))
 								'Text = Str(1)
 								'AdapterView (Spinner, ListView) does not allow a click listener; it reports through onListChange
-								If (*env)->IsInstanceOf(env, FHandle, (*env)->FindClass(env, "android/widget/AdapterView")) = 0 Then
-									Dim As jclass class_view = (*env)->FindClass(env, "android/view/View")
+								If (*env)->IsInstanceOf(env, FHandle, FindJNIClass("android/widget/AdapterView")) = 0 Then
+									Dim As jclass class_view = FindJNIClass("android/view/View")
 									Dim As jmethodID setOnClickListener = (*env)->GetMethodID(env, class_view, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V")
 									(*env)->CallVoidMethod(env, FHandle, setOnClickListener, AppMainForm->Handle)
 									Dim As jmethodID addOnLayoutChangeListener = (*env)->GetMethodID(env, class_view, "addOnLayoutChangeListener", "(Landroid/view/View$OnLayoutChangeListener;)V")
@@ -2068,6 +2072,7 @@ Namespace My.Sys.Forms
 				'The view leaves its layout (a closed page of a TabControl, ...); its events find no control any more
 				If FHandle AndAlso env <> 0 Then
 					If OnHandleIsDestroyed Then OnHandleIsDestroyed(This)
+					If ControlFreeHook Then ControlFreeHook(@This)
 					If (*env)->IsInstanceOf(env, FHandle, FindJNIClass("android/view/View")) Then
 						Dim As jobject ParentView = CallObjectMethod(FHandle, "android/view/View", "getParent", "()Landroid/view/ViewParent;")
 						If ParentView <> 0 AndAlso (*env)->IsInstanceOf(env, ParentView, FindJNIClass("android/view/ViewGroup")) Then
@@ -2086,6 +2091,7 @@ Namespace My.Sys.Forms
 				'its ComboBoxes stayed); a new control at this address would get the same id
 				If FHandle Then
 					If OnHandleIsDestroyed Then OnHandleIsDestroyed(This)
+					If ControlFreeHook Then ControlFreeHook(@This)
 					DeleteElement(FHandle)
 					FHandle = 0
 				End If
@@ -2093,6 +2099,7 @@ Namespace My.Sys.Forms
 				'The views of the children are released first; the host does not call the control any more
 				If FHandle Then
 					If OnHandleIsDestroyed Then OnHandleIsDestroyed(This)
+					If ControlFreeHook Then ControlFreeHook(@This)
 					For i As Integer = 0 To ControlCount - 1
 						Controls[i]->FreeWnd
 					Next
@@ -5361,13 +5368,19 @@ End Namespace
 #endif
 
 #ifdef __USE_JNI__
+	'The control of a view for the events of Java; 0 - it has none. Android can lay out and paint the window before
+	'mffActivity_onCreate (it waits in the message queue): env and Activity are not set yet, there are no controls
+	Private Function ControlOfView(v As jobject) As My.Sys.Forms.Control Ptr
+		If Activity = 0 OrElse v = 0 Then Return 0
+		Return Handles.Item(CallIntMethod(v, "android/view/View", "getId", "()I"))
+	End Function
+
 	'A key of the view (mffActivity.setKeyEvent). action: 0 - down, 1 - up, 2 - a character (the soft keyboard or a key),
 	'3 - the view got the focus, 4 - lost it; key - the key code of Windows (VK_*) or the Unicode character, state: 1 - Shift, 2 - Ctrl, 4 - Alt
 	Sub mffActivity_onViewKey Alias AddToPackage(Package, mffActivity_onViewKey) (ByVal env1 As JNIEnv Ptr, This_ As jobject, v As jobject, action As jint, key As jint, state As jint) Export
 		'jint of Java has 32 bits, the one of jni.bi 64 bits on a 64-bit phone: -1 came as 4294967295
 		action = CLng(action): key = CLng(key): state = CLng(state)
-		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
-		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
+		Dim As My.Sys.Forms.Control Ptr Ctrl = ControlOfView(v)
 		If Ctrl = 0 Then Exit Sub
 		Select Case action
 		Case 0: SendControlInputMessage(Ctrl, CM_KEYDOWN, key, state)
@@ -5381,8 +5394,7 @@ End Namespace
 	End Sub
 
 	Sub onClick Alias AddToPackage(Package, mffActivity_onClick) (ByVal env As JNIEnv Ptr, This_ As jobject, v As jobject) Export
-		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
-		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
+		Dim As My.Sys.Forms.Control Ptr Ctrl = ControlOfView(v)
 		If Ctrl Then
 			Dim As Message msg
 			msg.Sender = Ctrl
@@ -5395,8 +5407,7 @@ End Namespace
 	'The user changed the selection of a ComboBoxEdit (Spinner) or ListControl (ListView)
 	Sub onListChange Alias AddToPackage(Package, mffActivity_onListChange) (ByVal env As JNIEnv Ptr, This_ As jobject, v As jobject, position As jint) Export
 		position = CLng(position)
-		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
-		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
+		Dim As My.Sys.Forms.Control Ptr Ctrl = ControlOfView(v)
 		If Ctrl Then
 			Dim As Message msg
 			msg.Sender = Ctrl
@@ -5408,8 +5419,7 @@ End Namespace
 	
 	Sub onLayoutChange Alias AddToPackage(Package, mffActivity_onLayoutChange) (ByVal env As JNIEnv Ptr, This_ As jobject, v As jobject, lLeft As jint, tTop As jint, rRight As jint, bBottom As jint, oldLeft As jint, oldTop As jint, oldRight As jint, oldBottom As jint) Export
 		lLeft = CLng(lLeft): tTop = CLng(tTop): rRight = CLng(rRight): bBottom = CLng(bBottom): oldLeft = CLng(oldLeft): oldTop = CLng(oldTop): oldRight = CLng(oldRight): oldBottom = CLng(oldBottom)
-		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
-		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
+		Dim As My.Sys.Forms.Control Ptr Ctrl = ControlOfView(v)
 		If Ctrl Then
 			If Ctrl->Controls Then
 				Ctrl->RequestAlign
@@ -5420,8 +5430,7 @@ End Namespace
 
 	'The MffLayout of a control got a new size or was asked to repaint (mffActivity.canvasRepaint)
 	Sub mffActivity_onPaint Alias AddToPackage(Package, mffActivity_onPaint) (ByVal env1 As JNIEnv Ptr, This_ As jobject, v As jobject) Export
-		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
-		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
+		Dim As My.Sys.Forms.Control Ptr Ctrl = ControlOfView(v)
 		If Ctrl Then Ctrl->PaintCanvas
 	End Sub
 
@@ -5430,8 +5439,7 @@ End Namespace
 	'14 - a press anywhere in the layout (SetActivateEvent: CM_MOUSEACTIVATE)
 	Sub mffActivity_onViewTouch Alias AddToPackage(Package, mffActivity_onViewTouch) (ByVal env1 As JNIEnv Ptr, This_ As jobject, v As jobject, action As jint, x As jint, y As jint) Export
 		action = CLng(action): x = CLng(x): y = CLng(y)
-		Dim As Integer ID = CallIntMethod(v, "android/view/View", "getId", "()I")
-		Dim As My.Sys.Forms.Control Ptr Ctrl = Handles.Item(ID)
+		Dim As My.Sys.Forms.Control Ptr Ctrl = ControlOfView(v)
 		If Ctrl = 0 Then Exit Sub
 		Dim As Message msg
 		msg.Sender = Ctrl

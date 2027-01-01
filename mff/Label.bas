@@ -108,6 +108,7 @@ Namespace My.Sys.Forms
 			gtk_label_set_text(GTK_LABEL(widget), ToUtf8(Value))
 		#elseif defined(__USE_JNI__)
 			If FHandle Then
+				Dim As JNILocalFrame LocalFrame
 				(*env)->CallVoidMethod(env, FHandle, GetMethodID("android/widget/TextView", "setText", "(Ljava/lang/CharSequence;)V"), (*env)->NewStringUTF(env, ToUtf8(RemoveMnemonic(*FText))))
 				'Without WordWraps the text is one line, with it the lines which the height shows (CreateWnd sets the text:
 				'the view gets it there too); the end of a longer text is "..."

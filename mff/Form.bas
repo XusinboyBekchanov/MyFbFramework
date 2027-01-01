@@ -386,6 +386,7 @@ Namespace My.Sys.Forms
 			If FHandle Then
 				Dim As jmethodID func = GetMethodID(*FClassAncestor, "updateExternalEventFilter", "(Ljava/lang/String;Ljava/lang/String;)V")
 				If func Then
+					Dim As JNILocalFrame LocalFrame
 					(*env)->CallVoidMethod(env, FHandle, func, (*env)->NewStringUTF(env, ToUtf8(FExternalEventAction)), (*env)->NewStringUTF(env, ToUtf8(FExternalEventExtra)))
 				End If
 			End If
@@ -1583,6 +1584,7 @@ Namespace My.Sys.Forms
 		#elseif defined(__USE_JNI__)
 			'Only the main Form is the Activity, another Form is a layout without a title
 			If FHandle AndAlso (*env)->IsInstanceOf(env, FHandle, FindJNIClass("android/app/Activity")) Then
+				Dim As JNILocalFrame LocalFrame
 				(*env)->CallVoidMethod(env, FHandle, GetMethodID(*FClassAncestor, "setTitle", "(Ljava/lang/CharSequence;)V"), (*env)->NewStringUTF(env, ToUtf8(*FText)))
 			ElseIf FHandle AndAlso DesignCaptionHeight Then
 				'The title bar of the designed form (the designer of the IDE)
@@ -3456,7 +3458,9 @@ End Namespace
 					'				Dim As jobject ViewGroup = (*env)->CallObjectMethod(env, decorView, getChildAt, 0)
 					'Dim As jobject ViewGroup2 = (*env)->CallObjectMethod(env, ViewGroup, getChildAt, 0)
 					pApp->MainForm->LayoutHandle = layout 'ViewGroup
+					JNIStartThread = JNIThreadSelf()
 					pApp->MainForm->CreateWnd
+					JNIStartThread = 0
 					pApp->MainForm->Text = pApp->MainForm->Text 'ViewGroup
 					'BorderStyle None: without the action bar; WindowState wsMaximized: immersive
 					FormSetStyle(0, IIf(pApp->MainForm->BorderStyle = My.Sys.Forms.FormBorderStyle.None, 1, 0) Or IIf(pApp->MainForm->WindowState = My.Sys.Forms.WindowStates.wsMaximized, 2, 0))

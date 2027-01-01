@@ -542,7 +542,28 @@ Const HELP_SETPOPUP_POS = &Hd
 	Dim Shared Instance As jobject
 	'The mffActivity object; its helper methods (listInit, listInsert, groupSetTitle, ...) are called from the controls
 	Dim Shared Activity As jobject
+	'The local references which are made in the scope of the variable (New..., Call...ObjectMethod) are released at its end.
+	'Android before 8.0 ends the program when one native call (onCreate makes all the controls) has more than 512 of them
+	Type JNILocalFrame
+		Dim As Boolean Pushed
+		Declare Constructor
+		Declare Destructor
+	End Type
+	'The class is kept (global reference): the result is not deleted
+	Declare Function FindJNIClass(className As String) As jclass
 	Declare Function ActivityMethodID(methodName As String, typeName As String) As jmethodID
+	'The thread of mffActivity_onCreate while it makes the main form, else 0: App.DoEvents handles the messages (StartEvents)
+	Dim Shared JNIStartThread As UInteger
+	Declare Function JNIThreadSelf Cdecl Alias "pthread_self" () As UInteger
+	Declare Sub StartEvents
+	'The main thread handles the messages for this time, while another thread works. False - mffActivity.java is older
+	Declare Function WaitEvents(ByVal Milliseconds As Integer) As Boolean
+	'The height of the keyboard of the screen in pixels, 0 - it is closed
+	Declare Function KeyboardHeight() As Integer
+	'The number of the taps of the touch whose message is sent now, only for the first question about it, else 0
+	Declare Function TouchTapCount() As Integer
+	'Hides the title bar of the main form and shows it again, BorderStyle of the form is not changed
+	Declare Sub ShowTitleBar(ByVal Show As Boolean)
 	Declare Sub ListInit(Id As Any Ptr)
 	Declare Sub AddSelectItem(Id As Any Ptr, Text As String)
 	Declare Sub InsertSelectItem(Id As Any Ptr, ByVal Index As Integer, Text As String)
