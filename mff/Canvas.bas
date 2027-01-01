@@ -1291,21 +1291,25 @@ Namespace My.Sys.Drawing
 				cairo_stroke(Handle)
 			End If
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
-			Var radius = x1 - x
-			mcairo_set_source_rgb(Handle, GetRedD(Brush.Color), GetGreenD(Brush.Color), GetBlueD(Brush.Color))
-			mcairo_move_to Handle, ScaleX(x) * imgScaleX + imgOffsetX - 0.5, ScaleY(y + nWidth / 2) * imgScaleY + imgOffsetY - 0.5
-			mcairo_arc (Handle, ScaleX(x + radius) * imgScaleX + imgOffsetX - 0.5, ScaleY(y + nWidth / 2) * imgScaleY + imgOffsetY - 0.5, ScaleX(nWidth / 2) * imgScaleX, G_PI, -G_PI / 2)
-			mcairo_line_to (Handle, ScaleX(x + nWidth - nWidth / 2) * imgScaleX + imgOffsetX - 0.5, ScaleY(y) * imgScaleY + imgOffsetY - 0.5)
-			mcairo_arc (Handle, ScaleX(x + nWidth - nWidth / 2) * imgScaleX + imgOffsetX - 0.5, ScaleY(y + nWidth / 2) * imgScaleY + imgOffsetY - 0.5, ScaleX(nWidth / 2) * imgScaleX, -G_PI / 2, 0)
-			mcairo_line_to (Handle, ScaleX(x + nWidth) * imgScaleX + imgOffsetX - 0.5, ScaleY(y + nHeight - nWidth / 2) * imgScaleY + imgOffsetY - 0.5)
-			mcairo_arc (Handle, ScaleX(x + (nWidth - nWidth / 2)) * imgScaleX + imgOffsetX - 0.5, ScaleY(y + nHeight - nWidth / 2) * imgScaleY + imgOffsetY - 0.5, ScaleX(nWidth / 2) * imgScaleX, 0, G_PI / 2)
-			mcairo_line_to (Handle, ScaleX(x + nWidth / 2) * imgScaleX + imgOffsetX - 0.5, ScaleY(y + nHeight) * imgScaleY + imgOffsetY - 0.5)
-			mcairo_arc (Handle, ScaleX(x + nWidth / 2) * imgScaleX + imgOffsetX - 0.5, ScaleY(y + nHeight - nWidth / 2) * imgScaleY + imgOffsetY - 0.5, ScaleX(nWidth / 2) * imgScaleX, G_PI / 2, G_PI)
-			mcairo_close_path Handle
-			mcairo_fill_preserve(Handle)
-			mcairo_set_source_rgb(Handle, GetRedD(Pen.Color), GetGreenD(Pen.Color), GetBlueD(Pen.Color))
-			mcairo_set_line_width(Handle, IIf(FDrawWidth > 0, FDrawWidth, 1)) ' a new context of a draw callback has the width 2
-			mcairo_stroke(Handle)   '添加描边
+			' The rectangle from x, y to x1, y1 with the round corners (nWidth, nHeight: the width and the height of the
+			' ellipse of a corner, as RoundRect of Windows). The line is inside the rectangle on the middle of the pixels.
+			Dim As Double rLeft = ScaleX(x) * imgScaleX + imgOffsetX + 0.5, rTop = ScaleY(y) * imgScaleY + imgOffsetY + 0.5
+			Dim As Double rRight = ScaleX(x1) * imgScaleX + imgOffsetX - 0.5, rBottom = ScaleY(y1) * imgScaleY + imgOffsetY - 0.5
+			If rRight > rLeft AndAlso rBottom > rTop Then
+				Dim As Double r = Min(ScaleX(nWidth) * imgScaleX, ScaleY(nHeight) * imgScaleY) / 2
+				r = Max(0.0, Min(r, Min(rRight - rLeft, rBottom - rTop) / 2))
+				mcairo_new_path(Handle)
+				mcairo_arc(Handle, rRight - r, rTop + r, r, -G_PI / 2, 0)
+				mcairo_arc(Handle, rRight - r, rBottom - r, r, 0, G_PI / 2)
+				mcairo_arc(Handle, rLeft + r, rBottom - r, r, G_PI / 2, G_PI)
+				mcairo_arc(Handle, rLeft + r, rTop + r, r, G_PI, 3 * G_PI / 2)
+				mcairo_close_path Handle
+				mcairo_set_source_rgb(Handle, GetRedD(Brush.Color), GetGreenD(Brush.Color), GetBlueD(Brush.Color))
+				mcairo_fill_preserve(Handle)
+				mcairo_set_source_rgb(Handle, GetRedD(Pen.Color), GetGreenD(Pen.Color), GetBlueD(Pen.Color))
+				mcairo_set_line_width(Handle, IIf(FDrawWidth > 0, FDrawWidth, 1)) ' a new context of a draw callback has the width 2
+				mcairo_stroke(Handle)
+			End If
 		#elseif defined(__USE_WINAPI__)
 			If FUseDirect2D AndAlso pRenderTarget <> 0 Then
 				If pBrushFill <> 0 Then pRenderTarget->lpVtbl->FillRoundedRectangle(pRenderTarget, @Type<D2D1_ROUNDED_RECT>(Type<D2D1_RECT_F>(ScaleX(x) * imgScaleX + imgOffsetX, ScaleY(y) * imgScaleY + imgOffsetY, ScaleX(x1) * imgScaleX + imgOffsetX, ScaleY(y1) * imgScaleY + imgOffsetY), ScaleX(nWidth) * imgScaleX / 2, ScaleY(nHeight) * imgScaleY / 2), Cast(ID2D1Brush Ptr, pBrushFill))
