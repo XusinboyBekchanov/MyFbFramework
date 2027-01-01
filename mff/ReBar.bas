@@ -18,7 +18,8 @@ Namespace My.Sys.Forms
 				Dim As REBARBANDINFO rbBand
 				rbBand.cbSize = SizeOf(REBARBANDINFO)
 				rbBand.fMask = RBBIM_STYLE
-				rbBand.fStyle = FStyle
+				'RB_SETBANDINFO replaces the whole style: without RBBS_HIDDEN a hidden band would be shown
+				rbBand.fStyle = IIf(FVisible, FStyle, FStyle Or RBBS_HIDDEN)
 				SendMessage(Parent->Handle, RB_SETBANDINFO, Index, Cast(LPARAM, @rbBand))
 			End If
 		#endif
@@ -123,6 +124,8 @@ Namespace My.Sys.Forms
 			Case GripperAlways: ChangeStyle RBBS_GRIPPERALWAYS, True
 			Case NoGripper: ChangeStyle RBBS_NOGRIPPER, True
 			End Select
+		#elseif defined(__USE_GTK__)
+			If Parent Then Parent->UpdateReBar
 		#endif
 	End Property
 	
@@ -383,6 +386,15 @@ Namespace My.Sys.Forms
 			If Parent AndAlso Parent->Handle Then
 				SendMessage Parent->Handle, RB_MAXIMIZEBAND, Index, 0
 			End If
+		#elseif defined(__USE_GTK__)
+			'The other bands of the row become as narrow as possible, this one gets the free width
+			If Parent = 0 OrElse FMinWidth = 0 Then Exit Sub
+			For i As Integer = 0 To Parent->Bands.Count - 1
+				With *Parent->Bands.Item(i)
+					If .Visible AndAlso .Top = FTop Then .RequestedWidth = .MinWidth
+				End With
+			Next
+			This.RequestedWidth = 32767
 		#endif
 	End Sub
 	
@@ -391,6 +403,18 @@ Namespace My.Sys.Forms
 			If Parent AndAlso Parent->Handle Then
 				SendMessage Parent->Handle, RB_MINIMIZEBAND, Index, 0
 			End If
+		#elseif defined(__USE_GTK__)
+			'The free width goes to the band before this one in the row (without it to the last band of the row)
+			If Parent = 0 OrElse FMinWidth = 0 Then Exit Sub
+			This.RequestedWidth = FMinWidth
+			For i As Integer = Index - 1 To 0 Step -1
+				With *Parent->Bands.Item(i)
+					If .Visible Then
+						If .Top = FTop Then .RequestedWidth = 32767
+						Exit For
+					End If
+				End With
+			Next
 		#endif
 	End Sub
 	
@@ -616,6 +640,7 @@ Namespace My.Sys.Forms
 		Private Function ReBar.ReadProperty(ByRef PropertyName As String) As Any Ptr
 			Select Case LCase(PropertyName)
 			Case "autosize": Return @FAutoSize
+			Case "dblclicktoggle": Return @FDblClickToggle
 			Case Else: Return Base.ReadProperty(PropertyName)
 			End Select
 			Return 0
@@ -631,6 +656,7 @@ Namespace My.Sys.Forms
 			Else
 				Select Case LCase(PropertyName)
 				Case "autosize": This.AutoSize = QBoolean(Value) 
+				Case "dblclicktoggle": This.DblClickToggle = QBoolean(Value)
 				Case Else: Return Base.WriteProperty(PropertyName, Value)
 				End Select
 			End If
@@ -649,10 +675,50 @@ Namespace My.Sys.Forms
 		#endif
 	End Property
 	
+	Private Property ReBar.DblClickToggle As Boolean
+		Return FDblClickToggle
+	End Property
+	
+	Private Property ReBar.DblClickToggle(Value As Boolean)
+		FDblClickToggle = Value
+		#ifdef __USE_WINAPI__
+			ChangeStyle RBS_DBLCLKTOGGLE, Value
+		#endif
+	End Property
+	
+	#ifdef __USE_GTK__
+		'A click on the separator of a band: expands the band or, if it has all the free width of its row, collapses it
+		Private Sub ReBar.SeparatorClick(Index As Integer)
+			If Index < 0 OrElse Index >= Bands.Count Then Exit Sub
+			If FDblClickToggle Then
+				Dim As gint DblClickTime = 400
+				g_object_get(gtk_settings_get_default(), "gtk-double-click-time", @DblClickTime, NULL)
+				Dim As Double ClickTime = Timer
+				If LastClickItem <> Index OrElse ClickTime - LastClickTime > DblClickTime / 1000 Then
+					LastClickItem = Index
+					LastClickTime = ClickTime
+					Exit Sub
+				End If
+				LastClickItem = -1
+			End If
+			With *Bands.Item(Index)
+				Dim As Integer FreeWidth = AllocatedWidth
+				For i As Integer = 0 To Bands.Count - 1
+					If Bands.Item(i)->Visible AndAlso Bands.Item(i)->Top = .Top Then FreeWidth -= Bands.Item(i)->MinWidth
+				Next
+				If .Width >= .MinWidth + FreeWidth Then .Minimize Else .Maximize
+			End With
+		End Sub
+	#endif
+	
 	Private Sub ReBar.UpdateReBar()
 		#ifdef __USE_GTK__
 			If Not bWithoutUpdate Then
 				AllocatedWidth = 0
+				#ifdef __USE_GTK4__
+					'GTK4 lays out the bands only after a change of the size: Layout_SizeAllocate has to be asked for
+					gtk4compat_queue_size_callback(widget)
+				#endif
 				gtk_widget_queue_draw(widget)
 			End If
 		#elseif defined(__USE_WINAPI__)
@@ -817,22 +883,40 @@ Namespace My.Sys.Forms
 			#endif
 			Case GDK_BUTTON_PRESS
 				bPressed = True
+				bDragged = False
+				#ifndef __USE_GTK4__
+					'An event of a toolbar in a band: its point is relative to the toolbar
+					If e->button.window <> win Then InRect = False
+				#endif
+				'The separator can be removed after the last move of the mouse
+				If InRect AndAlso CBool(CBool(DraggedItem >= Bands.Count) OrElse CBool(Bands.Item(DraggedItem)->GripperStyle = GripperStyles.NoGripper)) Then InRect = False
 				If InRect Then
 					#ifdef __USE_GTK4__
 						OldX = gtk4compat_event_x(e)
+						PressY = gtk4compat_event_y(e)
 					#else
 						OldX = e->button.x
+						PressY = e->button.y
 					#endif
+					PressX = OldX
 					gdk_window_set_cursor(win, gdkCursorColResize)
 				End If
 			Case GDK_BUTTON_RELEASE
 				bPressed = False
 				If InRect Then
 					gdk_window_set_cursor(win, gdkCursorDefault)
+					If Not bDragged Then SeparatorClick DraggedItem
 				End If
 			Case GDK_MOTION_NOTIFY
 				If bPressed Then
-					If InRect Then
+					If InRect AndAlso Not bDragged Then
+						#ifdef __USE_GTK4__
+							bDragged = Abs(gtk4compat_event_x(e) - PressX) > 3 OrElse Abs(gtk4compat_event_y(e) - PressY) > 3
+						#else
+							bDragged = Abs(e->button.x - PressX) > 3 OrElse Abs(e->button.y - PressY) > 3
+						#endif
+					End If
+					If InRect AndAlso bDragged Then
 						Dim As Integer MovedToItem = -1, MovedToBand = -1
 						For i As Integer = 0 To Bands.Count - 1
 							If Not Bands.Item(i)->Visible Then Continue For
@@ -951,8 +1035,11 @@ Namespace My.Sys.Forms
 					End If
 				Else
 					InRect = False
+					#ifndef __USE_GTK4__
+						If e->motion.window <> win Then Return
+					#endif
 					For i As Integer = 0 To Bands.Count - 1
-						If Not Bands.Item(i)->Visible Then Continue For
+						If Not Bands.Item(i)->Visible OrElse Bands.Item(i)->GripperStyle = GripperStyles.NoGripper Then Continue For
 						With *Bands.Item(i)
 							#ifdef __USE_GTK4__
 								If gtk4compat_event_x(e) >= .Left AndAlso gtk4compat_event_x(e) <= .Left + 11 AndAlso gtk4compat_event_y(e) >= .Top AndAlso gtk4compat_event_y(e) <= .Top + .Height Then
@@ -1180,9 +1267,15 @@ Namespace My.Sys.Forms
 					End If
 				Next
 				Dim As Boolean bNextNewLine
-				Dim As Integer FLeft, FTop, FWidth = allocation->width, FHeight, OldBandIndex, RowHeight, FMinWidths
+				Dim As Integer FLeft, FTop, FWidth = allocation->width, FHeight, OldBandIndex, RowHeight, FMinWidths, GripperWidth, NextBand
 				rb->FRowCount = 0
 				For i As Integer = 0 To rb->Bands.Count - 1
+					'The hidden bands take no place: a row which ended with a hidden band had no height, the next row was over it
+					If Not rb->Bands.Item(i)->Visible Then Continue For
+					NextBand = -1
+					For k As Integer = i + 1 To rb->Bands.Count - 1
+						If rb->Bands.Item(k)->Visible Then NextBand = k: Exit For
+					Next
 					If rb->Bands.Item(i)->Visible Then
 	'					ChildWidget = rb->Bands.Item(i)->Child->Handle
 	'					gtk_widget_get_allocation(rb->Bands.Item(i)->Child->Handle, @ChildAllocation)
@@ -1197,7 +1290,7 @@ Namespace My.Sys.Forms
 						rb->Bands.Item(i)->Height = RowHeight
 					End If
 					bNextNewLine = False
-					If i = rb->Bands.Count - 1 OrElse (i < rb->Bands.Count - 1 AndAlso (rb->Bands.Item(i + 1)->MinWidth + 11 > FWidth - rb->Bands.Item(i)->MinWidth OrElse rb->Bands.Item(i + 1)->Break)) Then
+					If CBool(NextBand = -1) OrElse CBool(rb->Bands.Item(NextBand)->MinWidth + 11 > FWidth - rb->Bands.Item(i)->MinWidth) OrElse rb->Bands.Item(NextBand)->Break Then
 						'ChildAllocation.width = FWidth - 11
 						'gtk_widget_set_size_request(ChildWidget, ChildAllocation.width, ChildAllocation.height)
 						'rb->Bands.Item(i)->Width = FWidth
@@ -1219,7 +1312,8 @@ Namespace My.Sys.Forms
 							With *rb->Bands.Item(j)
 								ChildWidget = .Child->Handle
 								.Left = FLeft
-								gtk_layout_move(GTK_LAYOUT(widget), ChildWidget, .Left + 11, .Top)
+								GripperWidth = IIf(.GripperStyle = GripperStyles.NoGripper, 0, 11)
+								gtk_layout_move(GTK_LAYOUT(widget), ChildWidget, .Left + GripperWidth, .Top)
 								rb->bWithoutUpdate = True
 								If j = i Then
 									.Width = FWidth
@@ -1228,14 +1322,14 @@ Namespace My.Sys.Forms
 								End If
 								.Height = RowHeight
 								rb->bWithoutUpdate = False
-								gtk_widget_set_size_request(ChildWidget, .Width - 11, .Height - 2)
+								gtk_widget_set_size_request(ChildWidget, .Width - GripperWidth, .Height - 2)
 							End With
 							FLeft += rb->Bands.Item(j)->Width
 							FWidth -= rb->Bands.Item(j)->Width
 						Next
 						FWidth = allocation->width
 						FLeft = 0
-						FTop += rb->Bands.Item(i)->Height
+						FTop += RowHeight
 						OldBandIndex = i + 1
 					End If
 				Next
@@ -1295,6 +1389,7 @@ Namespace My.Sys.Forms
 					End If
 					cairo_rectangle cr, .Left + 0.5, .Top - 1 + 0.5, .Width, .Height
 					cairo_stroke(cr)
+					If .GripperStyle = GripperStyles.NoGripper Then Continue For
 					For j As Integer = 0 To .Height - 6 Step 4
 						If g_darkModeEnabled Then
 							cairo_set_source_rgb(cr, 0 / 255.0, 0 / 255.0, 0 / 255.0)

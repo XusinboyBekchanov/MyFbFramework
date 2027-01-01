@@ -158,6 +158,7 @@ Namespace My.Sys.Forms
 	Private Type ReBar Extends ContainerControl
 	Private:
 		FAutoSize As Boolean
+		FDblClickToggle As Boolean
 		FRowCount As Integer
 		Declare Static Sub GraphicChange(ByRef Sender As My.Sys.Drawing.GraphicType, Image As Any Ptr, ImageType As Integer)    ' Handle to the popup menu
 		#ifdef __USE_GTK__
@@ -175,6 +176,11 @@ Namespace My.Sys.Forms
 			Dim As Boolean InRect
 			Dim As Boolean bPressed, bWithoutUpdate
 			Dim As Integer DraggedItem, OldX
+			'The separator is dragged only after the mouse moved from the point of the press, else it was a click
+			Dim As Boolean bDragged
+			Dim As Integer PressX, PressY, LastClickItem = -1
+			Dim As Double LastClickTime
+			Declare Sub SeparatorClick(Index As Integer)
 			Dim As cairo_t Ptr cr
 			Dim As GdkWindow Ptr win
 			Dim As GdkDisplay Ptr pdisplay
@@ -194,6 +200,9 @@ Namespace My.Sys.Forms
 		ImageBacking    As My.Sys.Drawing.BitmapType                                                                            ' Bitmap used for backing image
 		Declare Property AutoSize As Boolean
 		Declare Property AutoSize(Value As Boolean)
+		Declare Property DblClickToggle As Boolean
+		'A band is expanded or collapsed by a double click on its separator, not by one click (Windows, Linux)
+		Declare Property DblClickToggle(Value As Boolean)
 		Declare Sub Add(Ctrl As Control Ptr, Index As Integer = -1)
 		Declare Sub UpdateReBar()
 		Declare Function RowCount As Integer
