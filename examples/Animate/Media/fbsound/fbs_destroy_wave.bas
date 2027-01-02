@@ -48,8 +48,10 @@ for i=0 to nFiles-1
     ok=fbs_Load_WAVFile(files(i),@hWave)
   elseif instr(files(i),".mp3") then
     ok=fbs_Load_MP3File(files(i),@hWave)
+  #ifndef NO_OGG
   elseif instr(files(i),".ogg") then 
     ok=fbs_Load_OGGFile(files(i),@hWave)
+  #endif
   elseif instr(files(i),".mod") then 
     ok=fbs_Load_MODFile(files(i),@hWave)
   elseif instr(files(i),".it") then 

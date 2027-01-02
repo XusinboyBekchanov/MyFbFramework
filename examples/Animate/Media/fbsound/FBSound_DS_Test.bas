@@ -347,11 +347,12 @@ Function DS_PRIMARY_BUFFER.LockPointers(ByVal from     As Integer    , _
 	If (m_pSecondaryBuffer=NULL) Then Return 0
 	If (m_Locked) Then Return 0
 	Dim As Integer nBytes=m_nFrames*m_nFramesize
-	Dim As HRESULT ret=IDirectSoundBuffer_Lock(m_pSecondaryBuffer,from,nBytes,ppAudio1,pSize1,ppAudio2,pSize2,0)
+	Dim As DWORD nSize1, nSize2 ' DirectSound writes 32-bit sizes
+	Dim As HRESULT ret=IDirectSoundBuffer_Lock(m_pSecondaryBuffer,from,nBytes,ppAudio1,@nSize1,ppAudio2,@nSize2,0)
 	If ret=DSERR_BUFFERLOST Then
 		dprint("buffer lost !")
 		If IDirectSoundBuffer_Restore(m_pSecondaryBuffer)=DS_OK Then
-			If IDirectSoundBuffer_Lock(m_pSecondaryBuffer,from,nBytes,ppAudio1,pSize1,ppAudio2,pSize2,0)=DS_OK Then
+			If IDirectSoundBuffer_Lock(m_pSecondaryBuffer,from,nBytes,ppAudio1,@nSize1,ppAudio2,@nSize2,0)=DS_OK Then
 				m_Locked=-1
 			End If
 		End If

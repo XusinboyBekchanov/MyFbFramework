@@ -3,6 +3,10 @@
 '########################
 
 #include "tests-common.bi"
+#ifdef NO_OGG
+  print "Ogg Vorbis is turned off: see NO_OGG in mff/fbsound/fbs-config.bi"
+  sleep : end 1
+#else
 
 ' short test for libogg,libvorbis and libvorbisfile
 ' fbs_Load_OGGFile()
@@ -38,4 +42,4 @@ while fbs_Get_PlayingSounds() and inkey()=""
   sleep 100
 wend
 end
-
+#endif

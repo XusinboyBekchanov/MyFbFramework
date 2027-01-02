@@ -18,7 +18,9 @@
 #ifndef __USE_GTK__
 	'#Compile -exx "frmWinsockType.rc"
 #else
-	#define __USE_GTK3__
+	#ifndef __USE_GTK3__
+		#define __USE_GTK3__
+	#endif
 	#define _NOT_AUTORUN_FORMS_
 #endif
 
@@ -311,7 +313,8 @@ End Sub
 
 Private Sub frmWinsockType.cmdStart_Click(ByRef Sender As Control)
 	TimerMonitorEdge.Enabled = True
-	txtContent.Text = FromUtf8(Http_Get(cboURL.Text))
+	Dim As String sContent = Http_Get(cboURL.Text)
+	txtContent.Text = *FromUtf8(StrPtr(sContent))
 	This.Caption = Mid(This.Caption, 1, Len(" VisualFBEditor WinSockt "))
 End Sub
 

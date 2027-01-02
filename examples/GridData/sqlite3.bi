@@ -37,11 +37,7 @@
 
 #pragma once
 
-#ifdef __FB_64bit__
-	#inclib "sqlite3-64"
-#else
-	#inclib "sqlite3-32"
-#endif
+#inclib "sqlite3"
 
 #include once "crt/stdarg.bi"
 

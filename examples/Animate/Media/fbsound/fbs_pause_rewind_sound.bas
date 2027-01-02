@@ -25,8 +25,8 @@ end sub
 
 dim as integer   hWave,hSound
 fbs_Init()
-print "please wait while decode 'legends.ogg' in memory!"
-fbs_Load_OGGFile(data_path & "legends.ogg",@hWave)
+print "please wait while decode 'legends.mp3' in memory!"
+fbs_Load_MP3File(data_path & "legends.mp3",@hWave)
 fbs_Create_Sound(hWave,@hSound)
 fbs_Play_Sound(hSound)
 print "playing for 5 seconds"

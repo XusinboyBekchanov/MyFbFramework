@@ -6,7 +6,9 @@
 		#ifdef __FB_WIN32__
 			#cmdline "Form1Type.rc"
 		#endif
-		#define __USE_GTK3__
+		#ifndef __USE_GTK3__
+			#define __USE_GTK3__
+		#endif
 		Const _MAIN_FILE_ = __FILE__
 	#endif
 '#Region "Form"

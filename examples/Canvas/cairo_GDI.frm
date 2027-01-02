@@ -20,6 +20,14 @@
 	#include once "mff/TrackBar.bi"
 	#include once "mff/TimerComponent.bi"
 	Using My.Sys.Forms
+	#ifdef __FB_WIN32__
+		' the import library of cairo-x64.dll / cairo-x86.dll, the dll must be near the program
+		#ifdef __FB_64BIT__
+			#libpath "../../lib/win-x64/cairo"
+		#else
+			#libpath "../../lib/win-x86/cairo"
+		#endif
+	#endif
 	#include once "cairo/cairo-win32.bi"
 	
 	Dim Shared As cairo_surface_t Ptr cairoSurface

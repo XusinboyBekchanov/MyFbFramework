@@ -32,7 +32,7 @@
 		'#define BitmapType_LoadFromHICON_Off
 		#define BitmapType_SaveToFile_Off
 		'#define BitmapType_Width_Get_Off
-		#define Brush_Color_Get_Off
+		'#define Brush_Color_Get_Off
 		#define Canvas_DrawTransparent_Off
 		#define Canvas_Rectangle_Double_Double_Double_Double_Off
 		#define Canvas_TransferDoubleBuffer_Off
@@ -50,7 +50,7 @@
 		#define Control_IndexOf_String_Off
 		'#define Control_RecreateWnd_Off
 		#define Control_ChangeControlIndex_Off
-		#define Control_ChangeStyle_Off
+		'#define Control_ChangeStyle_Off
 		#define Control_ChangeTabStop_Off
 		#define Control_GetTextLength_Off
 		#define Control_StyleExists_Off
@@ -60,19 +60,19 @@
 		#define Cursor_LoadFromResourceID_Off
 		#define Cursor_LoadFromResourceName_Off
 		#define Cursor_SaveToFile_Off
-		#define Debug_Print_Off
+		'#define Debug_Print_Off
 		#define Dictionary_Add_Off
 		#define Dictionary_Count_Get_Off
 		#define Dictionary_IndexOf_Off
 		'#define Dictionary_IndexOfKey_Off
 		#define Dictionary_IndexOfObject_Off
-		#define Dictionary_Item_Get_Integer_Off
+		'#define Dictionary_Item_Get_Integer_Off
 		#define Dictionary_Sort_Off
 		#define Dictionary_SortKeys_Off
 		#define Dictionary_Text_Get_Off
 		#define Dictionary_Text_Set_Off
 		'#define DictionaryItem_Key_Get_Off
-		#define DictionaryItem_Text_Get_Off
+		'#define DictionaryItem_Text_Get_Off
 		#define DoubleList_Add_Off
 		#define DoubleList_Exchange_Off
 		#define DoubleList_IndexOf_Off
@@ -88,16 +88,16 @@
 		'#define GridColumn_ImageIndex_Set_Off
 		'#define GridColumn_Width_Set_Off
 		#define GridRow_ImageKey_Set_Off
-		#define GridRow_ImageIndex_Set_Off
-		#define GridRow_Indent_Set_Off
+		'#define GridRow_ImageIndex_Set_Off
+		'#define GridRow_Indent_Set_Off
 		'#define GridRow_Item_Off
 		'#define GridRow_State_Set_Off
-		#define GridRows_Add_Integer_Off
+		'#define GridRows_Add_Integer_Off
 		#define GridRows_CompareFunc_Off
 		#define Icon_Height_Get_Off
-		#define Icon_LoadFromResourceID_Off
+		'#define Icon_LoadFromResourceID_Off
 		#define Icon_LoadFromResourceName_Off
-		#define Icon_ResName_Set_Off
+		'#define Icon_ResName_Set_Off
 		#define Icon_SaveToFile_Off
 		#define Icon_Width_Get_Off
 		#define ImageList_Add_WString_Off
@@ -131,13 +131,13 @@
 		#define SaveToFile_Off
 		#define StringParseCount_Off
 		#define TextBox_InsertLine_Off
-		#define TextBox_LinesCount_Off
-		#define WAdd_Off
+		'#define TextBox_LinesCount_Off
+		'#define WAdd_Off
 		'#define WStringList_Add_Off
 		#define WStringList_IndexOf_Off
 		#define WStringList_IndexOfObject_Off
 		#define WStringList_MatchCase_Get_Off
-		#define WStringList_Sort_Off
+		'#define WStringList_Sort_Off
 		#define WStringList_Text_Set_Off
 	'#End Region
 	#include once "mff/Form.bi"

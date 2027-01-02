@@ -9,11 +9,11 @@
 #endif
 '#Region "Form"
 	#include once "mff/Form.bi"
-	#include once "mff/sys.bi"
+	#include once "mff/Sys.bi"
 	#include once "mff/Label.bi"
 	#include once "mff/CommandButton.bi"
 	#include once "mff/Picture.bi"
-	#include once "mff/Textbox.bi"
+	#include once "mff/TextBox.bi"
 	#include once "mff/Pen.bi"
 	#include once "mff/ListControl.bi"
 	#include once "mff/Panel.bi"

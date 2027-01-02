@@ -14,7 +14,7 @@
 		#define __MAIN_FILE__ __FILE__
 	#endif
 	#include once "mff/Form.bi"
-	#include once "mff/sys.bi"
+	#include once "mff/Sys.bi"
 	#include once "mff/CommandButton.bi"
 	#include once "mff/Panel.bi"
 	#include once "mff/ImageBox.bi"

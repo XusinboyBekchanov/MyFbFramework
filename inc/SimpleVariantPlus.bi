@@ -285,7 +285,7 @@ Dim Shared LastDispID As Long = 0, UseDispId As Long = 0
 				Case w: If IsByRef Then SArr(j) = W2BSTR(*Cast(WString Ptr Ptr, Args(k))) Else SArr(j) = W2BSTR(*Cast(WString Ptr, Args(k)))
 				End Select
 				VParams(j).pbstrVal = @SArr(j)
-			Case v:    VParams(j) = *Cast(tagVARIANT Ptr, Args(k))
+			Case v:    Dim As tagVARIANT Ptr pVar = Args(k): VParams(j) = *pVar
 			Case f:    If IsByRef Then VParams(j).pbVal = Args(k) Else VParams(j).fltVal = CSng(*Cast(Double Ptr, Args(k)))
 			Case b:    If IsByRef Then VParams(j).pbVal = Args(k) Else VParams(j).boolVal = CShort(*Cast(Boolean Ptr, Args(k)))
 			Case c:    If IsByRef Then VParams(j).pbVal = Args(k) Else VParams(j).llVal = *Cast(LongInt Ptr, Args(k)) * 10000

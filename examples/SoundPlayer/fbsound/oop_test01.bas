@@ -1,6 +1,6 @@
 ﻿#include "tests-common.bi"
 
-#include once "fbsound/fbsound_oop.bi"
+#include once "mff/fbsound/fbsound_oop.bi"
 
 'FBS_Set_PlugPath( FBSOUND_DLL_PATH )
 

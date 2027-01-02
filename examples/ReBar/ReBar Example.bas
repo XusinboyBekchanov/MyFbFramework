@@ -1,7 +1,9 @@
 ﻿#ifdef __FB_WIN32__
 	'#Compile "Form1.rc"
 #endif
-#define __USE_GTK3__
+#ifndef __USE_GTK3__
+	#define __USE_GTK3__
+#endif
 '#Region "Form"
 	#include once "mff/Form.bi"
 	#include once "mff/ReBar.bi"

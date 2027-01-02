@@ -48,6 +48,7 @@ Namespace Cursors
 	#define crWait        "wait"
 	#define crDrag        GDK_FLEUR
 	#define crMultiDrag   GDK_FLEUR
+	#define crHand        "pointer"
 	#define crHandPoint   "pointer"
 	#define crSQLWait     GDK_WATCH
 	#define crHSplit      "col-resize"
@@ -72,6 +73,7 @@ Namespace Cursors
 	#define crWait        "wait"
 	#define crDrag        "grabbing"
 	#define crMultiDrag   "grabbing"
+	#define crHand        "pointer"
 	#define crHandPoint   "pointer"
 	#define crSQLWait     "wait"
 	#define crHSplit      "col-resize"

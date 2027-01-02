@@ -214,7 +214,7 @@ Type MIXER_CLASS
   Declare Function IsCtrl(ByVal Index As Integer) As Integer
   Declare Function IsMute(ByVal Index As Integer) As Integer
   Declare Sub Prepare_mxcd
-  Declare Function GetMixerControl(ByVal hMixer As Integer, _
+  Declare Function GetMixerControl(ByVal hMixer As Any Ptr, _
                                    ByVal componentType As Integer, _
                                    ByRef mxc   As MIXERCONTROL, _
                                    ByVal cType As Integer) As Integer
@@ -222,7 +222,7 @@ Type MIXER_CLASS
                             ByVal volume As Integer) As Integer
   Declare Function GetValue(ByRef mxctl As MIXERCONTROL) As Integer
 
-  As Integer hMixer
+  As Any Ptr hMixer
   volCtrl As MIXERCONTROL
   micCtrl As MIXERCONTROL
   wavCtrl As MIXERCONTROL
@@ -423,7 +423,7 @@ Function MIXER_CLASS.IsMute(ByVal Index As Integer) As Integer
 End Function
 
 Constructor MIXER_CLASS
-  rc = mixerOpen(@hMixer, 0, 0, 0, 0)
+  rc = mixerOpen(Cast(LPHMIXER, @hMixer), 0, 0, 0, 0)
   If rc <> MMSYSERR_NOERROR Then
     Print "error: mixerOpen!"
     Beep:Sleep
@@ -511,7 +511,7 @@ Constructor MIXER_CLASS
 End Constructor
 
 Function MIXER_CLASS.GetMixerControl( _
-  ByVal hMixer        As Integer, _
+  ByVal hMixer        As Any Ptr, _
   ByVal componentType As Integer, _
   ByRef mxc           As MIXERCONTROL, _
   ByVal cType         As Integer) As Integer
@@ -530,18 +530,18 @@ Function MIXER_CLASS.GetMixerControl( _
 
   mLine.cbStruct = SizeOf(MIXERLINE)
   mLine.dwComponentType = componentType
-  rc = mixerGetLineInfo(hMixer,@mLine,infoType)
+  rc = mixerGetLineInfo(Cast(HMIXEROBJ, hMixer),@mLine,infoType)
 
   If (MMSYSERR_NOERROR = rc) Then
     With mLineControls
       .cbStruct    = sizeof(MIXERLINECONTROLS)
       .dwLineID    = mLine.dwLineID
-      .dwControl   = ctrlType
+      .dwControlType = ctrlType
       .cControls   = 1
       .cbmxctrl    = sizeof(MIXERCONTROL)
       .pamxctrl    = @mxc
     End With
-    rc = mixerGetLineControls(hMixer,@mLineControls, MIXER_GETLINECONTROLSF_ONEBYTYPE)
+    rc = mixerGetLineControls(Cast(HMIXEROBJ, hMixer),@mLineControls, MIXER_GETLINECONTROLSF_ONEBYTYPE)
     If (MMSYSERR_NOERROR = rc) Then
       GetMixerControl = -1
     end if
@@ -553,7 +553,7 @@ End Function
 Function MIXER_CLASS.SetValue(byref mxctl  As MIXERCONTROL, _
                               ByVal volume as integer) As integer
   With mControldetails
-    .item = 0
+    .cMultipleItems = 0
     .dwControlID = mxctl.dwControlID
     .cbStruct    = sizeof(MIXERCONTROLDETAILS)
     .cbDetails   = sizeof(MIXERCONTROLDETAILS_UNSIGNED)
@@ -561,21 +561,21 @@ Function MIXER_CLASS.SetValue(byref mxctl  As MIXERCONTROL, _
     .cChannels   = 1
   End With
   mControldetails_u.dwValue = volume
-  rc = mixerSetControlDetails(hMixer, mControldetails, MIXER_SETCONTROLDETAILSF_VALUE)
+  rc = mixerSetControlDetails(Cast(HMIXEROBJ, hMixer), @mControldetails, MIXER_SETCONTROLDETAILSF_VALUE)
   If (rc = MMSYSERR_NOERROR) Then return -1
 End Function
 
 Function MIXER_CLASS.GetValue(byref mxctl As MIXERCONTROL) as integer
   mControldetails_u.dwValue = 0
   With mControldetails
-    .item = 0
+    .cMultipleItems = 0
     .dwControlID = mxctl.dwControlID
     .cbStruct    = SizeOf(MIXERCONTROLDETAILS)
     .cbDetails   = SizeOf(MIXERCONTROLDETAILS_UNSIGNED)
     .paDetails   = @mControldetails_u
     .cChannels   = 1
   End With
-  rc = mixerGetControlDetails(hMixer, mControldetails, MIXER_GETCONTROLDETAILSF_VALUE)
+  rc = mixerGetControlDetails(Cast(HMIXEROBJ, hMixer), @mControldetails, MIXER_GETCONTROLDETAILSF_VALUE)
   If (rc = MMSYSERR_NOERROR) Then
     GetValue = mControldetails_u.dwValue '# Current value
   Else

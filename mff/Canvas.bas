@@ -15,6 +15,8 @@
 	' The canvas of a draw callback (SetHandle) has no layout from GetDevice: the layout is made for the context
 	#macro CanvasEnsureLayout
 		If layout = 0 AndAlso HANDLE <> 0 Then layout = pango_cairo_create_layout(HANDLE)
+		' Without a context (the widget is not shown yet) the text is measured with the layout of the widget
+		If layout = 0 AndAlso ParentControl <> 0 Then If ParentControl->Handle Then layout = gtk_widget_create_pango_layout(ParentControl->Handle, NULL)
 		' The font can be changed after the layout was made
 		If layout <> 0 AndAlso Font.Handle <> 0 Then pango_layout_set_font_description(layout, Font.Handle)
 	#endmacro
@@ -3556,12 +3558,14 @@ Namespace My.Sys.Drawing
 		#ifdef __USE_GTK__
 			Dim As PangoRectangle extend
 			CanvasEnsureLayout
+			If layout = 0 Then If Not HandleSetted Then ReleaseDevice Handle_
+			If layout = 0 Then Return 0
 			If sText = "" Then
 				pango_layout_set_text(layout, !"\0", 0)
 			Else
 				pango_layout_set_text(layout, ToUtf8(sText), Len(ToUtf8(sText)))
 			End If
-			pango_cairo_update_layout(Handle, layout)
+			If Handle Then pango_cairo_update_layout(Handle, layout)
 			#ifdef pango_version
 				Dim As PangoLayoutLine Ptr pl = pango_layout_get_line_readonly(layout, 0)
 			#else
@@ -3590,12 +3594,14 @@ Namespace My.Sys.Drawing
 		#ifdef __USE_GTK__
 			Dim As PangoRectangle extend
 			CanvasEnsureLayout
+			If layout = 0 Then If Not HandleSetted Then ReleaseDevice Handle_
+			If layout = 0 Then Return 0
 			If sText = "" Then
 				pango_layout_set_text(layout, !"\0", 0)
 			Else
 				pango_layout_set_text(layout, ToUtf8(sText), Len(ToUtf8(sText)))
 			End If
-			pango_cairo_update_layout(Handle, layout)
+			If Handle Then pango_cairo_update_layout(Handle, layout)
 			#ifdef pango_version
 				Dim As PangoLayoutLine Ptr pl = pango_layout_get_line_readonly(layout, 0)
 			#else

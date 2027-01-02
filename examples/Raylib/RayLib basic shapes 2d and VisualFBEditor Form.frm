@@ -12,6 +12,7 @@
 		Const _MAIN_FILE_ = __FILE__
 	#endif
 	
+	#inclib "raylib" 'before user32 of the framework: both have a CloseWindow
 	#include once "mff/Form.bi"
 	#include once "mff/Panel.bi"
 	Using My.Sys.Forms

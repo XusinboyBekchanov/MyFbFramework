@@ -72,7 +72,7 @@ Namespace Debug
 		Private Sub Clear
 			#ifdef __USE_WINAPI__
 				If IsWindow(DebugWindowHandle) Then SendMessage(DebugWindowHandle, WM_SETTEXT, Cast(WPARAM, 0), Cast(LPARAM, @""))
-			#elseif defined(__USE_GTK__)
+			#elseif defined(__USE_GTK__) AndAlso defined(GTK_IS_TEXT_VIEW)
 				If GTK_IS_TEXT_VIEW(DebugWindowHandle) Then gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(DebugWindowHandle)), !"\0", -1)
 			#endif
 		End Sub
@@ -149,7 +149,7 @@ Namespace Debug
 					SendMessage(DebugWindowHandle, EM_REPLACESEL, 0, CInt(SelText))
 					WDeAllocate(SelText)
 				End If
-			#elseif defined(__USE_GTK__)
+			#elseif defined(__USE_GTK__) AndAlso defined(GTK_IS_TEXT_VIEW)
 				If GTK_IS_TEXT_VIEW(DebugWindowHandle) Then
 					Dim As GtkWidget Ptr TabPageHandle = gtk_widget_get_parent(DebugWindowHandle)
 					Dim As GtkWidget Ptr TabControlHandle = gtk_widget_get_parent(TabPageHandle)
@@ -172,38 +172,44 @@ Namespace Debug
 End Namespace
 
 Public Function MsgBox Alias "MsgBox" (ByRef MsgStr As WString, ByRef Caption As WString = "", MsgType As MessageType = MessageType.mtInfo, ButtonsType As ButtonsTypes = ButtonsTypes.btOK) As MessageResult
-	Dim As Integer Result = -1
-	Dim As WString Ptr FCaption = _CAllocate((Len(Caption) + 1) * SizeOf(WString))
-	Dim As WString Ptr FMsgStr = _CAllocate((Len(MsgStr) + 1) * SizeOf(WString))
-	*FCaption = Caption
-	*FMsgStr = MsgStr
-	Dim As Integer MsgTypeIn, ButtonsTypeIn
-	Dim As Long Wnd
-	Select Case MsgType
-	Case mtInfo: MsgTypeIn = MB_ICONINFORMATION
-	Case mtWarning: MsgTypeIn = MB_ICONEXCLAMATION
-	Case mtQuestion: MsgTypeIn = MB_ICONQUESTION
-	Case mtError: MsgTypeIn = MB_ICONERROR
-	Case mtOther: MsgTypeIn = 0
-	End Select
-	Select Case ButtonsType
-	Case btNone: ButtonsTypeIn = 0
-	Case btOK: ButtonsTypeIn = MB_OK
-	Case btYesNo: ButtonsTypeIn = MB_YESNO
-	Case btYesNoCancel: ButtonsTypeIn = MB_YESNOCANCEL
-	Case btOkCancel: ButtonsTypeIn = MB_OKCANCEL
-	End Select
-	Result = MessageBox(0, *FMsgStr, *FCaption, MsgTypeIn Or ButtonsTypeIn Or MB_TOPMOST Or MB_TASKMODAL)
-	Select Case Result
-	Case IDABORT: Result = mrAbort
-	Case IDCANCEL: Result = mrCancel
-	Case IDIGNORE: Result = mrIgnore
-	Case IDNO: Result = mrNo
-	Case IDOK: Result = mrOK
-	Case IDRETRY: Result = mrRetry
-	Case IDYES: Result = mrYes
-	End Select
-	Return Result
+	#if defined(__USE_WINAPI__) OrElse defined(__FB_WIN32__)
+		Dim As Integer Result = -1
+		Dim As WString Ptr FCaption = _CAllocate((Len(Caption) + 1) * SizeOf(WString))
+		Dim As WString Ptr FMsgStr = _CAllocate((Len(MsgStr) + 1) * SizeOf(WString))
+		*FCaption = Caption
+		*FMsgStr = MsgStr
+		Dim As Integer MsgTypeIn, ButtonsTypeIn
+		Dim As Long Wnd
+		Select Case MsgType
+		Case mtInfo: MsgTypeIn = MB_ICONINFORMATION
+		Case mtWarning: MsgTypeIn = MB_ICONEXCLAMATION
+		Case mtQuestion: MsgTypeIn = MB_ICONQUESTION
+		Case mtError: MsgTypeIn = MB_ICONERROR
+		Case mtOther: MsgTypeIn = 0
+		End Select
+		Select Case ButtonsType
+		Case btNone: ButtonsTypeIn = 0
+		Case btOK: ButtonsTypeIn = MB_OK
+		Case btYesNo: ButtonsTypeIn = MB_YESNO
+		Case btYesNoCancel: ButtonsTypeIn = MB_YESNOCANCEL
+		Case btOkCancel: ButtonsTypeIn = MB_OKCANCEL
+		End Select
+		Result = MessageBox(0, *FMsgStr, *FCaption, MsgTypeIn Or ButtonsTypeIn Or MB_TOPMOST Or MB_TASKMODAL)
+		Select Case Result
+		Case IDABORT: Result = mrAbort
+		Case IDCANCEL: Result = mrCancel
+		Case IDIGNORE: Result = mrIgnore
+		Case IDNO: Result = mrNo
+		Case IDOK: Result = mrOK
+		Case IDRETRY: Result = mrRetry
+		Case IDYES: Result = mrYes
+		End Select
+		Return Result
+	#else
+		'without an interface the message is shown in the terminal
+		If Len(Caption) Then .Print Caption & ": " & MsgStr Else .Print MsgStr
+		Return mrOK
+	#endif
 End Function
 
 #ifndef MFF_TIMERHIRES_DEFINED

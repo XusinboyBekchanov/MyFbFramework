@@ -18,7 +18,7 @@
 
 	Type Form1Type Extends Form
 		Declare Sub CommandButton1_Click(ByRef Sender As Control)
-		Declare Sub Label1_Click(ByRef Sender As Label)
+		Declare Sub Label1_Click(ByRef Sender As Control)
 		Declare Constructor
 	
 		Dim As Label Label1(3)
@@ -118,7 +118,7 @@
 			.SetBounds 12, 60, 40, 160
 			.WordWraps = True
 			.Designer = @This
-			.OnClick = Cast(Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Label), @Label1_Click)
+			.OnClick = Cast(Sub(ByRef Designer As My.Sys.Object, ByRef Sender As Control), @Label1_Click)
 			.Parent = @This
 		End With
 	End Constructor
@@ -134,6 +134,6 @@
 '#End Region
  
 
-Private Sub Form1Type.Label1_Click(ByRef Sender As Label)
+Private Sub Form1Type.Label1_Click(ByRef Sender As Control)
 	Dim As Integer Index = Val(Mid(Sender.Name, InStrRev(Sender.Name, "(") + 1))
 End Sub

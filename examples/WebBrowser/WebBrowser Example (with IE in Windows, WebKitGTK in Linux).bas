@@ -4,7 +4,9 @@
 	'#Compile -exx
 #endif
 '#Region "Form"
-	#define __USE_GTK3__ ' for Linux
+	#ifndef __USE_GTK3__
+		#define __USE_GTK3__ ' for Linux
+	#endif
 	#include once "mff/Form.bi"
 	#include once "mff/WebBrowser.bi"
 	#include once "mff/CommandButton.bi"

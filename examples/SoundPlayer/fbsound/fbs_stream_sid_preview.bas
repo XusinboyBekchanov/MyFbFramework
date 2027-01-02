@@ -3,6 +3,10 @@
 '##############################
 
 #include "tests-common.bi"
+#ifdef NO_SID
+  print "SID is turned off: see NO_SID in mff/fbsound/fbs-config.bi"
+  sleep : end 1
+#else
 
 ' example of get number of tunes in a SID file:
 ' fbs_Create_SIDStream(filename ,[PlayTune=0],[@nTunes])
@@ -52,3 +56,4 @@ end if
 print "press any key ..."
 sleep
 fbs_End_SIDStream()
+#endif

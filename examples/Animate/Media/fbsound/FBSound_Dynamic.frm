@@ -28,7 +28,7 @@
 	#include once "mff/Dialogs.bi"
 	#define __FBSOUND_DYNAMIC_BI__ 
 	#include "tests-common.bi"
-	#include once "inc/fbsound/fbsound_oop.bi"
+	#include once "mff/fbsound/fbsound_oop.bi"
 	Using My.Sys.Forms
 	Dim Shared As Boolean Playing
 	Type Form1Type Extends Form

@@ -3,6 +3,10 @@
 '###########################
 
 #include "tests-common.bi"
+#ifdef NO_SID
+  print "SID is turned off: see NO_SID in mff/fbsound/fbs-config.bi"
+  sleep : end 1
+#else
 
 #ifdef NOSID
  #error 666: sorry no SID decoder !
@@ -65,3 +69,4 @@ if fbs_Get_PlayingStreams()>0 then
   wend
 end if
 fbs_End_SIDStream()
+#endif

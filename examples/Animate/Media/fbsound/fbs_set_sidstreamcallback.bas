@@ -3,6 +3,10 @@
 '#################################
 
 #include "tests-common.bi"
+#ifdef NO_SID
+  print "SID is turned off: see NO_SID in mff/fbsound/fbs-config.bi"
+  sleep : end 1
+#else
 
 ' example of:
 ' fbs_Set_SIDStreamCallback()
@@ -67,3 +71,4 @@ while volume>0.025
 wend
 fbs_Disable_SIDStreamCallback()
 fbs_End_SIDStream()
+#endif

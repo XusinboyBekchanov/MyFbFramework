@@ -4,7 +4,7 @@
 '#  methods, properties and performance tests                                  #
 '#  Focus on performance optimization of the &= operator                       #
 '###############################################################################
-#include once "UString.bi"
+#include once "mff/UString.bi"
 
 ' Test counters
 Dim Shared As Integer g_Passed = 0, g_Failed = 0, g_TestNum = 0

@@ -1618,7 +1618,8 @@ Namespace My.Sys.Forms
 	
 	Private Property Grid.SelectedRowIndex(Value As Integer)
 		#ifdef __USE_GTK__
-			If TreeSelection Then
+			'The model is set when the first rows are loaded
+			If TreeSelection AndAlso gtk_tree_view_get_model(GTK_TREE_VIEW(widget)) <> NULL Then
 				If Value = -1 Then
 					gtk_tree_selection_unselect_all(TreeSelection)
 				ElseIf Value > -1 AndAlso Value < Rows.Count Then

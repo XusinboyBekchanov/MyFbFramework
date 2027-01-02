@@ -12,8 +12,12 @@
 	#cmdline "-exx -x ""Release/linux/WebBrowser Example (with WebKitGTK)"""
 #endif
 '#Region "Form"
-	#define __USE_WEBVIEW2__ ' for Windows
-	#define __USE_GTK3__ ' for Linux
+	#ifdef __FB_WIN32__
+		#define __USE_WEBVIEW2__ ' for Windows
+	#endif
+	#ifndef __USE_GTK3__
+		#define __USE_GTK3__ ' for Linux
+	#endif
 	#include once "mff/Form.bi"
 	#include once "mff/WebBrowser.bi"
 	#include once "mff/CommandButton.bi"

@@ -28,6 +28,14 @@
 	Dim Shared As Any Ptr HandleRender
 	'' include fbgfx.bi for some useful definitions
 	#include once "fbgfx.bi"
+	#ifdef __FB_WIN32__
+		' the import library of cairo-x64.dll / cairo-x86.dll, the dll must be near the program
+		#ifdef __FB_64BIT__
+			#libpath "../../lib/win-x64/cairo"
+		#else
+			#libpath "../../lib/win-x86/cairo"
+		#endif
+	#endif
 	#include once "cairo/cairo.bi"
 	
 	'if drawing with RayLib

@@ -3,6 +3,10 @@
 '################################
 
 #include "tests-common.bi"
+#ifdef NO_OGG
+  print "Ogg Vorbis is turned off: see NO_OGG in mff/fbsound/fbs-config.bi"
+  sleep : end 1
+#else
 
 ' example of:
 
@@ -49,3 +53,4 @@ end if
 
 ? "playing ... press any key"
 sleep
+#endif

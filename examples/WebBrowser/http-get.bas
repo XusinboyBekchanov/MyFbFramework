@@ -10,6 +10,7 @@
 #include once "crt/netinet/in.bi"
 #include once "crt/arpa/inet.bi"
 #include once "crt/unistd.bi"
+#include once "crt/stdio.bi"
 #endif
 
 const RECVBUFFLEN = 8192

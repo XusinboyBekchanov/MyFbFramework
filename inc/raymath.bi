@@ -218,6 +218,7 @@ Extern "C"
 		Declare Function QuaternionTransform(ByVal q As Quaternion, ByVal mat As Matrix) As Quaternion
 		Declare Function QuaternionEquals(ByVal p As Quaternion, ByVal q As Quaternion) As Long
 	#else
+		#undef Clamp 'the macro CLAMP of glib
 		Private Function Clamp(ByVal value As Single, ByVal iMin As Single, ByVal iMax As Single) As Single
 			Dim result As Single = IIf(value < iMin, iMin, value)
 			If result > iMax Then

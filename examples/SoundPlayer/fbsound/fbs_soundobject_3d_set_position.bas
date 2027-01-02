@@ -4,7 +4,7 @@
 
 #include "tests-common.bi"
 
-#include "fbsound/fbs3d.bi"
+#include "mff/fbsound/fbs3d.bi"
 
 ' test of:
 ' fbs_Set_Position

@@ -1,7 +1,8 @@
 ﻿#ifdef __FB_WIN32__
 	'#Compile -exx -s gui "Example.rc"
 #else
-	'#Compile -exx
+	'the name Hello is used by the folder
+	'#Compile -exx -x Hello.out
 #endif
 #include "mff/Form.bi"
 #include "mff/CommandButton.bi"
