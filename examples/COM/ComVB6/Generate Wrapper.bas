@@ -12,7 +12,7 @@
 '#  Then: #include once "generated/ScrrunVB6.bi" and use the generated types.   #
 '###############################################################################
 
-#include once "mff/ComVB6Gen.bi"
+#include once "mff/ComLateGen.bi"
 
 ComInit()
 
@@ -34,9 +34,9 @@ Print "filter  = "; filterLabel
 
 Dim generatedOk As Boolean
 If Len(Dir(sourceText)) > 0 Then
-	generatedOk = ComVB6GenFromTypeLib(sourceText, outputText, prefixText, filterText, 40)
+	generatedOk = ComLateGenFromTypeLib(sourceText, outputText, prefixText, filterText, 40)
 Else
-	generatedOk = ComVB6GenFromProgId(sourceText, outputText, prefixText, filterText, 40)
+	generatedOk = ComLateGenFromProgId(sourceText, outputText, prefixText, filterText, 40)
 End If
 
 If generatedOk Then

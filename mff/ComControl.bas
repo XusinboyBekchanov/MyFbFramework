@@ -150,7 +150,7 @@ Namespace My.Sys.Forms
 	End Function
 
 	'=== raw late-bound member calls (the VB6 way is ComControlWrap + a typed
-	'    wrapper from mff/ComVB6Gen.bi, see ComControl.bi) ======================
+	'    wrapper from mff/ComLateGen.bi, see ComControl.bi) ======================
 
 	Private Function ComControl.Invoke(ByRef mName As String) As ComVal
 		If (FObj.Handle = NULL) Then Return ComVal()

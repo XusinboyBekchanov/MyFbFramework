@@ -5,7 +5,7 @@
 '#    Generate Wrapper.exe C:\Windows\System32\scrrun.dll generated\ScrrunVB6.bi SCR
 '#  Step 2: #include the generated .bi and call the members by name.           #
 '#                                                                              #
-'#  mff/ComVB6Gen.bi makes it from the dispinterfaces of the type library;     #
+'#  mff/ComLateGen.bi makes it from the dispinterfaces of the type library;    #
 '#  calls are late bound (Invoke); a returned object goes to a typed wrapper.  #
 '###############################################################################
 

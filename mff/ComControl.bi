@@ -22,12 +22,12 @@
 '#  In VB6 the control on the form is typed: Grid1.Rows = 10,                  #
 '#  Grid1.TextMatrix(1, 1) = "abc", Grid1.Cell(1, 1).Text = "x". FreeBASIC has #
 '#  no late-bound member operator, so the same source is written against a     #
-'#  wrapper generated once from the control's type library (mff/ComVB6Gen.bi,  #
-'#  see examples/COM/ComVB6/Generate Wrapper.bas):                             #
+'#  wrapper generated once from the control's type library (mff/ComLateGen.bi, #
+'#  see examples/COM/ComLate/Generate Wrapper.bas):                            #
 '#    #include once "VSFlexVB6.bi"                                             #
 '#    Dim grid As VSF_IVSFlexGrid = ComControlWrap(VSF_IVSFlexGrid, ComControl1)
 '#    grid.Rows = 10                                                           #
-'#    grid.TextMatrix(1, 1) = "abc"          ' 2+ indexes: ComVB6PropRef      #
+'#    grid.TextMatrix(1, 1) = "abc"          ' 2+ indexes: ComLatePropRef     #
 '#    grid.Cell(flexcpBackColor, 1, 1, 3, 3) = vbYellow                        #
 '#    grid.Cell(1, 1).Text = "x"             ' typed child objects            #
 '#    grid.AddItem("abc", 3)                 ' optional arguments              #
@@ -103,7 +103,7 @@ Namespace My.Sys.Forms
 
 	'VB6: Set g = Grid1.Object, then g.Rows = 10 / g.TextMatrix(1, 1) = "abc".
 	'Hands the hosted control to a wrapper type generated from its type library
-	'(mff/ComVB6Gen.bi, any ComVB6Decl() type): the wrapper owns one IDispatch
+	'(mff/ComLateGen.bi, any ComLateDecl() type): the wrapper owns one IDispatch
 	'reference, the ComControl keeps hosting the window and the events. The
 	'wrapper is empty (IsNothing) while nothing is hosted.
 	'   Dim grid As VSF_IVSFlexGrid = ComControlWrap(VSF_IVSFlexGrid, ComControl1)

@@ -7,7 +7,7 @@
 '#  pipeline of mff/ComControl.bi, its events arrive at ComControl1_Event.               #
 '#                                                                                       #
 '#  VB6 syntax: every member is reached through a typed wrapper generated once           #
-'#  from the control's type library by mff/ComVB6Gen.bi (VSFlexVB6.bi here, run          #
+'#  from the control's type library by mff/ComLateGen.bi (VSFlexVB6.bi here, run         #
 '#  examples/COM/ComVB6/Generate Wrapper.bas to rebuild it):                             #
 '#                                                                                       #
 '#    VB6                                      FreeBASIC                                 #
@@ -658,7 +658,7 @@ Private Sub Form1Type.cmdProps_Click(ByRef Sender As Control)
 	VsInit()
 End Sub
 
-' 2. properties with an index: one index -> Property X(i), two -> ComVB6PropRef
+' 2. properties with an index: one index -> Property X(i), two -> ComLatePropRef
 Private Sub Form1Type.cmdIndex_Click(ByRef Sender As Control)
 	Dim grid As VSF_IVSFlexGrid = VsGrid()
 	If grid.IsNothing Then Exit Sub

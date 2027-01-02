@@ -2,7 +2,7 @@
 '#  ComVB6 Example.bas - VB6 style wrappers for any COM component                 #
 '#                                                                                #
 '#  Shown with Scripting.FileSystemObject / Scripting.Dictionary (part of         #
-'#  Windows, no Office). The wrappers are defined here with ComVB6Decl/Impl: the  #
+'#  Windows, no Office). The wrappers are defined here with ComLateDecl/Impl: the #
 '#  layer is not only for Office, any IDispatch component can be wrapped this way.#
 '#                                                                                #
 '#  VBA                                 FreeBASIC                                 #
@@ -15,91 +15,91 @@
 '#  dict.Add "k", v / dict("k")        dict.Add "k", v / dict.Item("k")           #
 '#  Set f = Nothing                    fso.SetNothing()                           #
 '#                                                                                #
-'#  For Each uses _NewEnum / IEnumVARIANT as VBA does (ComVB6Iterator),           #
+'#  For Each uses _NewEnum / IEnumVARIANT as VBA does (ComLateIterator),          #
 '#  so collections without a numeric Item(i) work too.                            #
 '##################################################################################
 
-#include once "mff/ComVB6.bi"
+#include once "mff/ComLate.bi"
 
 ' ==================== Scripting.File wrapper ====================
 Type FsoFile
-	ComVB6Decl(FsoFile)
+	ComLateDecl(FsoFile)
 	Declare Property Name() As ComVal
 	Declare Property Size() As ComVal
 End Type
-ComVB6Impl(FsoFile)
+ComLateImpl(FsoFile)
 Property FsoFile.Name() As ComVal
-	Return ComVB6Get(disp, "Name")
+	Return ComLateGet(disp, "Name")
 End Property
 Property FsoFile.Size() As ComVal
-	Return ComVB6Get(disp, "Size")
+	Return ComLateGet(disp, "Size")
 End Property
 
 ' ==================== Scripting.Files collection ====================
 Type FsoFiles
-	ComVB6Decl(FsoFiles)
-	ComVB6CollectionDecl(FsoFile)
+	ComLateDecl(FsoFiles)
+	ComLateCollectionDecl(FsoFile)
 End Type
-ComVB6Impl(FsoFiles)
-ComVB6CollectionImpl(FsoFiles, FsoFile)
+ComLateImpl(FsoFiles)
+ComLateCollectionImpl(FsoFiles, FsoFile)
 
 ' ==================== Scripting.Folder ====================
 Type FsoFolder
-	ComVB6Decl(FsoFolder)
+	ComLateDecl(FsoFolder)
 	Declare Property Files() As FsoFiles
 End Type
-ComVB6Impl(FsoFolder)
+ComLateImpl(FsoFolder)
 Property FsoFolder.Files() As FsoFiles
-	Return FsoFiles(ComVB6Child(disp, "Files"))
+	Return FsoFiles(ComLateChild(disp, "Files"))
 End Property
 
 ' ==================== Scripting.TextStream ====================
 Type FsoTextStream
-	ComVB6Decl(FsoTextStream)
+	ComLateDecl(FsoTextStream)
 	Declare Sub WriteLine(ByVal textVal As ComArg)
 	Declare Function ReadAll() As String
 	Declare Sub Close()
 End Type
-ComVB6Impl(FsoTextStream)
+ComLateImpl(FsoTextStream)
 Sub FsoTextStream.WriteLine(ByVal textVal As ComArg)
-	ComVB6Call(disp, "WriteLine", textVal)
+	ComLateCall(disp, "WriteLine", textVal)
 End Sub
 Function FsoTextStream.ReadAll() As String
-	Return Cast(String, ComVB6Call0(disp, "ReadAll"))
+	Return Cast(String, ComLateCall0(disp, "ReadAll"))
 End Function
 Sub FsoTextStream.Close()
-	Dim unused As ComVal = ComVB6Call0(disp, "Close")
+	Dim unused As ComVal = ComLateCall0(disp, "Close")
 End Sub
 
 ' ==================== Scripting.FileSystemObject ====================
 Type FileSystemObject
-	ComVB6Decl(FileSystemObject)
+	ComLateDecl(FileSystemObject)
 	Declare Function FileExists(ByVal pathName As ComArg) As Boolean
 	Declare Function CreateTextFile(ByVal pathName As ComArg, ByVal overwrite As ComArg) As FsoTextStream
 	Declare Function OpenTextFile(ByVal pathName As ComArg) As FsoTextStream
 	Declare Function GetFolder(ByVal pathName As ComArg) As FsoFolder
 	Declare Sub DeleteFile(ByVal pathName As ComArg)
 End Type
-ComVB6Impl(FileSystemObject)
+ComLateImpl(FileSystemObject)
 Function FileSystemObject.FileExists(ByVal pathName As ComArg) As Boolean
-	Return Cast(Boolean, ComVB6Call(disp, "FileExists", pathName))
+	Return Cast(Boolean, ComLateCall(disp, "FileExists", pathName))
 End Function
 Function FileSystemObject.CreateTextFile(ByVal pathName As ComArg, ByVal overwrite As ComArg) As FsoTextStream
-	Return FsoTextStream(ComVB6CallObj(disp, "CreateTextFile", pathName, overwrite))
+	Return FsoTextStream(ComLateCallObj(disp, "CreateTextFile", pathName, overwrite))
 End Function
 Function FileSystemObject.OpenTextFile(ByVal pathName As ComArg) As FsoTextStream
-	Return FsoTextStream(ComVB6CallObj(disp, "OpenTextFile", pathName))
+	Return FsoTextStream(ComLateCallObj(disp, "OpenTextFile", pathName))
 End Function
 Function FileSystemObject.GetFolder(ByVal pathName As ComArg) As FsoFolder
-	Return FsoFolder(ComVB6CallObj(disp, "GetFolder", pathName))
+	Return FsoFolder(ComLateCallObj(disp, "GetFolder", pathName))
 End Function
 Sub FileSystemObject.DeleteFile(ByVal pathName As ComArg)
-	ComVB6Call(disp, "DeleteFile", pathName)
+	ComLateCall(disp, "DeleteFile", pathName)
 End Sub
 
 ' ==================== Scripting.Dictionary ====================
 Type ScriptingDictionary
-	ComVB6Decl(ScriptingDictionary)
+	ComLateDecl(ScriptingDictionary)
 	Declare Sub Add(ByVal keyVal As ComArg, ByVal itemVal As ComArg)
 	Declare Function Exists(ByVal keyVal As ComArg) As Boolean
 	Declare Property Count() As Long
@@ -107,32 +107,32 @@ Type ScriptingDictionary
 	Declare Sub SetItem(ByVal keyVal As ComArg, ByVal itemVal As ComVal)
 	Declare Sub RemoveAll()
 End Type
-ComVB6Impl(ScriptingDictionary)
+ComLateImpl(ScriptingDictionary)
 Sub ScriptingDictionary.Add(ByVal keyVal As ComArg, ByVal itemVal As ComArg)
-	ComVB6Call(disp, "Add", keyVal, itemVal)
+	ComLateCall(disp, "Add", keyVal, itemVal)
 End Sub
 Function ScriptingDictionary.Exists(ByVal keyVal As ComArg) As Boolean
-	Return Cast(Boolean, ComVB6Call(disp, "Exists", keyVal))
+	Return Cast(Boolean, ComLateCall(disp, "Exists", keyVal))
 End Function
 Property ScriptingDictionary.Count() As Long
-	Return Cast(Long, ComVB6Get(disp, "Count"))
+	Return Cast(Long, ComLateGet(disp, "Count"))
 End Property
 Function ScriptingDictionary.Item(ByVal keyVal As ComArg) As ComVal
-	Return ComVB6Get(disp, "Item", keyVal)
+	Return ComLateGet(disp, "Item", keyVal)
 End Function
 Sub ScriptingDictionary.SetItem(ByVal keyVal As ComArg, ByVal itemVal As ComVal)
-	ComVB6Put(disp, "Item", keyVal, Cast(ComArg, itemVal))
+	ComLatePut(disp, "Item", keyVal, Cast(ComArg, itemVal))
 End Sub
 Sub ScriptingDictionary.RemoveAll()
-	Dim unused As ComVal = ComVB6Call0(disp, "RemoveAll")
+	Dim unused As ComVal = ComLateCall0(disp, "RemoveAll")
 End Sub
 
 ' The same as CreateObject of VB6
 Function CreateFso() As FileSystemObject
-	Return FileSystemObject(ComVB6Create("Scripting.FileSystemObject"))
+	Return FileSystemObject(ComLateCreate("Scripting.FileSystemObject"))
 End Function
 Function CreateDict() As ScriptingDictionary
-	Return ScriptingDictionary(ComVB6Create("Scripting.Dictionary"))
+	Return ScriptingDictionary(ComLateCreate("Scripting.Dictionary"))
 End Function
 
 ' ==================== Main program ====================
@@ -186,7 +186,7 @@ Dim files As FsoFiles = folder.Files
 LogIt "  Folder.Files.Count = " & files.Count
 Dim foundFile As Boolean = False
 Dim foundName As String = ""
-Dim fileIter As ComVB6Iterator = files.GetIterator()
+Dim fileIter As ComLateIterator = files.GetIterator()
 While fileIter.MoveNext()
 	Dim oneFile As FsoFile = FsoFile(fileIter.Value)
 	Dim oneName As String = Cast(String, oneFile.Name)

@@ -24,7 +24,7 @@
 '#    Cells(row, column), Set a = b / Is / Set Nothing / TypeName.             #
 '#                                                                              #
 '#  Below is the late binding of com.bi (IDispatch::Invoke, no type library);  #
-'#  the wrappers are in mff/ComVB6.bi + mff/ComExcel.bi and can be extended.   #
+'#  the wrappers are in mff/ComLate.bi + mff/ComExcel.bi and can be extended.  #
 '#  No Afx/WinFBX. Excel must be installed.                                    #
 '###############################################################################
 
@@ -64,7 +64,7 @@ LogIt "  TypeName(xlApp) = " & xlApp.TypeName   ' VBA: TypeName(x)
 
 ' VBA: Set a = b / If a Is b Then  (Operator Let copies the reference to the same object)
 Dim xlAppCopy As ExcelApplication = xlApp
-CheckIt(ComVB6Is(xlApp, xlAppCopy), "VBA: Set a = b / a Is b")
+CheckIt(ComLateIs(xlApp, xlAppCopy), "VBA: Set a = b / a Is b")
 xlAppCopy.SetNothing()                        ' VBA: Set a = Nothing
 
 xlApp.DisplayAlerts = False   ' no message boxes during the automation
@@ -149,7 +149,7 @@ CheckIt(sheetCnt >= 2, "New worksheet [Report]")
 
 ' VB6: For Each ws In wb.Sheets. The collection can be a temporary, the iterator holds its own reference
 Dim seenNames As String = ""
-Dim sheetIter As ComVB6Iterator = xlBook.Sheets.GetIterator()
+Dim sheetIter As ComLateIterator = xlBook.Sheets.GetIterator()
 While sheetIter.MoveNext()
 	Dim oneSheet As ExcelWorksheet = ExcelWorksheet(sheetIter.Value)
 	Dim oneName As String = oneSheet.Name

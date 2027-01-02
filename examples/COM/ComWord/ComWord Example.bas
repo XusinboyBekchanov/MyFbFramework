@@ -20,7 +20,7 @@
 '#    tbl.Get("Cell", 1, 1).Get("Range") ->  tbl.Cell(1, 1).Range                 #
 '#    ex.InvokeNamed("Execute", na())     ->  find.ReplaceAll(a, b) (by position) #
 '#                                                                                #
-'#  Wrappers: mff/ComVB6.bi (general) + mff/ComWord.bi (Word)                     #
+'#  Wrappers: mff/ComLate.bi (general) + mff/ComWord.bi (Word)                    #
 '#  + mff/ComExcel.bi (the data grid of ChartData is an Excel workbook).          #
 '#  With blocks, calls without parentheses, IsNothing/TypeName work as in VBA.    #
 '#  No Afx/WinFBX. Word must be installed (and Excel for the data of the chart).  #
@@ -165,7 +165,7 @@ Dim nParas As Long = prsRead.Count
 LogIt "  Paragraphs = " & nParas
 CheckIt(nParas >= 6, "Paragraphs >= 6")
 Dim paraIdx As Long = 0
-Dim paraIter As ComVB6Iterator = prsRead.GetIterator()
+Dim paraIter As ComLateIterator = prsRead.GetIterator()
 While paraIter.MoveNext()
 	Dim onePara As WordParagraph = WordParagraph(paraIter.Value)
 	paraIdx += 1
