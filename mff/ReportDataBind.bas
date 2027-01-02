@@ -36,12 +36,19 @@ Namespace My.Sys.Forms
 		FCols = ColsCount + 1
 		FData = Allocate(SizeOf(WString Ptr) * (FRows + 1) * FCols)
 		For c As Integer = 0 To FCols - 1
-			FColumns.Add(*FromUtf8(Data1(0, c)))
+			Dim pName As WString Ptr = FromUtf8(StrPtr(Data1(0, c)))
+			If pName Then
+				FColumns.Add(*pName)
+				_Deallocate(pName)
+			Else
+				FColumns.Add("")
+			End If
 		Next c
 		For r As Integer = 0 To FRows
 			For c As Integer = 0 To FCols - 1
-				Dim w As WString Ptr = 0
-				WLet(w, *FromUtf8(Data1(r, c)))
+				'The buffer of FromUtf8 is kept in FData and released in Clear
+				Dim w As WString Ptr = FromUtf8(StrPtr(Data1(r, c)))
+				If w = 0 Then WLet(w, "")
 				FData[r * FCols + c] = w
 			Next c
 		Next r

@@ -314,7 +314,13 @@ End Sub
 Private Sub frmWinsockType.cmdStart_Click(ByRef Sender As Control)
 	TimerMonitorEdge.Enabled = True
 	Dim As String sContent = Http_Get(cboURL.Text)
-	txtContent.Text = *FromUtf8(StrPtr(sContent))
+	Dim As WString Ptr pContent = FromUtf8(StrPtr(sContent))
+	If pContent Then
+		txtContent.Text = *pContent
+		_Deallocate(pContent)
+	Else
+		txtContent.Text = ""
+	End If
 	This.Caption = Mid(This.Caption, 1, Len(" VisualFBEditor WinSockt "))
 End Sub
 

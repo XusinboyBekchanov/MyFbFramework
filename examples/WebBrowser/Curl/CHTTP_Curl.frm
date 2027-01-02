@@ -128,7 +128,13 @@ Private Sub Form1Type.cmdRun_Click(ByRef Sender As Control)
 		RtfReceive.Text = "Start..."
 		If( stream.receive( Trim(cboURL.Text)) ) Then
 			Dim As String sReceived = stream.read()
-			RtfReceive.Text = *FromUtf8(StrPtr(sReceived))
+			Dim As WString Ptr pReceived = FromUtf8(StrPtr(sReceived))
+			If pReceived Then
+				RtfReceive.Text = *pReceived
+				_Deallocate(pReceived)
+			Else
+				RtfReceive.Text = ""
+			End If
 			If Not cboURL.Contains(Trim(cboURL.Text)) Then 
 				cboURL.AddItem Trim(cboURL.Text)
 			End If
