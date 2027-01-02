@@ -3269,6 +3269,20 @@ Namespace My.Sys.Forms
 		Private Sub FormAppleClose(Ctrl As Any Ptr)
 			If Ctrl Then Cast(Form Ptr, Ctrl)->CloseForm
 		End Sub
+		
+		'Like WM_ACTIVATEAPP (mffOnActivateApp of Control.bas)
+		Private Sub FormAppleActivateApp(Active As Integer)
+			If pApp = 0 Then Exit Sub
+			For i As Integer = 0 To pApp->FormCount - 1
+				Dim As Form Ptr frm = pApp->Forms[i]
+				If frm = 0 OrElse frm->Handle = 0 Then Continue For
+				If Active Then
+					If frm->OnActivateApp Then frm->OnActivateApp(*frm->Designer, *frm)
+				Else
+					If frm->OnDeactivateApp Then frm->OnDeactivateApp(*frm->Designer, *frm)
+				End If
+			Next
+		End Sub
 	#endif
 	
 	Private Constructor Form
@@ -3319,6 +3333,7 @@ Namespace My.Sys.Forms
 			This.RegisterClass "Form"
 		#elseif defined(__USE_APPLE__)
 			FormCloseProc = @FormAppleClose
+			FormActivateAppProc = @FormAppleActivateApp
 		#endif
 		Text = "Form"
 		FBorderStyle   = 3

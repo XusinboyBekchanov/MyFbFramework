@@ -196,6 +196,8 @@ int mffOnKey(void *ctrl, int action, int key, int shift);
 void mffOnResize(void *ctrl, int width, int height);
 void mffOnMove(void *ctrl, int x, int y);
 void mffOnClose(void *ctrl);
+/* The program became the active one (1) or another program did (0) */
+void mffOnActivateApp(int active);
 void mffOnTimer(void *id);
 void mffOnPaint(void *ctrl);
 /* An item of the bar of the menu: the index of its line of mffMenuBarSet; -1 - a menu of the bar is opened, the program

@@ -588,6 +588,8 @@ Declare Sub ComponentSetBounds Alias "ComponentSetBounds"(Ctrl As My.Sys.Compone
 	Extern TimerComponentProc As Sub(Id As Integer)
 	'Set by Form, called by mffOnClose of Control.bas (the close button of a window): Form.CloseForm
 	Extern FormCloseProc As Sub(Ctrl As Any Ptr)
+	'Set by Form, called by mffOnActivateApp of Control.bas: OnActivateApp, OnDeactivateApp of the forms
+	Extern FormActivateAppProc As Sub(Active As Integer)
 #endif
 
 #ifndef __USE_MAKE__

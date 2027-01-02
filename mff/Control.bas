@@ -5362,6 +5362,11 @@ End Namespace
 		If Ctrl AndAlso FormCloseProc Then FormCloseProc(Ctrl)
 	End Sub
 	
+	'The program became the active one (1) or another program did (0)
+	Sub mffOnActivateApp Cdecl Alias "mffOnActivateApp"(ByVal Active As Long) Export
+		If FormActivateAppProc Then FormActivateAppProc(Active)
+	End Sub
+	
 	Sub mffOnTimer Cdecl Alias "mffOnTimer"(ByVal Id As Any Ptr) Export
 		If Id AndAlso TimerComponentProc Then TimerComponentProc(CInt(Id))
 	End Sub

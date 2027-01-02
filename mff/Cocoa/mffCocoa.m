@@ -145,6 +145,13 @@ static void mffEnsureApp(void) {
 	[appMenu addItemWithTitle:[@"Quit " stringByAppendingString:name] action:@selector(terminate:) keyEquivalent:@"q"];
 	[appItem setSubmenu:appMenu];
 	[NSApp setMainMenu:bar];
+	/* After the event: the program can open a modal window in it */
+	[[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+		dispatch_async(dispatch_get_main_queue(), ^{ mffOnActivateApp(1); });
+	}];
+	[[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+		dispatch_async(dispatch_get_main_queue(), ^{ mffOnActivateApp(0); });
+	}];
 	/* A program without a bundle, with forms before [NSApp run] (a splash, a modal form): without this the program does not
 	   become the active one and the bar of its menu is not on the screen */
 	[NSApp finishLaunching];

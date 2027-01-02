@@ -11,6 +11,7 @@
 #elseif defined(__USE_APPLE__)
 	Dim TimerComponentProc As Sub(Id As Integer)
 	Dim FormCloseProc As Sub(Ctrl As Any Ptr)
+	Dim FormActivateAppProc As Sub(Active As Integer)
 #endif
 
 Namespace My.Sys.ComponentModel
