@@ -26,6 +26,11 @@ Namespace My.Sys.Forms
 		#else
 			Handle As Any Ptr
 		#endif
+		#ifdef __USE_GTK__
+			URL As UString
+			IsUserInitiated As Boolean
+			FHandled As Boolean
+		#endif
 		Declare Property Handled As Boolean
 		Declare Property Handled(Value As Boolean)
 		Declare Function GetIsUserInitiated() As Boolean
@@ -135,7 +140,7 @@ Namespace My.Sys.Forms
 		#else
 			Declare Static Sub WebView_NotifyTitle Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
 			Declare Static Sub WebView_NotifyUri Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
-			#ifdef __USE_GTK4__
+			#ifdef __USE_WEBKIT2__
 				Declare Static Sub WebView_LoadChanged Cdecl(web_view As Any Ptr, load_event As Long, user_data As Any Ptr)
 				Declare Static Function WebView_LoadFailed Cdecl(web_view As Any Ptr, load_event As Long, failing_uri As gchar Ptr, error_ As GError Ptr, user_data As Any Ptr) As gboolean
 				Declare Static Function WebView_DecidePolicy Cdecl(web_view As Any Ptr, decision As Any Ptr, decision_type As Long, user_data As Any Ptr) As gboolean

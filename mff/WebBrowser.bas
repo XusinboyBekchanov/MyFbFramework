@@ -7,6 +7,55 @@
 #include once "WebBrowser.bi"
 
 Namespace My.Sys.Forms
+	#ifdef __USE_GTK__
+		Private Function WebKitString(pText As gchar Ptr) As UString
+			Dim As UString sRet
+			If pText Then
+				Dim As WString Ptr pWText = FromUtf8(Cast(ZString Ptr, pText))
+				If pWText Then sRet = *pWText: _Deallocate(pWText)
+			End If
+			Return sRet
+		End Function
+
+		#ifdef __USE_WEBKIT2__
+			Type WebKitScriptResult
+				Done As Boolean
+				Text As UString
+			End Type
+
+			Private Sub WebKitEvaluated Cdecl(source_object As Any Ptr, result As Any Ptr, user_data As Any Ptr)
+				Dim As WebKitScriptResult Ptr pResult = user_data
+				Dim As GError Ptr pError
+				Dim As Any Ptr pValue = webkit_web_view_evaluate_javascript_finish(source_object, result, @pError)
+				If pValue Then
+					Dim As gchar Ptr pText = jsc_value_to_string(pValue)
+					pResult->Text = WebKitString(pText)
+					g_free(pText)
+					g_object_unref(pValue)
+				End If
+				If pError Then g_error_free(pError)
+				pResult->Done = True
+			End Sub
+
+			'Runs the script in the page and waits for its result (the events are processed while it waits)
+			Private Function WebKitEvaluate(web_view As Any Ptr, ByRef Script As String) As UString
+				Dim As WebKitScriptResult Result
+				Dim As Boolean bHeld = ThreadsHeld()
+				webkit_web_view_evaluate_javascript(web_view, StrPtr(Script), Len(Script), 0, 0, 0, @WebKitEvaluated, @Result)
+				Do Until Result.Done
+					#ifdef __USE_GTK4__
+						g_main_context_iteration(NULL, True)
+					#else
+						gtk_main_iteration()
+					#endif
+				Loop
+				'GTK3: gtk_main_iteration takes the lock of GDK at its end, also when it was not held before (a timer)
+				If Not bHeld Then ThreadsLeave
+				Return Result.Text
+			End Function
+		#endif
+	#endif
+
 	#ifndef ReadProperty_Off
 		Private Function WebBrowser.ReadProperty(ByRef PropertyName As String) As Any Ptr
 			Select Case LCase(PropertyName)
@@ -92,8 +141,8 @@ Namespace My.Sys.Forms
 	
 	Private Sub WebBrowser.GoBack()
 		#ifdef __USE_GTK__
-			If webkit_web_view_can_go_forward(widget) Then
-				webkit_web_view_go_forward(widget)
+			If webkit_web_view_can_go_back(widget) Then
+				webkit_web_view_go_back(widget)
 			End If
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			If FHandle Then WebAction(FHandle, 0)
@@ -132,8 +181,7 @@ Namespace My.Sys.Forms
 		Dim As UString sRet
 		Dim As WString Ptr buf = sRet.vptr
 		#ifdef __USE_GTK__
-			sRet = *webkit_web_view_get_uri(widget)
-			Return *buf
+			Return WebKitString(webkit_web_view_get_uri(widget))
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			If FText Then sRet = *FText
 			Return *buf
@@ -158,15 +206,15 @@ Namespace My.Sys.Forms
 	Private Function WebBrowser.State() As Integer
 		Dim iState As Integer
 		#ifdef __USE_GTK__
-			'#ifdef __USE_GTK3__
-			'	Return webkit_web_view_is_loading(widget)
-			'#else
-			If webkit_web_view_get_load_status(widget) = 2 Then
-				Return False
-			Else
+			#ifdef __USE_WEBKIT2__
+				If webkit_web_view_is_loading(widget) Then
+			#else
+				If webkit_web_view_get_load_status(widget) <> 2 Then
+			#endif
 				Return True
+			Else
+				Return False
 			End If
-			'#endif
 		#elseif defined(__USE_WINAPI__)
 			#ifdef __USE_WEBVIEW2__
 				'webviewWindow->lpVtbl->Reload(webviewWindow)
@@ -197,15 +245,22 @@ Namespace My.Sys.Forms
 	
 	Private Function WebBrowser.GetBody(ByVal flag As Long = 0) As UString
 		#ifdef __USE_GTK__
-			#ifdef __USE_GTK2__
+			#ifdef __USE_WEBKIT2__
+				Dim As String sProperty
+				Select Case flag
+				Case 1: sProperty = "outerHTML"
+				Case 2: sProperty = "innerText"
+				Case 3: sProperty = "outerText"
+				Case Else: sProperty = "innerHTML"
+				End Select
+				Return WebKitEvaluate(widget, "document.body ? document.body." & sProperty & " : ''")
+			#else
 				Dim As String Ptr bBuf = webkit_web_resource_get_data(webkit_web_view_get_main_resource(widget))
 				If bBuf = 0 Then
 					Return ""
 				Else
 					Return *bBuf
 				End If
-			#else
-				Return ""
 			#endif
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			Return FBody
@@ -356,11 +411,11 @@ Namespace My.Sys.Forms
 	
 	Private Sub WebBrowser.SetBody(ByRef tText As WString, ByVal flag As Long = 0)
 		#ifdef __USE_GTK__
-			'#ifdef __USE_GTK3__
-			'	webkit_web_view_load_html(Cast(Any Ptr, widget), ToUTF8(tText))
-			'#else
-			webkit_web_view_load_html_string(Cast(Any Ptr, widget), ToUtf8(tText))
-			'#endif
+			#ifdef __USE_WEBKIT2__
+				webkit_web_view_load_html(Cast(Any Ptr, widget), ToUtf8(tText))
+			#else
+				webkit_web_view_load_html_string(Cast(Any Ptr, widget), ToUtf8(tText))
+			#endif
 		#elseif defined(__USE_WASM__) OrElse defined(__USE_JNI__) OrElse defined(__USE_APPLE__)
 			FBody = tText
 			If FHandle Then LoadHTML(FHandle, ToUtf8(tText))
@@ -1151,13 +1206,21 @@ Namespace My.Sys.Forms
 		Private Sub WebBrowser.WndProc(ByRef Message As Message)
 		End Sub
 	#elseif defined(__USE_GTK__)
-		Private Function WebKitString(pText As gchar Ptr) As UString
-			Dim As UString sRet
-			If pText Then
-				Dim As WString Ptr pWText = FromUtf8(Cast(ZString Ptr, pText))
-				If pWText Then sRet = *pWText: _Deallocate(pWText)
-			End If
-			Return sRet
+		Private Property NewWindowRequestedEventArgs.Handled() As Boolean
+			Return FHandled
+		End Property
+
+		Private Property NewWindowRequestedEventArgs.Handled(Value As Boolean)
+			FHandled = Value
+		End Property
+
+		Private Function NewWindowRequestedEventArgs.GetIsUserInitiated() As Boolean
+			Return IsUserInitiated
+		End Function
+
+		Private Function NewWindowRequestedEventArgs.GetURL() ByRef As WString
+			If URL.vptr = 0 Then Return ""
+			Return *URL.vptr
 		End Function
 
 		Private Sub WebBrowser.WebView_NotifyTitle Cdecl(object As GObject Ptr, pspec As GParamSpec Ptr, user_data As Any Ptr)
@@ -1174,7 +1237,7 @@ Namespace My.Sys.Forms
 			If WebB->OnHistoryChanged Then WebB->OnHistoryChanged(*(WebB->Designer), *WebB)
 		End Sub
 
-		#ifdef __USE_GTK4__
+		#ifdef __USE_WEBKIT2__
 			Private Sub WebBrowser.WebView_LoadChanged Cdecl(web_view As Any Ptr, load_event As Long, user_data As Any Ptr)
 				Dim As WebBrowser Ptr WebB = user_data
 				Select Case load_event
@@ -1209,7 +1272,20 @@ Namespace My.Sys.Forms
 
 			Private Function WebBrowser.WebView_DecidePolicy Cdecl(web_view As Any Ptr, decision As Any Ptr, decision_type As Long, user_data As Any Ptr) As gboolean
 				Dim As WebBrowser Ptr WebB = user_data
-				If decision_type = 0 AndAlso WebB->OnNavigationStarting Then 'WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION
+				If decision_type = 1 AndAlso WebB->OnNewWindowRequested Then 'WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION
+					Dim As Any Ptr Action = webkit_navigation_policy_decision_get_navigation_action(decision)
+					If Action Then
+						Dim As NewWindowRequestedEventArgs e
+						e.Handle = Action
+						e.URL = WebKitString(webkit_uri_request_get_uri(webkit_navigation_action_get_request(Action)))
+						e.IsUserInitiated = webkit_navigation_action_is_user_gesture(Action)
+						WebB->OnNewWindowRequested(*(WebB->Designer), *WebB, e)
+						If e.Handled Then
+							webkit_policy_decision_ignore(decision)
+							Return True
+						End If
+					End If
+				ElseIf decision_type = 0 AndAlso WebB->OnNavigationStarting Then 'WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION
 					Dim As Any Ptr Action = webkit_navigation_policy_decision_get_navigation_action(decision)
 					If Action Then
 						Dim As NavigationStartingEventArgs e
@@ -1326,10 +1402,10 @@ Namespace My.Sys.Forms
 					gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolledwidget), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC)
 					gtk_container_add(GTK_CONTAINER(scrolledwidget), widget)
 				#endif
-				webkit_web_view_load_uri(Cast(Any Ptr, widget), Cast(gchar Ptr, @"about:blank"))
+				webkit_web_view_load_uri(Cast(Any Ptr, widget), ToUtf8("about:blank"))
 				g_signal_connect(widget, "notify::title", G_CALLBACK(@WebView_NotifyTitle), @This)
 				g_signal_connect(widget, "notify::uri", G_CALLBACK(@WebView_NotifyUri), @This)
-				#ifdef __USE_GTK4__
+				#ifdef __USE_WEBKIT2__
 					g_signal_connect(widget, "load-changed", G_CALLBACK(@WebView_LoadChanged), @This)
 					g_signal_connect(widget, "load-failed", G_CALLBACK(@WebView_LoadFailed), @This)
 					g_signal_connect(widget, "decide-policy", G_CALLBACK(@WebView_DecidePolicy), @This)
